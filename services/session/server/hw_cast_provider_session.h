@@ -62,6 +62,7 @@ public:
     bool SetStreamState(DeviceInfo deviceInfo);
     bool GetRemoteNetWorkId(std::string deviceId, std::string &networkId);
     bool GetRemoteDrmCapabilities(std::string deviceId, std::vector<std::string> &drmCapabilities);
+    bool GetRemoteDeviceType(std::string deviceId, uint16_t &deviceType);
     void SetProtocolType(CastEngine::ProtocolType);
     void OnDeviceStateChange(const CastEngine::DeviceStateInfo &stateInfo);
     void SendCommandArgsToCast(const int32_t commandType, const std::string& params);

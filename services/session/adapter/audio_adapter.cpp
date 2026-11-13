@@ -271,6 +271,97 @@ int32_t AudioAdapter::GetVolume()
     return AudioStandard::AudioSystemManager::GetInstance()->GetVolume(streamType);
 }
 
+int32_t AudioAdapter::SetVolumeForZone(int32_t volumeLevel, int32_t uid, int32_t zoneId)
+{
+    SLOGI("SetVolumeForZone volumeLevel=%{public}d uid=%{public}d zoneId=%{public}d",
+        volumeLevel, uid, zoneId);
+    AudioStandard::AudioVolumeType streamType = AudioStandard::AudioVolumeType::STREAM_MUSIC;
+    auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
+        "AudioSystemManager :GetInstance nullptr");
+    auto ret = systemManager->SetVolume(streamType, volumeLevel, uid, zoneId);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolume for zone failed");
+    return AVSESSION_SUCCESS;
+}
+
+int32_t AudioAdapter::SetAdjustVolumeForZone(int32_t zoneId)
+{
+    SLOGI("SetAdjustVolumeForZone zoneId=%{public}d", zoneId);
+    auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
+        "AudioSystemManager :GetInstance nullptr");
+    auto ret = systemManager->SetAdjustVolumeForZone(zoneId);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetAdjustVolumeForZone failed");
+    return AVSESSION_SUCCESS;
+}
+
+int32_t AudioAdapter::CreateAudioZone(const std::string& zoneName)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    AudioStandard::AudioZoneContext context;
+    int32_t zoneId = zoneManager->CreateAudioZone(zoneName, context);
+    SLOGI("CreateAudioZone zoneName=%{public}s zoneId=%{public}d", zoneName.c_str(), zoneId);
+    return zoneId;
+}
+
+void AudioAdapter::ReleaseAudioZone(int32_t zoneId)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_LOG(zoneManager != nullptr, "AudioZoneManager :GetInstance nullptr");
+    zoneManager->ReleaseAudioZone(zoneId);
+}
+
+int32_t AudioAdapter::BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->BindDeviceToAudioZone(zoneId, devices);
+}
+
+int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->UnBindDeviceToAudioZone(zoneId, devices);
+}
+
+int32_t AudioAdapter::AddUidToAudioZone(int32_t zoneId, int32_t uid)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->AddUidToAudioZone(zoneId, uid);
+}
+
+int32_t AudioAdapter::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->RemoveUidFromAudioZone(zoneId, uid);
+}
+
+int32_t AudioAdapter::RegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
+    const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->RegisterSystemVolumeProxy(zoneId, deviceType, proxy);
+}
+
+int32_t AudioAdapter::UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    return zoneManager->UnRegisterSystemVolumeProxy(zoneId, deviceType);
+}
+
 int32_t AudioAdapter::RegisterVolumeKeyEventCallback(const std::function<void(int32_t)>& callback)
 {
     volumeCallback_ = std::make_shared<AudioVolumeKeyEventCallback>(callback);

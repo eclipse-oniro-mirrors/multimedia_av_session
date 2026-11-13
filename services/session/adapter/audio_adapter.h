@@ -21,6 +21,7 @@
 #include <mutex>
 #include "audio_stream_manager.h"
 #include "audio_routing_manager.h"
+#include "audio_zone_types.h"
 
 namespace OHOS::AVSession {
 using AudioRendererChangeInfos = std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>>;
@@ -84,6 +85,19 @@ public:
 
     int32_t SetVolume(int32_t volume);
     int32_t GetVolume();
+
+    int32_t SetVolumeForZone(int32_t volumeLevel, int32_t uid, int32_t zoneId);
+    int32_t SetAdjustVolumeForZone(int32_t zoneId);
+    int32_t CreateAudioZone(const std::string& zoneName);
+    void ReleaseAudioZone(int32_t zoneId);
+    int32_t BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices);
+    int32_t UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices);
+    int32_t AddUidToAudioZone(int32_t zoneId, int32_t uid);
+    int32_t RemoveUidFromAudioZone(int32_t zoneId, int32_t uid);
+    int32_t RegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
+        const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy);
+    int32_t UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType);
+
     int32_t RegisterVolumeKeyEventCallback(const std::function<void(int32_t)>& callback);
     int32_t UnregisterVolumeKeyEventCallback();
 

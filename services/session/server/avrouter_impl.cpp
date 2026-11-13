@@ -623,6 +623,18 @@ int32_t AVRouterImpl::GetRemoteDrmCapabilities(int64_t castHandle, std::string d
     return AVSESSION_SUCCESS;
 }
 
+int32_t AVRouterImpl::GetRemoteDeviceType(int64_t castHandle, std::string deviceId, uint16_t &deviceType)
+{
+    int32_t providerNumber = static_cast<int32_t>(static_cast<uint64_t>(castHandle) >> 32);
+    int32_t castId = static_cast<int32_t>((static_cast<uint64_t>(castHandle) << 32) >> 32);
+
+    std::shared_ptr<AVCastProvider> provider = GetCastProvider(providerNumber);
+    CHECK_AND_RETURN_RET_LOG(provider != nullptr, AVSESSION_ERROR, "provider is nullptr");
+    CHECK_AND_RETURN_RET_LOG(provider->GetRemoteDeviceType(castId, deviceId, deviceType),
+        AVSESSION_ERROR, "GetRemoteDeviceType failed");
+    return AVSESSION_SUCCESS;
+}
+
 void AVRouterImpl::RegisterStashCallback(int64_t castHandle, const std::shared_ptr<IAVRouterListener> callback,
     std::string sessionId)
 {

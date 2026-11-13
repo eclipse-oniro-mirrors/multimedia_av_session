@@ -309,6 +309,11 @@ void AVSessionService::HandleAppStateChange(int uid, int state)
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     SLOGD("uid = %{public}d, state = %{public}d", uid, state);
     int32_t userId = GetUserIdFromCallingUid(uid);
+    sptr<AVSessionItem> castSession = GetUsersManager().GetContainerFromUser(userId).GetCastSession();
+    if (castSession != nullptr && castSession->GetUid() == uid && castSession->IsCastConnected()) {
+        castSession->UpdateAdjustVolumeZone(
+            state == static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+    }
     sptr<AVSessionItem> curTopSession = GetUsersManager().GetTopSession(userId);
     if (curTopSession != nullptr && curTopSession->GetUid() == uid) {
         if (state == appState) {

@@ -45,7 +45,11 @@ public:
     virtual sptr<AVSessionItem> GetSessionById(const std::string& sessionId) = 0;
 
     virtual std::vector<sptr<AVSessionItem>> GetAllSessions() = 0;
-    
+
+    virtual sptr<AVSessionItem> GetCastSession() = 0;
+
+    virtual void SetCastSession(const sptr<AVSessionItem>& session) = 0;
+
     virtual void UpdateSessionSort(sptr<AVSessionItem>& item);
 
     virtual bool IsEmpty();

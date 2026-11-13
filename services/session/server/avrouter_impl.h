@@ -117,6 +117,8 @@ public:
     int32_t GetRemoteDrmCapabilities(int64_t castHandle, std::string deviceId,
         std::vector<std::string> &drmCapabilities) override;
 
+    int32_t GetRemoteDeviceType(int64_t castHandle, std::string deviceId, uint16_t &deviceType) override;
+
     int64_t GetMirrorCastHandle() override;
 
     void SetMirrorCastHandle(int64_t castHandle) override;

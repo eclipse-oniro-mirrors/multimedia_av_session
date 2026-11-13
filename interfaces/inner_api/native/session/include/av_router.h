@@ -324,6 +324,17 @@ public:
         std::vector<std::string> &drmCapabilities) = 0;
 
     /**
+     * @brief get remote device type (dm device type id).
+     *
+     * @param { int64_t } castHandle const - The ID corresponding to the castprovider.
+     * @param { string } cast deviceId - The deviceId give cast+ to get remote device type.
+     * @param { uint16_t } cast deviceType - The dm device type id to transmit remote device type.
+     * @return { int32_t } Whether the operation was successful.
+     * @since 26
+    */
+    virtual int32_t GetRemoteDeviceType(int64_t castHandle, std::string deviceId, uint16_t &deviceType) = 0;
+
+    /**
      * @brief get mirror castHandle.
      *
      * @return { int64_t } mirror castHandle.

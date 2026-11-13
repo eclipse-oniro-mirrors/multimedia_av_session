@@ -143,6 +143,11 @@ std::shared_ptr<SessionStack> AVSessionUsersManager::GetContainerPtrFromUser(int
     return stackPtr;
 }
 
+void AVSessionUsersManager::SetCastSession(int32_t userId, const sptr<AVSessionItem>& session)
+{
+    GetContainerFromUser(userId).SetCastSession(session);
+}
+
 SessionStack& AVSessionUsersManager::GetContainerFromAll()
 {
     std::lock_guard lockGuard(userLock_);

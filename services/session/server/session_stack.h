@@ -52,6 +52,10 @@ public:
 
     std::vector<sptr<AVSessionItem>> GetAllSessions() override;
 
+    sptr<AVSessionItem> GetCastSession() override;
+
+    void SetCastSession(const sptr<AVSessionItem>& session) override;
+
     void UpdateSessionSort(sptr<AVSessionItem>& item) override;
 
     bool IsEmpty() override;
@@ -67,6 +71,7 @@ public:
 private:
     std::map<std::pair<pid_t, std::string>, sptr<AVSessionItem>> sessions_;
     std::list<sptr<AVSessionItem>> stack_;
+    sptr<AVSessionItem> castSession_;
     std::recursive_mutex sessionStackLock_;
     std::atomic_bool isActivatedMemReclaimTask_ = false;
 };

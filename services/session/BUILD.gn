@@ -616,6 +616,7 @@ av_session_ohos_library("avsession_item") {
 
   service_sources = [
     "server/avcontroller_item.cpp",
+    "server/avcast_zone_volume_proxy.cpp",
     "server/avsession_item.cpp",
     "server/avsession_whitelist_config_manager.cpp",
     "server/hw_cast_display_listener.cpp",

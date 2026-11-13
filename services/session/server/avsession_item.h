@@ -39,8 +39,10 @@
 #include <condition_variable>
 #include <chrono>
 
+#include "audio_device_descriptor.h"
 #include "i_avcast_controller_proxy.h"
 #include "avcast_controller_item.h"
+#include "avcast_zone_volume_proxy.h"
 #include "hw_cast_display_listener.h"
 #endif
 
@@ -276,6 +278,10 @@ public:
 
     int32_t GetUserId() const;
 
+    int32_t GetCastVolumeZoneId() const;
+
+    void UpdateAdjustVolumeZone(bool isForeground);
+
     void SetScreenUserId(int32_t screenUserId);
 
     int32_t GetScreenUserId() const;
@@ -500,6 +506,8 @@ private:
     void ReportAVCastControllerInfo();
     void ReportOnPlayerError(int32_t errorCode, const std::string& errorMsg);
     void InitAVCastControllerProxy();
+    int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
+    void UnregisterVolumeProxy();
     bool CheckTitleChange(const AVMetaData& meta);
     void CheckUseAVMetaData(const AVMetaData& meta);
     void PublishAVCastHa(int32_t castState, DeviceInfo deviceInfo);
@@ -690,6 +698,9 @@ private:
     std::string collaborationNeedNetworkId_;
 
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
+    std::shared_ptr<AVCastZoneVolumeProxy> volumeProxy_;
+    int32_t audioZoneId_ = 0;
+    std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
     std::recursive_mutex castControllersLock_;
     std::vector<std::shared_ptr<AVCastControllerItem>> castControllers_;
     std::shared_ptr<CssListener> cssListener_;

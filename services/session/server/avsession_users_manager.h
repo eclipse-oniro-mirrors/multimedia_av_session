@@ -54,6 +54,8 @@ public:
 
     std::shared_ptr<SessionStack> GetContainerPtrFromUser(int32_t userId);
 
+    void SetCastSession(int32_t userId, const sptr<AVSessionItem>& session);
+
     SessionStack& GetContainerFromAll();
 
     std::shared_ptr<std::list<sptr<AVSessionItem>>> GetCurSessionListForFront(int32_t userId);
