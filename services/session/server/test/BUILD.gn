@@ -98,12 +98,14 @@ common_external_deps = [
   "c_utils:utils",
   "hilog:libhilog",
   "image_framework:image_native",
+  "init:libbegetutil",
   "input:libmmi-client",
   "ipc:ipc_single",
   "json:nlohmann_json_static",
   "googletest:gtest_main",
   "safwk:system_ability_fwk",
   "samgr:samgr_proxy",
+  "time_service:time_client",
   "window_manager:libdm_lite",
 ]
 
@@ -129,10 +131,12 @@ common_external_deps_with_third_party = [
   "googletest:gtest_main",
   "hilog:libhilog",
   "image_framework:image_native",
+  "init:libbegetutil",
   "input:libmmi-client",
   "ipc:ipc_single",
   "safwk:system_ability_fwk",
   "samgr:samgr_proxy",
+  "time_service:time_client",
   "window_manager:libdm_lite",
 ]
 
@@ -193,35 +197,7 @@ ohos_unittest("AVSessionUsersManagerTest") {
     "../../../session:libidl_avsession_service_interface_stub",
   ]
 
-  external_deps = [
-    "ability_base:configuration",
-    "ability_base:want",
-    "ability_runtime:wantagent_innerkits",
-    "access_token:libaccesstoken_sdk",
-    "access_token:libnativetoken",
-    "access_token:libtoken_setproc",
-    "audio_framework:audio_client",
-    "background_task_mgr:bgtaskmgr_innerkits",
-    "bounds_checking_function:libsec_shared",
-    "cJSON:cjson",
-    "c_utils:utils",
-    "googletest:gtest_main",
-    "hilog:libhilog",
-    "image_framework:image_native",
-    "input:libmmi-client",
-    "ipc:ipc_single",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
-    "window_manager:libdm_lite",
-  ]
-
-  if (av_session_enable_dsoftbus) {
-    external_deps += [ "dsoftbus:softbus_client" ]
-  }
-
-  if (multimedia_av_session_enable_device_manager) {
-    external_deps += [ "device_manager:devicemanagersdk" ]
-  }
+  external_deps = common_external_deps
 
   public_configs = ["../../../session:avsession_ipc_config"]
 }
@@ -297,11 +273,13 @@ ohos_unittest("AVCastZoneVolumeProxyTest") {
   external_deps = [
     "ability_base:base",
     "ability_base:want",
+    "ability_runtime:wantagent_innerkits",
     "audio_framework:audio_client",
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
     "googletest:gtest_main",
     "hilog:libhilog",
+    "input:libmmi-client",
     "ipc:ipc_single",
   ]
 
@@ -346,26 +324,14 @@ ohos_unittest("AVSessionItemVolumeTest") {
     "../../../../utils:avsession_utils",
     "../../../session:avsession_item_static",
     "../../../session:avsession_service_static",
+    "../../../session:libidl_avsession_service_interface_proxy",
+    "../../../session:libidl_avsession_service_interface_stub",
   ]
 
-  external_deps = [
-    "ability_base:configuration",
-    "ability_base:want",
-    "ability_runtime:wantagent_innerkits",
-    "access_token:libaccesstoken_sdk",
-    "access_token:libnativetoken",
-    "access_token:libtoken_setproc",
-    "audio_framework:audio_client",
+  external_deps = common_external_deps + [
     "audio_framework:audio_foundation",
-    "background_task_mgr:bgtaskmgr_innerkits",
-    "bounds_checking_function:libsec_shared",
-    "cJSON:cjson",
-    "c_utils:utils",
-    "googletest:gtest_main",
-    "hilog:libhilog",
-    "ipc:ipc_single",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
+    "cast_engine:cast_engine_client",
+    "eventhandler:libeventhandler",
   ]
 
   public_configs = ["../../../session:avsession_ipc_config"]
@@ -410,27 +376,15 @@ ohos_unittest("HandleAppStateChangeTest") {
     "../../../session:avsession_item_static",
     "../../../session:avsession_router_static",
     "../../../session:avsession_service_static",
+    "../../../session:libidl_avsession_service_interface_proxy",
+    "../../../session:libidl_avsession_service_interface_stub",
   ]
 
-  external_deps = [
-    "ability_base:configuration",
-    "ability_base:want",
+  external_deps = common_external_deps + [
     "ability_runtime:app_manager",
-    "ability_runtime:wantagent_innerkits",
-    "access_token:libaccesstoken_sdk",
-    "access_token:libnativetoken",
-    "access_token:libtoken_setproc",
-    "audio_framework:audio_client",
     "audio_framework:audio_foundation",
-    "background_task_mgr:bgtaskmgr_innerkits",
-    "bounds_checking_function:libsec_shared",
-    "cJSON:cjson",
-    "c_utils:utils",
-    "googletest:gtest_main",
-    "hilog:libhilog",
-    "ipc:ipc_single",
-    "safwk:system_ability_fwk",
-    "samgr:samgr_proxy",
+    "cast_engine:cast_engine_client",
+    "eventhandler:libeventhandler",
   ]
 
   public_configs = ["../../../session:avsession_ipc_config"]
@@ -3498,6 +3452,7 @@ group("av_session_server_unittest") {
   testonly = true
 
   deps = [
+    ":AVCastZoneVolumeProxyTest",
     ":AVControllerCallbackProxyTest",
     ":AVControllerCallbackStubTest",
     ":AVControllerItemTest",
@@ -3510,6 +3465,7 @@ group("av_session_server_unittest") {
     ":AVSessionDumperTest",
     ":AVSessionDynamicLoaderTest",
     ":AVSessionItemTest",
+    ":AVSessionItemVolumeTest",
     ":AVSessionProxyTest",
     ":AVSessionServiceAddedTest",
     ":AVSessionServiceProxyTest",
@@ -3537,6 +3493,7 @@ group("av_session_server_unittest") {
     ":CommandSendLimitTest",
     ":FocusSessionStrategyTest",
     ":HashCalculatorTest",
+    ":HandleAppStateChangeTest",
     ":JsonUtilsTest",
     ":MigrateAVSessionManagerTest",
     ":MigrateAVSessionProxyForSuperTest",

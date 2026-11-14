@@ -35,11 +35,14 @@
 #include "avsession_item_extension.h"
 #include "avsession_info.h"
 
+namespace OHOS::AudioStandard {
+class AudioDeviceDescriptor;
+}
+
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #include <condition_variable>
 #include <chrono>
 
-#include "audio_device_descriptor.h"
 #include "i_avcast_controller_proxy.h"
 #include "avcast_controller_item.h"
 #include "avcast_zone_volume_proxy.h"
@@ -101,6 +104,8 @@ public:
     void DealLocalState(const int32_t castState, const OutputDeviceInfo& outputDeviceInfo);
     
     void BuildCollaborationPublishStateParam(int32_t castState, DeviceInfo deviceInfo);
+
+    OutputDeviceInfo GetCastOutputDeviceInfo(const DeviceInfo& deviceInfo);
 
     void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode);
 
@@ -506,6 +511,13 @@ private:
     void ReportAVCastControllerInfo();
     void ReportOnPlayerError(int32_t errorCode, const std::string& errorMsg);
     void InitAVCastControllerProxy();
+    struct CastVolumeZoneInfo {
+        int32_t zoneId = 0;
+        bool hasInitialCastState = false;
+        AVPlaybackState castPlaybackState;
+        std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor;
+    };
+    int32_t BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo, CastVolumeZoneInfo& zoneInfo);
     int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
     void UnregisterVolumeProxy();
     bool CheckTitleChange(const AVMetaData& meta);

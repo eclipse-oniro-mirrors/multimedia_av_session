@@ -21,6 +21,7 @@
 #include <mutex>
 #include "audio_stream_manager.h"
 #include "audio_routing_manager.h"
+#include "audio_device_descriptor.h"
 #include "audio_zone_types.h"
 
 namespace OHOS::AVSession {
