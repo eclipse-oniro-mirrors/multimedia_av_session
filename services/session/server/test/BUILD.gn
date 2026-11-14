@@ -2734,6 +2734,7 @@ ohos_unittest("AbilityConnectHelperTest") {
   configs = [ ":module_private_config" ]
 
   deps = [
+    "./../../../session:avsession_adapter_static",
     "./../../../session:avsession_item_static",
     "./../../../session:avsession_service_static",
     "./../../../session:libidl_avsession_service_interface_proxy",
