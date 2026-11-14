@@ -14,13 +14,10 @@
  */
 #include "audio_adapter.h"
 #include "audio_system_manager.h"
+#include "audio_zone_manager.h"
 #include "avsession_log.h"
 #include "avsession_errors.h"
 #include "parameters.h"
-#include "avsession_users_manager.h"
-#include "permission_checker.h"
-#include "app_manager_adapter.h"
-#include "iservice_registry.h"
 
 namespace OHOS::AVSession {
 std::shared_ptr<AudioAdapter> AudioAdapter::instance_;
@@ -293,6 +290,22 @@ int32_t AudioAdapter::SetAdjustVolumeForZone(int32_t zoneId)
     auto ret = systemManager->SetAdjustVolumeForZone(zoneId);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetAdjustVolumeForZone failed");
     return AVSESSION_SUCCESS;
+}
+
+std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(const std::string& networkId,
+    uint16_t remoteDeviceType, bool hasInitialVolume, int32_t controlInitVolume)
+{
+    auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
+    descriptor->networkId_ = networkId;
+    descriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
+    descriptor->dmDeviceType_ = remoteDeviceType;
+    descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
+    if (hasInitialVolume) {
+        descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
+    }
+    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d hasInitialVolume=%{public}d initVolume=%{public}d",
+        remoteDeviceType, hasInitialVolume, controlInitVolume);
+    return descriptor;
 }
 
 int32_t AudioAdapter::CreateAudioZone(const std::string& zoneName)

@@ -150,21 +150,7 @@ av_session_ohos_library("avsession_service") {
     ]
   }
 
-  adapter_sources = [
-    "adapter/ability_connect_helper.cpp",
-    "adapter/ability_manager_adapter.cpp",
-    "adapter/account_manager_adapter.cpp",
-    "adapter/app_manager_adapter.cpp",
-    "adapter/audio_adapter.cpp",
-    "adapter/bundle_status_adapter.cpp",
-    "adapter/collaboration_manager.cpp",
-    "adapter/collaboration_manager_urlcasting.cpp",
-    "adapter/collaboration_manager_hiplay.cpp",
-    "adapter/extension_connect_helper.cpp",
-    "adapter/key_event_adapter.cpp",
-    "adapter/params_config_operator.cpp",
-    "adapter/session_xcollie.cpp",
-  ]
+  adapter_sources = []
 
   sources = ipc_sources + adapter_sources + service_sources
 
@@ -214,6 +200,7 @@ av_session_ohos_library("avsession_service") {
   defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
 
   deps = [
+    ":avsession_adapter",
     ":libidl_avsession_service_interface_proxy",
     ":libidl_avsession_service_interface_stub",
     "./../../frameworks/common:avsession_common",
@@ -353,12 +340,7 @@ if (castplus_cast_engine_enable) {
       "server/hw_cast_stream_player.cpp",
     ]
 
-    adapter_sources = [
-      "adapter/collaboration_manager.cpp",
-      "adapter/collaboration_manager_urlcasting.cpp",
-      "adapter/collaboration_manager_hiplay.cpp",
-      "adapter/plugin_lib.cpp",
-    ]
+    adapter_sources = []
 
     sources = ipc_sources + adapter_sources + service_sources
 
@@ -403,6 +385,7 @@ if (castplus_cast_engine_enable) {
     defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
 
     deps = [
+      ":avsession_adapter",
       "../../frameworks/common:avsession_common",
       "../../utils:avsession_utils",
     ]
@@ -463,6 +446,126 @@ if (castplus_cast_engine_enable) {
     part_name = "av_session"
     version_script = "avsession_router.versionscript"
   }
+}
+
+av_session_ohos_library("avsession_adapter") {
+  install_enable = true
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+  }
+
+  adapter_sources = [
+    "adapter/ability_connect_helper.cpp",
+    "adapter/ability_manager_adapter.cpp",
+    "adapter/account_manager_adapter.cpp",
+    "adapter/app_manager_adapter.cpp",
+    "adapter/audio_adapter.cpp",
+    "adapter/avsession_hianalytics_report.cpp",
+    "adapter/bundle_status_adapter.cpp",
+    "adapter/collaboration_manager.cpp",
+    "adapter/collaboration_manager_hiplay.cpp",
+    "adapter/collaboration_manager_urlcasting.cpp",
+    "adapter/command_send_limit.cpp",
+    "adapter/extension_connect_helper.cpp",
+    "adapter/key_event_adapter.cpp",
+    "adapter/params_config_operator.cpp",
+    "adapter/plugin_lib.cpp",
+    "adapter/session_xcollie.cpp",
+  ]
+  sources = adapter_sources
+
+  include_dirs = [
+    "./../../frameworks/native/session/include",
+    "./../../interfaces/inner_api/native/session/include",
+    "./adapter",
+  ]
+
+  cflags = [
+    "-fPIC",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fstack-protector-strong",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+    "-Os",
+  ]
+
+  if (!use_libfuzzer) {
+    cflags += [ "-flto" ]
+    ldflags = [
+      "-flto",
+      "-Wl,--gc-sections",
+    ]
+  }
+  cflags_cc = cflags
+  cflags_cc += [ "-fvisibility-inlines-hidden" ]
+
+  deps = [
+    "../../frameworks/common:avsession_common",
+    "../../utils:avsession_utils",
+  ]
+
+  external_deps = [
+    "ability_base:base",
+    "ability_base:configuration",
+    "ability_base:want",
+    "ability_runtime:app_manager",
+    "ability_runtime:wantagent_innerkits",
+    "audio_framework:audio_client",
+    "audio_framework:audio_common",
+    "audio_framework:audio_foundation",
+    "audio_framework:audio_policy_client",
+    "bundle_framework:appexecfwk_base",
+    "bundle_framework:appexecfwk_core",
+    "c_utils:utils",
+    "cJSON:cjson",
+    "graphic_surface:surface",
+    "hilog:libhilog",
+    "image_framework:image_native",
+    "init:libbegetutil",
+    "input:libmmi-client",
+    "ipc:ipc_single",
+    "os_account:os_account_innerkits",
+    "samgr:samgr_proxy",
+  ]
+
+  defines = []
+  if (av_session_enable_multi_user_audio_zone_feature) {
+    defines += [ "CAR_FEATURE_ENABLE" ]
+  }
+
+  if (multimedia_av_session_enable_hicollie) {
+    external_deps += [ "hicollie:libhicollie" ]
+    defines += [ "HICOLLIE_ENABLE" ]
+  }
+
+  if (multimedia_av_session_enable_sysevent_control) {
+    external_deps += [ "hisysevent:libhisysevent" ]
+    defines += [ "ENABLE_AVSESSION_SYSEVENT_CONTROL" ]
+  }
+
+  if (multimedia_av_session_enable_device_manager) {
+    defines += [ "DEVICE_MANAGER_ENABLE" ]
+    external_deps += [ "device_manager:devicemanagersdk" ]
+  }
+
+  if (av_session_enable_raise_command_rate_limit) {
+    defines += [ "RAISE_COMMAND_RATE_LIMIT_ENABLE" ]
+  }
+
+  if (use_libfuzzer || use_clang_coverage) {
+    defines += [ "TEST_COVERAGE" ]
+  }
+
+  subsystem_name = "multimedia"
+  part_name = "av_session"
+  version_script = "avsession_adapter.versionscript"
 }
 
 ohos_shared_library("avsession_dynamic_insight") {
@@ -626,16 +729,7 @@ av_session_ohos_library("avsession_item") {
     "server/remote/remote_session_source_proxy.cpp",
   ]
 
-  adapter_sources = [
-    "adapter/avsession_hianalytics_report.cpp",
-    "adapter/bundle_status_adapter.cpp",
-    "adapter/collaboration_manager.cpp",
-    "adapter/collaboration_manager_urlcasting.cpp",
-    "adapter/collaboration_manager_hiplay.cpp",
-    "adapter/command_send_limit.cpp",
-    "adapter/plugin_lib.cpp",
-    "adapter/session_xcollie.cpp",
-  ]
+  adapter_sources = []
 
   sources = ipc_sources + adapter_sources + service_sources
 
@@ -683,6 +777,7 @@ av_session_ohos_library("avsession_item") {
   defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
 
   deps = [
+    "./../session:avsession_adapter",
     "../../frameworks/common:avsession_common",
     "../../frameworks/native/session:avsession_client",
     "../../utils:avsession_utils",
@@ -803,10 +898,7 @@ av_session_ohos_library("avsession_cast_item") {
 
   service_sources = [ "server/avcast_controller_item.cpp" ]
 
-  adapter_sources = [
-    "adapter/bundle_status_adapter.cpp",
-    "adapter/session_xcollie.cpp",
-  ]
+  adapter_sources = []
 
   sources = ipc_sources + adapter_sources + service_sources
 
@@ -858,6 +950,7 @@ av_session_ohos_library("avsession_cast_item") {
     ":libidl_avsession_service_interface_proxy",
     ":libidl_avsession_service_interface_stub",
     "../../utils:avsession_utils",
+    "./../session:avsession_adapter",
   ]
 
   external_deps = [

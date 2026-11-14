@@ -408,6 +408,7 @@ ohos_unittest("HandleAppStateChangeTest") {
     "../../../../frameworks/native/session:avsession_client_static",
     "../../../../utils:avsession_utils",
     "../../../session:avsession_item_static",
+    "../../../session:avsession_router_static",
     "../../../session:avsession_service_static",
   ]
 

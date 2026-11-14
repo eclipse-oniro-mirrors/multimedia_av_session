@@ -2233,19 +2233,12 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     int32_t zoneId = AudioAdapter::GetInstance().CreateAudioZone("AVCastVolumeZone");
     CHECK_AND_RETURN_RET_LOG(zoneId > 0, AVSESSION_ERROR, "CreateAudioZone failed zoneId=%{public}d", zoneId);
 
-    auto castDeviceDescriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
-    castDeviceDescriptor->networkId_ = networkId;
-    castDeviceDescriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
-    castDeviceDescriptor->dmDeviceType_ = castRemoteDeviceType;
-    castDeviceDescriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
-
     InitAVCastControllerProxy();
     AVPlaybackState castPlaybackState;
     bool hasInitialCastState = castControllerProxy_ != nullptr &&
         castControllerProxy_->GetCastAVPlaybackState(castPlaybackState) == AVSESSION_SUCCESS;
-    if (hasInitialCastState) {
-        castDeviceDescriptor->volumeBehavior_.controlInitVolume = castPlaybackState.GetVolume();
-    }
+    auto castDeviceDescriptor = AudioAdapter::GetInstance().CreateCastDeviceDescriptor(networkId,
+        castRemoteDeviceType, hasInitialCastState, castPlaybackState.GetVolume());
 
     std::vector<std::shared_ptr<AudioStandard::AudioDeviceDescriptor>> devices = { castDeviceDescriptor };
     int32_t ret = AudioAdapter::GetInstance().BindDeviceToAudioZone(zoneId, devices);
@@ -2264,10 +2257,11 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     }
 
     auto volumeProxy = std::make_shared<AVCastZoneVolumeProxy>();
-    volumeProxy->SetCastController(castControllerProxy_);
     volumeProxy->SetZoneInfo(zoneId, descriptor_.uid_);
     constexpr int32_t maxVolumeLevel = 15;
     volumeProxy->SetVolumeRange(maxVolumeLevel, maxVolumeLevel);
+    // bind controller last so zone info is ready when cast volume callbacks race in
+    volumeProxy->SetCastController(castControllerProxy_);
 
     ret = AudioAdapter::GetInstance().RegisterSystemVolumeProxy(zoneId, AudioStandard::DEVICE_TYPE_SPEAKER,
         volumeProxy);
@@ -2547,7 +2541,7 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
         castState = 1; // 1 is connected status (local)
         descriptor_.outputDeviceInfo_ = outputDeviceInfo;
         ReportConnectFinish("AVSessionItem::OnCastStateChange", deviceInfo);
-        AVSessionUsersManager::GetInstance().SetCastSession(GetUserId(), this);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), GetSessionId());
         if (!IsSinkCastSession()) {
             RegisterVolumeProxy(castHandle_, outputDeviceInfo.deviceInfos_[0]);
         }
@@ -2564,7 +2558,7 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
             multiDeviceState_ != MultiDeviceState::CASTING_SWITCH_DEVICE) {
             serviceCallbackForPhotoCast_(GetSessionId(), false);
         }
-        AVSessionUsersManager::GetInstance().SetCastSession(GetUserId(), nullptr);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
         UnregisterVolumeProxy();
         DealDisconnect(outputDeviceInfo.deviceInfos_[0], isNeedRemove);
         UnregisterCastControllerListeners(); // clear A app castcontroller callback when B cast preempt A
@@ -2739,7 +2733,7 @@ void AVSessionItem::StopCastSession()
     DoContinuousTaskUnregister();
     if (ret != AVSESSION_ERROR) {
         std::lock_guard lockGuard(castLock_);
-        AVSessionUsersManager::GetInstance().SetCastSession(GetUserId(), nullptr);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
         UnregisterVolumeProxy();
         SetCastHandle(-1);
         castHandleDeviceId_ = "-100";

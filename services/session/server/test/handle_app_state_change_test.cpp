@@ -19,6 +19,7 @@
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
+#include "av_router.h"
 #include "avsession_errors.h"
 #include "avsession_info.h"
 #include "avsession_item.h"
@@ -136,30 +137,28 @@ static HWTEST(HandleAppStateChangeTest, NonTopSession_UnknownUid001, TestSize.Le
 }
 
 /**
- * @tc.name  : SessionStack_GetCastSession_Default001
- * @tc.number: SessionStack_GetCastSession_Default001
- * @tc.desc  : GetCastSession returns nullptr when no cast volume zone is registered.
+ * @tc.name  : AVRouter_GetCastSessionId_Default001
+ * @tc.number: AVRouter_GetCastSessionId_Default001
+ * @tc.desc  : GetCastSessionId returns empty string when no casting session is cached.
  */
-static HWTEST(HandleAppStateChangeTest, SessionStack_GetCastSession_Default001, TestSize.Level0)
+static HWTEST(HandleAppStateChangeTest, AVRouter_GetCastSessionId_Default001, TestSize.Level0)
 {
     ASSERT_NE(g_AVSessionService, nullptr);
     ASSERT_NE(g_AVSessionItem, nullptr);
-    EXPECT_EQ(AVSessionService::GetUsersManager().GetContainerFromUser(
-        g_AVSessionItem->GetUserId()).GetCastSession(), nullptr);
+    EXPECT_TRUE(AVRouter::GetInstance().GetCastSessionId(g_AVSessionItem->GetUserId()).empty());
 }
 
 /**
- * @tc.name  : SessionStack_CastSessionCache_SetGet001
- * @tc.number: SessionStack_CastSessionCache_SetGet001
- * @tc.desc  : SetCastSession stores the casting session (a later registration overwrites it,
- *             nullptr resets it) and GetCastSession reads it back.
+ * @tc.name  : AVRouter_CastSessionIdCache_SetGet001
+ * @tc.number: AVRouter_CastSessionIdCache_SetGet001
+ * @tc.desc  : SetCastSessionId stores the casting session id (a later casting overwrites it,
+ *             empty string resets it) and GetCastSessionId reads it back.
  */
-static HWTEST(HandleAppStateChangeTest, SessionStack_CastSessionCache_SetGet001, TestSize.Level0)
+static HWTEST(HandleAppStateChangeTest, AVRouter_CastSessionIdCache_SetGet001, TestSize.Level0)
 {
     ASSERT_NE(g_AVSessionService, nullptr);
     ASSERT_NE(g_AVSessionItem, nullptr);
-    SessionStack& container = AVSessionService::GetUsersManager().GetContainerFromUser(
-        g_AVSessionItem->GetUserId());
+    int32_t userId = g_AVSessionItem->GetUserId();
     OHOS::AppExecFwk::ElementName elementName;
     elementName.SetBundleName(g_testAnotherBundleName);
     elementName.SetAbilityName(g_testCacheAbilityName);
@@ -167,14 +166,14 @@ static HWTEST(HandleAppStateChangeTest, SessionStack_CastSessionCache_SetGet001,
         AVSession::SESSION_TYPE_AUDIO, false, elementName);
     ASSERT_NE(otherItem, nullptr);
 
-    container.SetCastSession(g_AVSessionItem);
-    EXPECT_EQ(container.GetCastSession(), g_AVSessionItem);
+    AVRouter::GetInstance().SetCastSessionId(userId, g_AVSessionItem->GetSessionId());
+    EXPECT_EQ(AVRouter::GetInstance().GetCastSessionId(userId), g_AVSessionItem->GetSessionId());
     // a later casting session overwrites the cache
-    container.SetCastSession(otherItem);
-    EXPECT_EQ(container.GetCastSession(), otherItem);
+    AVRouter::GetInstance().SetCastSessionId(userId, otherItem->GetSessionId());
+    EXPECT_EQ(AVRouter::GetInstance().GetCastSessionId(userId), otherItem->GetSessionId());
     // unregister resets the cache
-    container.SetCastSession(nullptr);
-    EXPECT_EQ(container.GetCastSession(), nullptr);
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
+    EXPECT_TRUE(AVRouter::GetInstance().GetCastSessionId(userId).empty());
 
     g_AVSessionService->HandleSessionRelease(otherItem->GetSessionId());
     otherItem->Destroy();
@@ -183,15 +182,14 @@ static HWTEST(HandleAppStateChangeTest, SessionStack_CastSessionCache_SetGet001,
 /**
  * @tc.name  : HandleAppStateChange_StaleCache001
  * @tc.number: HandleAppStateChange_StaleCache001
- * @tc.desc  : HandleAppStateChange is safe when the cached cast session was destroyed without
- *             unregistering: IsCastConnected fails, no adjust zone update happens.
+ * @tc.desc  : HandleAppStateChange is safe when the cached cast session id belongs to a
+ *             destroyed session: GetSessionById finds nothing, no adjust zone update happens.
  */
 static HWTEST(HandleAppStateChangeTest, StaleCache001, TestSize.Level0)
 {
     ASSERT_NE(g_AVSessionService, nullptr);
     ASSERT_NE(g_AVSessionItem, nullptr);
-    SessionStack& container = AVSessionService::GetUsersManager().GetContainerFromUser(
-        g_AVSessionItem->GetUserId());
+    int32_t userId = g_AVSessionItem->GetUserId();
     OHOS::AppExecFwk::ElementName elementName;
     elementName.SetBundleName(g_testAnotherBundleName);
     elementName.SetAbilityName(g_testCacheAbilityName);
@@ -200,37 +198,35 @@ static HWTEST(HandleAppStateChangeTest, StaleCache001, TestSize.Level0)
     ASSERT_NE(otherItem, nullptr);
 
     int32_t otherUid = otherItem->GetUid();
-    container.SetCastSession(otherItem);
+    AVRouter::GetInstance().SetCastSessionId(userId, otherItem->GetSessionId());
     g_AVSessionService->HandleSessionRelease(otherItem->GetSessionId());
     otherItem->Destroy();
-    // the destroyed session may stay cached (sptr keeps it alive); the state change must stay
-    // safe because the cast link is not connected
+    // stale session id stays cached; the container lookup misses so the state change stays safe
     g_AVSessionService->HandleAppStateChange(otherUid,
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
     EXPECT_EQ(g_AVSessionItem->GetCastVolumeZoneId(), 0);
-    container.SetCastSession(nullptr);
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
 }
 
 /**
  * @tc.name  : HandleAppStateChange_CachedNotConnected001
  * @tc.number: HandleAppStateChange_CachedNotConnected001
- * @tc.desc  : HandleAppStateChange is safe when the cached cast session matches the uid but
- *             the cast link is not connected: no adjust zone update happens.
+ * @tc.desc  : HandleAppStateChange is safe when the cached cast session id matches the uid but
+ *             the cast volume zone is not registered: no adjust zone update happens.
  */
 static HWTEST(HandleAppStateChangeTest, CachedNotConnected001, TestSize.Level0)
 {
     ASSERT_NE(g_AVSessionService, nullptr);
     ASSERT_NE(g_AVSessionItem, nullptr);
-    SessionStack& container = AVSessionService::GetUsersManager().GetContainerFromUser(
-        g_AVSessionItem->GetUserId());
+    int32_t userId = g_AVSessionItem->GetUserId();
     int32_t uid = g_AVSessionItem->GetUid();
-    container.SetCastSession(g_AVSessionItem);
+    AVRouter::GetInstance().SetCastSessionId(userId, g_AVSessionItem->GetSessionId());
     g_AVSessionService->HandleAppStateChange(uid,
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
     g_AVSessionService->HandleAppStateChange(uid,
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
     EXPECT_EQ(g_AVSessionItem->GetCastVolumeZoneId(), 0);
-    container.SetCastSession(nullptr);
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
 }
 
 } // namespace AVSession

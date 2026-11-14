@@ -635,6 +635,28 @@ int32_t AVRouterImpl::GetRemoteDeviceType(int64_t castHandle, std::string device
     return AVSESSION_SUCCESS;
 }
 
+void AVRouterImpl::SetCastSessionId(int32_t userId, const std::string& sessionId)
+{
+    std::lock_guard<std::recursive_mutex> lockGuard(castSessionIdMapLock_);
+    if (sessionId.empty()) {
+        castSessionIdMap_.erase(userId);
+        SLOGI("SetCastSessionId clear userId=%{public}d", userId);
+        return;
+    }
+    castSessionIdMap_[userId] = sessionId;
+    SLOGI("SetCastSessionId cache userId=%{public}d", userId);
+}
+
+std::string AVRouterImpl::GetCastSessionId(int32_t userId)
+{
+    std::lock_guard<std::recursive_mutex> lockGuard(castSessionIdMapLock_);
+    auto iter = castSessionIdMap_.find(userId);
+    if (iter == castSessionIdMap_.end()) {
+        return "";
+    }
+    return iter->second;
+}
+
 void AVRouterImpl::RegisterStashCallback(int64_t castHandle, const std::shared_ptr<IAVRouterListener> callback,
     std::string sessionId)
 {

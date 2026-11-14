@@ -119,6 +119,10 @@ public:
 
     int32_t GetRemoteDeviceType(int64_t castHandle, std::string deviceId, uint16_t &deviceType) override;
 
+    void SetCastSessionId(int32_t userId, const std::string& sessionId) override;
+
+    std::string GetCastSessionId(int32_t userId) override;
+
     int64_t GetMirrorCastHandle() override;
 
     void SetMirrorCastHandle(int64_t castHandle) override;
@@ -184,6 +188,8 @@ private:
     int32_t providerNumber_ = 0;
     std::recursive_mutex castHandleToInfoMapLock_;
     std::map<int64_t, CastHandleInfo> castHandleToInfoMap_;
+    std::recursive_mutex castSessionIdMapLock_;
+    std::map<int32_t, std::string> castSessionIdMap_;
     std::shared_ptr<HwCastProvider> hwProvider_;
     std::map<std::string, std::shared_ptr<IAVRouterListener>> mirrorSessionMap_;
     int32_t providerNumberEnableDefault_ = 1;

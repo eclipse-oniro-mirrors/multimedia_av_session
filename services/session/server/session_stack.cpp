@@ -169,18 +169,6 @@ sptr<AVSessionItem> SessionStack::GetSessionByUid(const int32_t uid)
     return nullptr;
 }
 
-sptr<AVSessionItem> SessionStack::GetCastSession()
-{
-    std::lock_guard sessionStackLockGuard(sessionStackLock_);
-    return castSession_;
-}
-
-void SessionStack::SetCastSession(const sptr<AVSessionItem>& session)
-{
-    std::lock_guard sessionStackLockGuard(sessionStackLock_);
-    castSession_ = session;
-}
-
 std::vector<sptr<AVSessionItem>> SessionStack::GetAllSessions()
 {
     std::vector<sptr<AVSessionItem>> result;
