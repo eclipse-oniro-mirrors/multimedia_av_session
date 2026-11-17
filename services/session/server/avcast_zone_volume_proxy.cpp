@@ -22,9 +22,8 @@
 #include "want_params.h"
 
 namespace OHOS::AVSession {
-namespace {
+
 constexpr const char* MAX_CAST_VOLUME_KEY = "maxCastVolume";
-}
 
 void CastVolumeSyncListener::OnCastPlaybackStateChange(const AVPlaybackState& state)
 {
@@ -36,85 +35,75 @@ void CastVolumeSyncListener::OnCastPlaybackStateChange(const AVPlaybackState& st
 void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerProxy> castController)
 {
     SLOGI("SetCastController");
-    if (castController_ == castController) {
-        SLOGI("same cast controller, skip rebind");
-        return;
-    }
+    CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
     UnbindCastController();
+    CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr, sink volume sync inactive");
+    // commit members only after the listener registers, a failed bind stays unbound for retry
+    auto listener = std::make_shared<CastVolumeSyncListener>(weak_from_this());
+    auto ret = castController->RegisterControllerListener(listener);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "RegisterControllerListener failed ret=%{public}d", ret);
     castController_ = castController;
-    CHECK_AND_RETURN_LOG(castController_ != nullptr, "castController is nullptr, sink volume sync inactive");
-    castVolumeListener_ = std::make_shared<CastVolumeSyncListener>(weak_from_this());
-    auto ret = castController_->RegisterControllerListener(castVolumeListener_);
-    if (ret != AVSESSION_SUCCESS) {
-        SLOGE("RegisterControllerListener failed ret=%{public}d", ret);
-        castVolumeListener_ = nullptr;
-    }
+    castVolumeListener_ = listener;
 }
 
-void AVCastZoneVolumeProxy::SyncVolumeFromCastState(const AVPlaybackState& state)
-{
-    auto extras = state.GetExtras();
-    CHECK_AND_RETURN_LOG(extras != nullptr, "no extras, not a volume change broadcast");
-    auto value = extras->GetParam(MAX_CAST_VOLUME_KEY);
-    CHECK_AND_RETURN_LOG(value != nullptr, "maxCastVolume not in extras");
-    auto* intValue = AAFwk::IInteger::Query(value);
-    CHECK_AND_RETURN_LOG(intValue != nullptr, "maxCastVolume is not integer type");
-    int32_t maxCastVolume = AAFwk::Integer::Unbox(intValue);
-    CHECK_AND_RETURN_LOG(maxCastVolume > 0, "maxCastVolume is invalid");
-    int32_t volume = state.GetVolume();
-    CHECK_AND_RETURN_LOG(volume >= 0, "volume is invalid");
-    OnVolumeChanged(volume, maxCastVolume);
-}
-
-void AVCastZoneVolumeProxy::OnVolumeChanged(int volume, int maxVolume)
-{
-    SLOGI("OnVolumeChanged volume=%{public}d maxVolume=%{public}d", volume, maxVolume);
-    CHECK_AND_RETURN_LOG(maxVolume > 0, "maxVolume is invalid");
-    CHECK_AND_RETURN_LOG(maxVolumeLevel_ > 0, "maxVolumeLevel_ is invalid");
-    maxCastVolume_ = maxVolume;
-    int32_t volumeLevel = ConvertToLevel(volume, maxVolume);
-    lastSyncedVolume_.store(volumeLevel);
-    auto ret = AudioAdapter::GetInstance().SetVolumeForZone(volumeLevel, uid_, zoneId_);
-    if (ret != AVSESSION_SUCCESS) {
-        SLOGE("SetVolumeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_);
-    }
-}
-
-void AVCastZoneVolumeProxy::SetSystemVolume(const AudioStandard::DeviceType deviceType,
-    const AudioStandard::AudioVolumeType volumeType, const int32_t volumeLevel)
+void AVCastZoneVolumeProxy::SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
+    const AudioStandard::AudioVolumeType volumeType, const int32_t volumeDegree)
 {
     if (volumeType != AudioStandard::STREAM_MUSIC) {
         SLOGI("volumeType=%{public}d is not media volume, keep local, skip cast forwarding", volumeType);
         return;
     }
-    SLOGI("SetSystemVolume volumeLevel=%{public}d", volumeLevel);
-    if (volumeLevel == lastSyncedVolume_.load()) {
-        SLOGI("volumeLevel equals lastSyncedVolume, reverse sync loop, skip forwarding");
-        return;
-    }
+    SLOGI("SetSystemVolumeDegree volumeDegree=%{public}d", volumeDegree);
+    CHECK_AND_RETURN_LOG(volumeDegree >= 0 && volumeDegree <= maxVolumeDegree,
+        "volumeDegree out of range");
+    // the key degree is already applied inside audio_framework, no write-back is needed
+    lastKnownDegree_.store(volumeDegree);
     if (initialAudioPushGuardActive_.exchange(false)) {
-        SLOGI("drop registration-time audio zone volume push volumeLevel=%{public}d lastSyncedVolume=%{public}d",
-            volumeLevel, lastSyncedVolume_.load());
+        SLOGI("drop registration-time audio zone volume push degree=%{public}d", volumeDegree);
         return;
     }
-    SendVolumeToCast(volumeLevel);
+    SendDegreeToCast(volumeDegree);
 }
 
 int32_t AVCastZoneVolumeProxy::GetSystemVolume(const AudioStandard::DeviceType deviceType,
     const AudioStandard::AudioVolumeType volumeType)
 {
-    SLOGI("GetSystemVolume lastSyncedVolume=%{public}d", lastSyncedVolume_.load());
-    return lastSyncedVolume_.load();
+    SLOGI("GetSystemVolume lastKnownDegree=%{public}d", lastKnownDegree_.load());
+    return lastKnownDegree_.load();
 }
 
-void AVCastZoneVolumeProxy::SetVolumeRange(int32_t maxVolumeLevel, int32_t maxCastVolume)
+void AVCastZoneVolumeProxy::OnVolumeChanged(int volume)
 {
-    SLOGI("SetVolumeRange maxVolumeLevel=%{public}d maxCastVolume=%{public}d",
-        maxVolumeLevel, maxCastVolume);
-    CHECK_AND_RETURN_LOG(maxVolumeLevel > 0, "maxVolumeLevel is invalid");
-    CHECK_AND_RETURN_LOG(maxCastVolume > 0, "maxCastVolume is invalid");
-    maxVolumeLevel_ = maxVolumeLevel;
-    maxCastVolume_ = maxCastVolume;
+    SLOGI("OnVolumeChanged volume=%{public}d", volume);
+    CHECK_AND_RETURN_LOG(volume >= 0 && volume <= maxVolumeDegree, "volume out of degree range");
+    lastKnownDegree_.store(volume);
+    SaveDegreeToAudio(volume);
+}
+
+bool AVCastZoneVolumeProxy::HasMaxCastVolume(const AVPlaybackState& state)
+{
+    auto extras = state.GetExtras();
+    return extras != nullptr && extras->GetParam(MAX_CAST_VOLUME_KEY) != nullptr;
+}
+
+bool AVCastZoneVolumeProxy::GetMaxCastVolume(const AVPlaybackState& state, int32_t& maxCastVolume)
+{
+    auto extras = state.GetExtras();
+    CHECK_AND_RETURN_RET_LOG(extras != nullptr, false, "no extras in playback state");
+    AAFwk::IInteger* intValue = AAFwk::IInteger::Query(extras->GetParam(MAX_CAST_VOLUME_KEY));
+    CHECK_AND_RETURN_RET_LOG(intValue != nullptr, false, "maxCastVolume param missing or not an Integer");
+    int32_t parsed = AAFwk::Integer::Unbox(intValue);
+    CHECK_AND_RETURN_RET_LOG(parsed >= 0 && parsed <= maxVolumeDegree, false, "maxCastVolume out of range");
+    maxCastVolume = parsed;
+    return true;
+}
+
+void AVCastZoneVolumeProxy::SyncVolumeFromCastState(const AVPlaybackState& state)
+{
+    CHECK_AND_RETURN_LOG(HasMaxCastVolume(state), "not a volume change broadcast");
+    int32_t volume = state.GetVolume();
+    CHECK_AND_RETURN_LOG(volume >= 0 && volume <= maxVolumeDegree, "volume out of degree range");
+    OnVolumeChanged(volume);
 }
 
 void AVCastZoneVolumeProxy::SetZoneInfo(int32_t zoneId, int32_t uid)
@@ -133,33 +122,23 @@ void AVCastZoneVolumeProxy::UnbindCastController()
     castController_ = nullptr;
 }
 
-int32_t AVCastZoneVolumeProxy::ConvertToCastVolume(int32_t volumeLevel) const
+void AVCastZoneVolumeProxy::SaveDegreeToAudio(int32_t volumeDegree)
 {
-    if (maxVolumeLevel_ <= 0) {
-        return 0;
-    }
-    return volumeLevel * maxCastVolume_ / maxVolumeLevel_;
+    // SaveVolumeDegree is silent: it never triggers the SetSystemVolumeDegree callback
+    int32_t ret = AudioAdapter::GetInstance().SaveVolumeDegreeForZone(volumeDegree, uid_, zoneId_);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS,
+        "SaveVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_);
 }
 
-int32_t AVCastZoneVolumeProxy::ConvertToLevel(int32_t castVolume, int32_t maxCastVolume) const
+void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
 {
-    if (maxCastVolume <= 0 || maxVolumeLevel_ <= 0) {
-        return 0;
-    }
-    return castVolume * maxVolumeLevel_ / maxCastVolume;
-}
-
-void AVCastZoneVolumeProxy::SendVolumeToCast(int32_t volumeLevel)
-{
-    CHECK_AND_RETURN_LOG(maxVolumeLevel_ > 0, "maxVolumeLevel_ is invalid");
-    int32_t castVolume = ConvertToCastVolume(volumeLevel);
     AVCastControlCommand command;
     CHECK_AND_RETURN_LOG(command.SetCommand(AVCastControlCommand::CAST_CONTROL_CMD_SET_VOLUME)
         == AVSESSION_SUCCESS, "SetCommand failed");
-    CHECK_AND_RETURN_LOG(command.SetVolume(castVolume) == AVSESSION_SUCCESS, "SetVolume failed");
+    CHECK_AND_RETURN_LOG(command.SetVolume(volumeDegree) == AVSESSION_SUCCESS, "SetVolume failed");
     auto castController = castController_;
     CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr");
-    SLOGI("SendVolumeToCast volumeLevel=%{public}d castVolume=%{public}d", volumeLevel, castVolume);
+    SLOGI("SendDegreeToCast volumeDegree=%{public}d", volumeDegree);
     castController->SendControlCommand(command);
 }
 } // namespace OHOS::AVSession

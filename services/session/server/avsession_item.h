@@ -35,14 +35,11 @@
 #include "avsession_item_extension.h"
 #include "avsession_info.h"
 
-namespace OHOS::AudioStandard {
-class AudioDeviceDescriptor;
-}
+namespace OHOS::AudioStandard { class AudioDeviceDescriptor; }
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #include <condition_variable>
 #include <chrono>
-
 #include "i_avcast_controller_proxy.h"
 #include "avcast_controller_item.h"
 #include "avcast_zone_volume_proxy.h"
@@ -60,29 +57,11 @@ class AVSessionItem : public AVSessionStub {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 class CssListener : public IAVRouterListener {
 public:
-    explicit CssListener(wptr<AVSessionItem> ptr)
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        ptr_ = ptr;
-    }
+    explicit CssListener(wptr<AVSessionItem> ptr);
 
-    void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode)
-    {
-        std::unique_lock lock(mutex_);
-        sptr<AVSessionItem> sharedPtr = ptr_.promote();
-        lock.unlock();
-        CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastStateChange");
-        sharedPtr->OnCastStateChange(castState, deviceInfo, isNeedRemove, reasonCode);
-    }
+    void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode);
 
-    void OnCastEventRecv(int32_t errorCode, std::string& errorMsg)
-    {
-        std::unique_lock lock(mutex_);
-        sptr<AVSessionItem> sharedPtr = ptr_.promote();
-        lock.unlock();
-        CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastEventRecv");
-        sharedPtr->OnCastEventRecv(errorCode, errorMsg);
-    }
+    void OnCastEventRecv(int32_t errorCode, std::string& errorMsg);
 
     std::mutex mutex_;
     wptr<AVSessionItem> ptr_;
@@ -511,12 +490,7 @@ private:
     void ReportAVCastControllerInfo();
     void ReportOnPlayerError(int32_t errorCode, const std::string& errorMsg);
     void InitAVCastControllerProxy();
-    struct CastVolumeZoneInfo {
-        int32_t zoneId = 0;
-        bool hasInitialCastState = false;
-        AVPlaybackState castPlaybackState;
-        std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor;
-    };
+    struct CastVolumeZoneInfo;
     int32_t BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo, CastVolumeZoneInfo& zoneInfo);
     int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
     void UnregisterVolumeProxy();
@@ -712,6 +686,7 @@ private:
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
     std::shared_ptr<AVCastZoneVolumeProxy> volumeProxy_;
     int32_t audioZoneId_ = 0;
+    std::string castNetworkId_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
     std::recursive_mutex castControllersLock_;
     std::vector<std::shared_ptr<AVCastControllerItem>> castControllers_;

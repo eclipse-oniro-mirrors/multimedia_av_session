@@ -67,50 +67,88 @@ private:
 };
 
 /**
- * @brief volume proxy bound to a cast session: forwards volume key events to the cast
- * device and skips reverse-sync loop-back callbacks via lastSyncedVolume_.
+ * @brief volume proxy bound to a cast session: passes 0~100 degree volume between
+ *        audio_framework and the cast device without conversion and without echo
+ *        suppression. Key-triggered degrees are already applied inside audio_framework
+ *        and are only forwarded to cast; sink volumes are saved back through the
+ *        silent SaveVolumeDegree path, so no callback loop can form.
  */
 class AVCastZoneVolumeProxy : public AudioStandard::AudioZoneVolumeProxy,
     public std::enable_shared_from_this<AVCastZoneVolumeProxy> {
 public:
+    /**
+     * @brief degree volume upper base, both audio degree and cast volume use 0~100.
+     */
+    static constexpr int32_t maxVolumeDegree = 100;
+
+    /**
+     * @brief fallback max cast volume when the remote value is unavailable.
+     */
+    static constexpr int32_t defaultMaxCastVolume = 15;
+
     AVCastZoneVolumeProxy() = default;
 
-    ~AVCastZoneVolumeProxy() override = default;
-
     /**
-     * @brief volume key entry from audio_framework, only STREAM_MUSIC is forwarded.
+     * @brief level-based volume entry, kept empty because the degree model only
+     *        consumes SetSystemVolumeDegree events.
      * @param { DeviceType } deviceType - The device type of the volume event.
-     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
-     * @param { int32_t } volumeLevel - The volume level set by the volume key.
+     * @param { AudioVolumeType } volumeType - The volume type of the volume event.
+     * @param { int32_t } volumeLevel - The level volume, ignored in the degree model.
      */
     void SetSystemVolume(const AudioStandard::DeviceType deviceType,
-        const AudioStandard::AudioVolumeType volumeType, const int32_t volumeLevel) override;
+        const AudioStandard::AudioVolumeType volumeType, const int32_t volumeLevel) override {}
 
     /**
-     * @brief returns the last synced volume level.
+     * @brief volume key entry from audio_framework, degree volume in 0~100 range.
+     * @param { DeviceType } deviceType - The device type of the volume event.
+     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
+     * @param { int32_t } volumeDegree - The degree volume (0~100) applied by the volume key.
+     */
+    void SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
+        const AudioStandard::AudioVolumeType volumeType, const int32_t volumeDegree) override;
+
+    /**
+     * @brief returns the last known degree volume seen from audio or the cast device.
      * @param { DeviceType } deviceType - The device type of the volume query.
      * @param { AudioVolumeType } volumeType - The volume type of the volume query.
-     * @return { int32_t } The last synced volume level.
+     * @return { int32_t } The last known degree volume, -1 when unknown.
      */
     int32_t GetSystemVolume(const AudioStandard::DeviceType deviceType,
         const AudioStandard::AudioVolumeType volumeType) override;
 
     /**
-     * @brief reverse sync entry from cast sink volume change.
-     * @param { int } volume - The cast volume reported by the sink side.
-     * @param { int } maxVolume - The max cast volume reported by the sink side.
+     * @brief reverse sync entry from cast sink volume change, degree passed through.
+     * @param { int } volume - The cast volume (0~100) reported by the sink side.
      */
-    void OnVolumeChanged(int volume, int maxVolume);
+    void OnVolumeChanged(int volume);
 
     /**
      * @brief syncs volume from a cast playback state, shared by the sink listener callback
-     * and the registration-time initial sync.
+     *        and the registration-time initial sync.
      * @param { AVPlaybackState } state - The cast playback state containing volume.
      */
     void SyncVolumeFromCastState(const AVPlaybackState& state);
 
     /**
-     * @brief binds the cast controller for volume forwarding and sink reverse sync.
+     * @brief checks whether the playback state carries the maxCastVolume key,
+     *        which marks real volume change broadcasts from the cast sink.
+     * @param { AVPlaybackState } state - The cast playback state.
+     * @return { bool } true when the state is a volume change broadcast.
+     */
+    static bool HasMaxCastVolume(const AVPlaybackState& state);
+
+    /**
+     * @brief parses the max cast volume from playback state extras for the
+     *        registration path, the key is filled by HwCastStreamPlayer.
+     * @param { AVPlaybackState } state - The cast playback state.
+     * @param { int32_t& } maxCastVolume - The remote device max volume.
+     * @return { bool } true when the key exists and the value is in range.
+     */
+    static bool GetMaxCastVolume(const AVPlaybackState& state, int32_t& maxCastVolume);
+
+    /**
+     * @brief binds the cast controller for volume forwarding and sink reverse sync,
+     *        a failed registration keeps the proxy unbound so the same controller retries.
      * @param { shared_ptr<IAVCastControllerProxy> } castController - The cast controller to bind.
      */
     void SetCastController(std::shared_ptr<IAVCastControllerProxy> castController);
@@ -121,13 +159,6 @@ public:
     void UnbindCastController();
 
     /**
-     * @brief sets volume range for level conversion.
-     * @param { int32_t } maxVolumeLevel local volume level range (audio_framework side).
-     * @param { int32_t } maxCastVolume cast device volume range.
-     */
-    void SetVolumeRange(int32_t maxVolumeLevel, int32_t maxCastVolume);
-
-    /**
      * @brief sets zone id and uid used to sync volume back to audio_framework.
      * @param { int32_t } zoneId - The audio zone id of this cast session.
      * @param { int32_t } uid - The uid of the casting application.
@@ -135,16 +166,21 @@ public:
     void SetZoneInfo(int32_t zoneId, int32_t uid);
 
 private:
-    int32_t ConvertToCastVolume(int32_t volumeLevel) const;
-    int32_t ConvertToLevel(int32_t castVolume, int32_t maxCastVolume) const;
-    void SendVolumeToCast(int32_t volumeLevel);
+    /**
+     * @brief saves the degree to audio framework through SaveVolumeDegree, which does not
+     *        trigger the SetSystemVolumeDegree callback, so no echo comes back.
+     */
+    void SaveDegreeToAudio(int32_t volumeDegree);
 
-    std::atomic<int32_t> lastSyncedVolume_ { -1 };
+    /**
+     * @brief sends degree to the cast device without conversion.
+     */
+    void SendDegreeToCast(int32_t volumeDegree);
+
+    std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
-    int32_t maxVolumeLevel_ = 15;
-    int32_t maxCastVolume_ = 15;
     int32_t zoneId_ = AudioStandard::INVALID_ZONEID;
     int32_t uid_ = 0;
 };

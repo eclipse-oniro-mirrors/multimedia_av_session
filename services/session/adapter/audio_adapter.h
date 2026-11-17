@@ -87,10 +87,10 @@ public:
     int32_t SetVolume(int32_t volume);
     int32_t GetVolume();
 
-    int32_t SetVolumeForZone(int32_t volumeLevel, int32_t uid, int32_t zoneId);
+    int32_t SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId);
     int32_t SetAdjustVolumeForZone(int32_t zoneId);
     std::shared_ptr<AudioDeviceDescriptor> CreateCastDeviceDescriptor(const std::string& networkId,
-        uint16_t remoteDeviceType, bool hasInitialVolume, int32_t controlInitVolume);
+        uint16_t remoteDeviceType, int32_t controlInitVolume, int32_t maxVolumeLevel);
     int32_t CreateAudioZone(const std::string& zoneName);
     void ReleaseAudioZone(int32_t zoneId);
     int32_t BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices);
@@ -98,8 +98,9 @@ public:
     int32_t AddUidToAudioZone(int32_t zoneId, int32_t uid);
     int32_t RemoveUidFromAudioZone(int32_t zoneId, int32_t uid);
     int32_t RegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
-        const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy);
-    int32_t UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType);
+        const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy, const std::string& networkId);
+    int32_t UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
+        const std::string& networkId);
 
     int32_t RegisterVolumeKeyEventCallback(const std::function<void(int32_t)>& callback);
     int32_t UnregisterVolumeKeyEventCallback();

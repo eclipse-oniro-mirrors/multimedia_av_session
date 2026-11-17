@@ -268,16 +268,16 @@ int32_t AudioAdapter::GetVolume()
     return AudioStandard::AudioSystemManager::GetInstance()->GetVolume(streamType);
 }
 
-int32_t AudioAdapter::SetVolumeForZone(int32_t volumeLevel, int32_t uid, int32_t zoneId)
+int32_t AudioAdapter::SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId)
 {
-    SLOGI("SetVolumeForZone volumeLevel=%{public}d uid=%{public}d zoneId=%{public}d",
-        volumeLevel, uid, zoneId);
-    AudioStandard::AudioVolumeType streamType = AudioStandard::AudioVolumeType::STREAM_MUSIC;
+    SLOGI("SaveVolumeDegreeForZone volumeDegree=%{public}d uid=%{public}d zoneId=%{public}d",
+        volumeDegree, uid, zoneId);
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
         "AudioSystemManager :GetInstance nullptr");
-    auto ret = systemManager->SetVolume(streamType, volumeLevel, uid, zoneId);
-    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolume for zone failed");
+    auto ret = systemManager->SaveVolumeDegree(AudioStandard::AudioVolumeType::STREAM_MUSIC,
+        volumeDegree, uid, zoneId);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SaveVolumeDegree for zone failed");
     return AVSESSION_SUCCESS;
 }
 
@@ -293,7 +293,7 @@ int32_t AudioAdapter::SetAdjustVolumeForZone(int32_t zoneId)
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(const std::string& networkId,
-    uint16_t remoteDeviceType, bool hasInitialVolume, int32_t controlInitVolume)
+    uint16_t remoteDeviceType, int32_t controlInitVolume, int32_t maxVolumeLevel)
 {
     auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
     descriptor->isFake_ = true;
@@ -301,11 +301,10 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     descriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
-    if (hasInitialVolume) {
-        descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
-    }
-    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d hasInitialVolume=%{public}d initVolume=%{public}d",
-        remoteDeviceType, hasInitialVolume, controlInitVolume);
+    descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
+    descriptor->maxVolumeLevel_ = maxVolumeLevel;
+    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d initVolume=%{public}d maxVolume=%{public}d",
+        remoteDeviceType, controlInitVolume, maxVolumeLevel);
     return descriptor;
 }
 
@@ -360,20 +359,21 @@ int32_t AudioAdapter::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)
 }
 
 int32_t AudioAdapter::RegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
-    const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy)
+    const std::shared_ptr<AudioStandard::AudioZoneVolumeProxy>& proxy, const std::string& networkId)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager :GetInstance nullptr");
-    return zoneManager->RegisterSystemVolumeProxy(zoneId, deviceType, proxy);
+    return zoneManager->RegisterSystemVolumeProxy(zoneId, deviceType, proxy, networkId);
 }
 
-int32_t AudioAdapter::UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType)
+int32_t AudioAdapter::UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::DeviceType deviceType,
+    const std::string& networkId)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager :GetInstance nullptr");
-    return zoneManager->UnRegisterSystemVolumeProxy(zoneId, deviceType);
+    return zoneManager->UnRegisterSystemVolumeProxy(zoneId, deviceType, networkId);
 }
 
 int32_t AudioAdapter::RegisterVolumeKeyEventCallback(const std::function<void(int32_t)>& callback)
