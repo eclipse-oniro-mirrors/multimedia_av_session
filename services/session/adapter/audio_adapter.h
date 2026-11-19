@@ -90,8 +90,9 @@ public:
     int32_t SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId);
     int32_t SetAdjustVolumeForZone(int32_t zoneId);
     std::shared_ptr<AudioDeviceDescriptor> CreateCastDeviceDescriptor(const std::string& networkId,
-        uint16_t remoteDeviceType, int32_t controlInitVolume, int32_t maxVolumeLevel);
+        uint16_t remoteDeviceType, int32_t controlInitVolume);
     int32_t CreateAudioZone(const std::string& zoneName);
+    int32_t SetAudioZoneVolumeConfig(const std::string& zoneName, int32_t maxVolume);
     void ReleaseAudioZone(int32_t zoneId);
     int32_t BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices);
     int32_t UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices);

@@ -22,9 +22,13 @@
 #include "avcast_zone_volume_proxy.h"
 #include "avsession_errors.h"
 #include "avsession_info.h"
+#define private public
+#define protected public
 #include "avsession_item.h"
 #include "avsession_log.h"
 #include "avsession_service.h"
+#undef protected
+#undef private
 #include "int_wrapper.h"
 #include "system_ability_definition.h"
 

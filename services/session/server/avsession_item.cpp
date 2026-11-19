@@ -2264,7 +2264,7 @@ int32_t AVSessionItem::BindCastVolumeZone(int64_t castHandle, const DeviceInfo& 
     CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.deviceId_,
         castRemoteDeviceType) == AVSESSION_SUCCESS, AVSESSION_ERROR, "GetRemoteDeviceType failed");
 
-    zoneInfo.zoneId = AudioAdapter::GetInstance().CreateAudioZone("AVCastVolumeZone");
+    zoneInfo.zoneId = AudioAdapter::GetInstance().CreateAudioZone(castVolumeZoneName);
     CHECK_AND_RETURN_RET_LOG(zoneInfo.zoneId > 0, AVSESSION_ERROR,
         "CreateAudioZone failed zoneId=%{public}d", zoneInfo.zoneId);
     zoneInfo.networkId = networkId;
@@ -2275,10 +2275,16 @@ int32_t AVSessionItem::BindCastVolumeZone(int64_t castHandle, const DeviceInfo& 
     int32_t maxCastVolume = AVCastZoneVolumeProxy::defaultMaxCastVolume;
     AVCastZoneVolumeProxy::GetMaxCastVolume(zoneInfo.castPlaybackState, maxCastVolume);
     zoneInfo.castDeviceDescriptor = AudioAdapter::GetInstance().CreateCastDeviceDescriptor(networkId,
-        castRemoteDeviceType, zoneInfo.castPlaybackState.GetVolume(), maxCastVolume);
+        castRemoteDeviceType, zoneInfo.castPlaybackState.GetVolume());
+    int32_t ret = AudioAdapter::GetInstance().SetAudioZoneVolumeConfig(castVolumeZoneName, maxCastVolume);
+    if (ret != AVSESSION_SUCCESS) {
+        SLOGE("SetAudioZoneVolumeConfig failed ret=%{public}d", ret);
+        AudioAdapter::GetInstance().ReleaseAudioZone(zoneInfo.zoneId);
+        return AVSESSION_ERROR;
+    }
 
     std::vector<std::shared_ptr<AudioStandard::AudioDeviceDescriptor>> devices = { zoneInfo.castDeviceDescriptor };
-    int32_t ret = AudioAdapter::GetInstance().BindDeviceToAudioZone(zoneInfo.zoneId, devices);
+    ret = AudioAdapter::GetInstance().BindDeviceToAudioZone(zoneInfo.zoneId, devices);
     if (ret != AVSESSION_SUCCESS) {
         SLOGE("BindDeviceToAudioZone failed ret=%{public}d", ret);
         AudioAdapter::GetInstance().ReleaseAudioZone(zoneInfo.zoneId);

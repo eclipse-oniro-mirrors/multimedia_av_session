@@ -632,6 +632,7 @@ private:
     static constexpr const char *defaultBundleName = "com.example.himusicdemo";
     static constexpr const char *sessionCastState_ = "CAST_STATE";
     static constexpr const int32_t cancelTimeoutMs = 5000;
+    static constexpr const char *castVolumeZoneName = "AVCastVolumeZone";
 
     std::atomic_bool isSupportedDesktopLyric_ = false;
     std::atomic_bool isEnabledDesktopLyric_ = false;

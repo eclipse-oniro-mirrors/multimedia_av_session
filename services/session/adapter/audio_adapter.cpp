@@ -293,7 +293,7 @@ int32_t AudioAdapter::SetAdjustVolumeForZone(int32_t zoneId)
 }
 
 std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(const std::string& networkId,
-    uint16_t remoteDeviceType, int32_t controlInitVolume, int32_t maxVolumeLevel)
+    uint16_t remoteDeviceType, int32_t controlInitVolume)
 {
     auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
     descriptor->isFake_ = true;
@@ -302,9 +302,8 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
     descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
-    descriptor->maxVolumeLevel_ = maxVolumeLevel;
-    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d initVolume=%{public}d maxVolume=%{public}d",
-        remoteDeviceType, controlInitVolume, maxVolumeLevel);
+    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d initVolume=%{public}d",
+        remoteDeviceType, controlInitVolume);
     return descriptor;
 }
 
@@ -317,6 +316,23 @@ int32_t AudioAdapter::CreateAudioZone(const std::string& zoneName)
     int32_t zoneId = zoneManager->CreateAudioZone(zoneName, context);
     SLOGI("CreateAudioZone zoneName=%{public}s zoneId=%{public}d", zoneName.c_str(), zoneId);
     return zoneId;
+}
+
+int32_t AudioAdapter::SetAudioZoneVolumeConfig(const std::string& zoneName, int32_t maxVolume)
+{
+    auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
+        "AudioZoneManager :GetInstance nullptr");
+    AudioStandard::AudioZoneVolumeConfig config;
+    config.volumeType = AudioStandard::AudioVolumeType::STREAM_MUSIC;
+    config.maxVolume = maxVolume;
+    std::vector<AudioStandard::AudioZoneVolumeConfig> configs = { config };
+    auto ret = zoneManager->SetAudioZoneVolumeConfig(zoneName, configs);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret,
+        "SetAudioZoneVolumeConfig failed zoneName=%{public}s", zoneName.c_str());
+    SLOGI("SetAudioZoneVolumeConfig zoneName=%{public}s maxVolume=%{public}d",
+        zoneName.c_str(), maxVolume);
+    return AVSESSION_SUCCESS;
 }
 
 void AudioAdapter::ReleaseAudioZone(int32_t zoneId)
