@@ -407,6 +407,7 @@ HWTEST_F(AVSessionUsersManagerTest, UpdateSessionForUserChange_002, TestSize.Lev
     int32_t ret = avSessionService->GetUsersManager().UpdateSessionForUserChange(oldUserId, newUserId, item);
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     EXPECT_EQ(item->GetUserId(), newUserId);
+    EXPECT_EQ(item->GetScreenUserId(), newUserId);
 
     avSessionService->HandleSessionRelease(sessionId);
     manager.GetContainerFromAll().RemoveSession(sessionId);
@@ -446,6 +447,7 @@ HWTEST_F(AVSessionUsersManagerTest, UpdateSessionForUserChange_003, TestSize.Lev
     int32_t ret = manager.UpdateSessionForUserChange(userId, userId, item);
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     EXPECT_EQ(item->GetUserId(), userId);
+    EXPECT_EQ(item->GetScreenUserId(), userId);
 
     avSessionService->HandleSessionRelease(sessionId);
     manager.GetContainerFromAll().RemoveSession(sessionId);
