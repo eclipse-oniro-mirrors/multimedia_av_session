@@ -56,12 +56,14 @@ void AVCastZoneVolumeProxy::SetSystemVolumeDegree(const AudioStandard::DeviceTyp
     SLOGI("SetSystemVolumeDegree volumeDegree=%{public}d", volumeDegree);
     CHECK_AND_RETURN_LOG(volumeDegree >= 0 && volumeDegree <= maxVolumeDegree,
         "volumeDegree out of range");
-    // the key degree is already applied inside audio_framework, no write-back is needed
     lastKnownDegree_.store(volumeDegree);
     if (initialAudioPushGuardActive_.exchange(false)) {
         SLOGI("drop registration-time audio zone volume push degree=%{public}d", volumeDegree);
         return;
     }
+    CHECK_AND_RETURN_LOG(volumeDegree != lastAppliedDegree_.load(),
+        "drop write-back echo degree=%{public}d", volumeDegree);
+    SetDegreeToAudio(volumeDegree);
     SendDegreeToCast(volumeDegree);
 }
 
@@ -120,6 +122,14 @@ void AVCastZoneVolumeProxy::UnbindCastController()
     }
     castVolumeListener_ = nullptr;
     castController_ = nullptr;
+}
+
+void AVCastZoneVolumeProxy::SetDegreeToAudio(int32_t volumeDegree)
+{
+    lastAppliedDegree_.store(volumeDegree);
+    int32_t ret = AudioAdapter::GetInstance().SetVolumeDegreeForZone(volumeDegree, uid_, zoneId_);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS,
+        "SetVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_);
 }
 
 void AVCastZoneVolumeProxy::SaveDegreeToAudio(int32_t volumeDegree)

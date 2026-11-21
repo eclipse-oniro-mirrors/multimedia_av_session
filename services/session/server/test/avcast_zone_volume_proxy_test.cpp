@@ -174,23 +174,58 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RangeCheck001, Te
 }
 
 /**
- * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RepeatCallback_Forwarded001
- * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RepeatCallback_Forwarded001
- * @tc.desc  : No echo suppression exists by design: repeated callbacks of the same degree
- *             are forwarded each time and stay idempotent on the sink side; loop safety
- *             comes from the silent SaveVolumeDegree path, not from value matching.
+ * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_EchoSuppressed001
+ * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_EchoSuppressed001
+ * @tc.desc  : The SetVolumeDegree write-back after a key press re-triggers
+ *             SetSystemVolumeDegree; this echo equals the last applied degree and
+ *             is dropped, so no second cast command is sent. A later key press
+ *             with a different degree is still forwarded.
  */
-static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RepeatCallback_Forwarded001, TestSize.Level0)
+static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_EchoSuppressed001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
     proxy->SetCastController(controller);
     ConsumePushGuard(proxy);
+    // real key press: forwarded and written back, the applied degree becomes 50
     proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
-    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
-    EXPECT_EQ(controller->receivedCount_, 2);
+    EXPECT_EQ(controller->receivedCount_, 1);
     EXPECT_EQ(controller->receivedVolume_, 50);
-    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+    // write-back echo (same value): dropped, no second cast command
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    // next real key press (different value): forwarded
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 60);
+    EXPECT_EQ(controller->receivedCount_, 2);
+    EXPECT_EQ(controller->receivedVolume_, 60);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_SilentSave001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_SilentSave001
+ * @tc.desc  : Sink-reported degrees (e.g. the sink device adjusted its own volume, only
+ *             the cast callback arrives) are saved back silently so audio keeps the
+ *             applied value; the save occupies no echo baseline, so a later key press
+ *             is still forwarded and steps from the sink-applied value.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SilentSave001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // sink adjusted its own volume to 70: silent save, no cast command is sent
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 70, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 70);
+    // real key press after the sink change: still forwarded (silent save takes no baseline)
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 80);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 80);
 }
 
 /**

@@ -68,10 +68,11 @@ private:
 
 /**
  * @brief volume proxy bound to a cast session: passes 0~100 degree volume between
- *        audio_framework and the cast device without conversion and without echo
- *        suppression. Key-triggered degrees are already applied inside audio_framework
- *        and are only forwarded to cast; sink volumes are saved back through the
- *        silent SaveVolumeDegree path, so no callback loop can form.
+ *        audio_framework and the cast device without conversion. Key-triggered
+ *        degrees are written back through SetVolumeDegree so audio knows which
+ *        cast zone changed, and the echo of this write-back is dropped by matching
+ *        the last applied degree; sink-reported degrees are saved back through the
+ *        silent SaveVolumeDegree so later keys step from the applied value.
  */
 class AVCastZoneVolumeProxy : public AudioStandard::AudioZoneVolumeProxy,
     public std::enable_shared_from_this<AVCastZoneVolumeProxy> {
@@ -106,7 +107,6 @@ public:
      */
     void SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
         const AudioStandard::AudioVolumeType volumeType, const int32_t volumeDegree) override;
-
     /**
      * @brief returns the last known degree volume seen from audio or the cast device.
      * @param { DeviceType } deviceType - The device type of the volume query.
@@ -167,8 +167,14 @@ public:
 
 private:
     /**
-     * @brief saves the degree to audio framework through SaveVolumeDegree, which does not
-     *        trigger the SetSystemVolumeDegree callback, so no echo comes back.
+     * @brief writes the degree to the cast audio zone through SetVolumeDegree and
+     *        records it as the last applied degree for echo suppression.
+     */
+    void SetDegreeToAudio(int32_t volumeDegree);
+
+    /**
+     * @brief saves the sink-reported degree to the cast audio zone through the
+     *        silent SaveVolumeDegree, which does not trigger the callback.
      */
     void SaveDegreeToAudio(int32_t volumeDegree);
 
@@ -178,6 +184,7 @@ private:
     void SendDegreeToCast(int32_t volumeDegree);
 
     std::atomic<int32_t> lastKnownDegree_ { -1 };
+    std::atomic<int32_t> lastAppliedDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;

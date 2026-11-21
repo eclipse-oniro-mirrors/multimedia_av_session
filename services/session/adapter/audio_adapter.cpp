@@ -268,6 +268,19 @@ int32_t AudioAdapter::GetVolume()
     return AudioStandard::AudioSystemManager::GetInstance()->GetVolume(streamType);
 }
 
+int32_t AudioAdapter::SetVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId)
+{
+    SLOGI("SetVolumeDegreeForZone volumeDegree=%{public}d uid=%{public}d zoneId=%{public}d",
+        volumeDegree, uid, zoneId);
+    auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
+        "AudioSystemManager :GetInstance nullptr");
+    auto ret = systemManager->SetVolumeDegree(AudioStandard::AudioVolumeType::STREAM_MUSIC,
+        volumeDegree, uid, zoneId);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolumeDegree for zone failed");
+    return AVSESSION_SUCCESS;
+}
+
 int32_t AudioAdapter::SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId)
 {
     SLOGI("SaveVolumeDegreeForZone volumeDegree=%{public}d uid=%{public}d zoneId=%{public}d",
