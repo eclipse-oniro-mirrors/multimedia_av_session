@@ -311,6 +311,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
     descriptor->isFake_ = true;
     descriptor->networkId_ = networkId;
+    descriptor->deviceRole_ = AudioStandard::OUTPUT_DEVICE;
     descriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
