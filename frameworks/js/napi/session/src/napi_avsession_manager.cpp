@@ -98,6 +98,7 @@ std::map<int32_t, int32_t> NapiAVSessionManager::errcode_ = {
     {ERR_DESKTOPLYRIC_NOT_SUPPORT, 6600111},
     {ERR_CAPABILITY_NOT_SUPPORTED, 801},
     {ERR_SERVICE_NOT_RUNNING, 6700101},
+    {ERR_CAST_NOT_SUPPORTED_ON_EMULATOR, 804},
 };
 napi_value NapiAVSessionManager::Init(napi_env env, napi_value exports)
 {

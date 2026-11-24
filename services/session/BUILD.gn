@@ -213,6 +213,15 @@ av_session_ohos_library("avsession_service") {
   }
   defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
 
+  if (is_emulator) {
+    defines += [
+      "AVSESSION_EMULATOR",
+      "AVSESSION_IS_EMULATOR=1",
+    ]
+  } else {
+    defines += [ "AVSESSION_IS_EMULATOR=0" ]
+  }
+
   deps = [
     ":libidl_avsession_service_interface_proxy",
     ":libidl_avsession_service_interface_stub",
@@ -680,6 +689,15 @@ av_session_ohos_library("avsession_item") {
   }
   defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
 
+  if (is_emulator) {
+    defines += [
+      "AVSESSION_EMULATOR",
+      "AVSESSION_IS_EMULATOR=1",
+    ]
+  } else {
+    defines += [ "AVSESSION_IS_EMULATOR=0" ]
+  }
+
   deps = [
     "../../frameworks/common:avsession_common",
     "../../frameworks/native/session:avsession_client",
@@ -850,6 +868,17 @@ av_session_ohos_library("avsession_cast_item") {
     system_lib_path = "\"/system/lib/\""
   }
   defines += [ "SYSTEM_LIB_PATH = ${system_lib_path}" ]
+
+  # The DevEco simulator has no casting capability, the cast controller stub rejects every
+  # request with 804 in this build. Keep the switch in sync with the test targets.
+  if (is_emulator) {
+    defines += [
+      "AVSESSION_EMULATOR",
+      "AVSESSION_IS_EMULATOR=1",
+    ]
+  } else {
+    defines += [ "AVSESSION_IS_EMULATOR=0" ]
+  }
 
   deps = [
     "../../frameworks/common:avsession_common",

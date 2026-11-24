@@ -376,6 +376,13 @@ int32_t AVSessionServiceStub::HandleCreateControllerInner(MessageParcel& data, M
 int32_t AVSessionServiceStub::HandleGetAVCastControllerInner(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
+#ifdef AVSESSION_EMULATOR
+    SLOGE("getAVCastController is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#else
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleGetAVCastControllerInner");
     int32_t err = PermissionChecker::GetInstance().CheckPermission(
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
@@ -390,6 +397,7 @@ int32_t AVSessionServiceStub::HandleGetAVCastControllerInner(MessageParcel& data
     if (ret == AVSESSION_SUCCESS) {
         CHECK_AND_PRINT_LOG(reply.WriteRemoteObject(object), "write object failed");
     }
+#endif
 #else
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(AVSESSION_ERROR), ERR_NONE, "WriteInt32 result failed");
 #endif
@@ -735,6 +743,13 @@ int32_t AVSessionServiceStub::HandleRemoteCastAudio(MessageParcel& data, Message
 
 int32_t AVSessionServiceStub::HandleStartCastDiscovery(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StartCastDiscovery is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleStartCastDiscovery");
     SLOGI("HandleStartCastDiscovery start");
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
@@ -768,6 +783,13 @@ int32_t AVSessionServiceStub::HandleStartCastDiscovery(MessageParcel& data, Mess
 
 int32_t AVSessionServiceStub::HandleStopCastDiscovery(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StopCastDiscovery is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleStopCastDiscovery");
     SLOGI("HandleStopCastDiscovery start");
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
@@ -791,6 +813,13 @@ int32_t AVSessionServiceStub::HandleStopCastDiscovery(MessageParcel& data, Messa
 
 int32_t AVSessionServiceStub::HandleStartDeviceLogging(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StartDeviceLogging is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleStartDeviceLogging");
     SLOGI("HandleStartDeviceLogging start");
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
@@ -821,6 +850,13 @@ int32_t AVSessionServiceStub::HandleStartDeviceLogging(MessageParcel& data, Mess
 
 int32_t AVSessionServiceStub::HandleStopDeviceLogging(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StopDeviceLogging is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleStopDeviceLogging");
     SLOGI("HandleStopDeviceLogging start");
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
@@ -899,6 +935,13 @@ int32_t AVSessionServiceStub::HandleStartCastWithArgs(MessageParcel& data, Messa
 
 int32_t AVSessionServiceStub::HandleStartCastInner(MessageParcel& data, MessageParcel& reply, const bool hasArgs)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StartCastInner is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     int32_t err = PermissionChecker::GetInstance().CheckPermission(
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
@@ -951,6 +994,13 @@ int32_t AVSessionServiceStub::HandleStartCastInner(MessageParcel& data, MessageP
 
 int32_t AVSessionServiceStub::HandleStopCast(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("StopCast is not supported on emulator, reject with 804");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void) data;
+    return ERR_NONE;
+#endif
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::HandleStopCast");
     SLOGI("HandleStopCast start");

@@ -3097,6 +3097,18 @@ if (castplus_cast_engine_enable) {
 
     configs = [ ":module_private_config_without_third_party" ]
 
+    # The simulator rejects every cast controller request with 804, mirror the build switch of
+    # the avsession_cast_item target so the expectations can be guarded.
+    defines = []
+    if (is_emulator) {
+      defines += [
+        "AVSESSION_EMULATOR",
+        "AVSESSION_IS_EMULATOR=1",
+      ]
+    } else {
+      defines += [ "AVSESSION_IS_EMULATOR=0" ]
+    }
+
     cflags_cc = [
       "-fno-access-control",
       "-DCASTPLUS_CAST_ENGINE_ENABLE",

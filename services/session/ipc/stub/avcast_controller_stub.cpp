@@ -39,6 +39,17 @@ bool AVCastControllerStub::CheckInterfaceToken(MessageParcel& data)
 int32_t AVCastControllerStub::OnRemoteRequest(uint32_t code, MessageParcel& data, MessageParcel& reply,
     MessageOption &option)
 {
+#ifdef AVSESSION_EMULATOR
+    if (code == static_cast<uint32_t>(IAVCastController::CAST_CONTROLLER_CMD_DESTROY)){
+        SLOGI("cast controller destroy on emulator");
+        return HandleDestroy(data, reply);
+    }
+    SLOGE("cast controller is not supported on emulator, reject code:%{public}u", code);
+    CHECK_AND_PRINT_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR),
+        "write emulator reject ret failed");
+    (void)option;
+    return ERR_NONE;
+#else
     CHECK_AND_RETURN_RET_LOG(IPCSkeleton::IsLocalCalling(), AVSESSION_ERROR, "forbid rpc remote request");
     if (code >= static_cast<uint32_t>(IAVCastController::CAST_CONTROLLER_CMD_SEND_CONTROL_COMMAND)
         && code < static_cast<uint32_t>(IAVCastController::CAST_CONTROLLER_CMD_MAX)) {
@@ -52,6 +63,7 @@ int32_t AVCastControllerStub::OnRemoteRequest(uint32_t code, MessageParcel& data
         return handlers[code](data, reply);
     }
     return IPCObjectStub::OnRemoteRequest(code, data, reply, option);
+#endif
 }
 
 int32_t AVCastControllerStub::HandleRegisterCallbackInner(MessageParcel& data, MessageParcel& reply)

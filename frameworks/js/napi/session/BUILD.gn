@@ -59,6 +59,15 @@ ohos_shared_library("avsession_napi") {
     defines += [ "INPUT_REDISTRIBUTE_ENABLE" ]
   }
 
+  if (is_emulator) {
+    defines += [
+      "AVSESSION_EMULATOR",
+      "AVSESSION_IS_EMULATOR=1",
+    ]
+  } else {
+    defines += [ "AVSESSION_IS_EMULATOR=0" ]
+  }
+
   deps = [
     "../../../../utils:avsession_utils",
     "../../../common:avsession_common",
