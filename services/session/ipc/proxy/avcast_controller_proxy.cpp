@@ -42,7 +42,7 @@ int32_t AVCastControllerProxy::SendCustomData(const AAFwk::WantParams& data)
 {
     AVSESSION_TRACE_SYNC_START("AVCastControllerProxy::SendCustomData");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -52,7 +52,7 @@ int32_t AVCastControllerProxy::SendCustomData(const AAFwk::WantParams& data)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -69,11 +69,11 @@ int32_t AVCastControllerProxy::SendControlCommand(const AVCastControlCommand& cm
     std::lock_guard<std::recursive_mutex> lock(controllerProxyLock_);
     AVSESSION_TRACE_SYNC_START("AVCastControllerProxy::SendControlCommand");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(cmd.IsValid(), ERR_COMMAND_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_COMMAND_NOT_SUPPORT_CAST_SET, "command not valid", false),
         "command not valid");
     MessageParcel parcel;
@@ -83,7 +83,7 @@ int32_t AVCastControllerProxy::SendControlCommand(const AVCastControlCommand& cm
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -98,7 +98,7 @@ int32_t AVCastControllerProxy::SendControlCommand(const AVCastControlCommand& cm
 int32_t AVCastControllerProxy::Start(const AVQueueItem& avQueueItem)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -115,7 +115,7 @@ int32_t AVCastControllerProxy::Start(const AVQueueItem& avQueueItem)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -129,7 +129,7 @@ int32_t AVCastControllerProxy::Start(const AVQueueItem& avQueueItem)
 int32_t AVCastControllerProxy::Prepare(const AVQueueItem& avQueueItem)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -150,7 +150,7 @@ int32_t AVCastControllerProxy::Prepare(const AVQueueItem& avQueueItem)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -164,7 +164,7 @@ int32_t AVCastControllerProxy::Prepare(const AVQueueItem& avQueueItem)
 int32_t AVCastControllerProxy::Update(const AVQueueItem& avQueueItem)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -177,7 +177,7 @@ int32_t AVCastControllerProxy::Update(const AVQueueItem& avQueueItem)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -196,7 +196,7 @@ int32_t AVCastControllerProxy::GetDuration(int32_t& duration)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_GET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -267,7 +267,7 @@ int32_t AVCastControllerProxy::GetRecommendedResolutionLevel(std::string& decode
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_GET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -360,7 +360,7 @@ int32_t AVCastControllerProxy::GetCurrentItem(AVQueueItem& currentItem)
 int32_t AVCastControllerProxy::GetValidCommands(std::vector<int32_t>& cmds)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_GET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -388,7 +388,7 @@ int32_t AVCastControllerProxy::SetDisplaySurface(std::string& surfaceId)
     errno = 0;
     uint64_t surfaceUniqueId = static_cast<uint64_t>(std::strtoll(surfaceId.c_str(), nullptr, 10));
     if (errno == ERANGE) {
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "surfaceId conversion error", false);
         return ERR_INVALID_PARAM;
     }
@@ -418,7 +418,7 @@ int32_t AVCastControllerProxy::SetDisplaySurface(std::string& surfaceId)
     }
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     CHECK_AND_RETURN_RET_LOG(remote->SendRequest(CAST_CONTROLLER_CMD_SET_DISPLAY_SURFACE, parcel, reply, option) == 0,
@@ -473,7 +473,7 @@ int32_t AVCastControllerProxy::ProcessMediaKeyResponse(const std::string& assetI
 int32_t AVCastControllerProxy::SetCastPlaybackFilter(const AVPlaybackState::PlaybackStateMaskType& filter)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -483,7 +483,7 @@ int32_t AVCastControllerProxy::SetCastPlaybackFilter(const AVPlaybackState::Play
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -499,7 +499,7 @@ int32_t AVCastControllerProxy::AddAvailableCommand(const int32_t cmd)
 {
     SLOGI("add available command in");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     CHECK_AND_RETURN_RET_LOG(cmd > AVCastControlCommand::CAST_CONTROL_CMD_INVALID, AVSESSION_ERROR, "invalid cmd");
@@ -525,7 +525,7 @@ int32_t AVCastControllerProxy::RemoveAvailableCommand(const int32_t cmd)
 {
     SLOGI("remove available command in");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     CHECK_AND_RETURN_RET_LOG(cmd > AVCastControlCommand::CAST_CONTROL_CMD_INVALID, AVSESSION_ERROR, "invalid cmd");
@@ -550,14 +550,14 @@ int32_t AVCastControllerProxy::RemoveAvailableCommand(const int32_t cmd)
 int32_t AVCastControllerProxy::RegisterCallback(const std::shared_ptr<AVCastControllerCallback>& callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
 
     sptr<AVCastControllerCallbackClient> callback_;
     callback_ = new(std::nothrow) AVCastControllerCallbackClient(callback);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback_ != nullptr, ERR_NO_MEMORY,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_NO_MEMORY_CAST_SET, "new AVCastControllerCallbackClient failed", false),
         "new AVCastControllerCallbackClient failed");
 
@@ -574,7 +574,7 @@ int32_t AVCastControllerProxy::RegisterCallbackInner(const sptr<IRemoteObject>& 
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -589,7 +589,7 @@ int32_t AVCastControllerProxy::RegisterCallbackInner(const sptr<IRemoteObject>& 
 int32_t AVCastControllerProxy::Destroy()
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
     MessageParcel parcel;
@@ -598,7 +598,7 @@ int32_t AVCastControllerProxy::Destroy()
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;

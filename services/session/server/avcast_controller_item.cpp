@@ -14,6 +14,7 @@
  */
 
 #include "avcast_controller_item.h"
+#include "ipc_skeleton.h"
 #include "avsession_radar.h"
 #include "avsession_storage_event.h"
 #include "avsession_errors.h"
@@ -218,7 +219,7 @@ int32_t AVCastControllerItem::SendControlCommand(const AVCastControlCommand& cmd
     std::string API_PARAM_STRING = "cmd: " + std::to_string(cmd.GetCommand());
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
         "API_NAME", "SendControlCommand",
-        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
         "API_PARAM", API_PARAM_STRING,
         "ERROR_CODE", AVSESSION_SUCCESS,
         "ERROR_MSG", "SUCCESS");
@@ -248,7 +249,8 @@ int32_t AVCastControllerItem::Start(const AVQueueItem& avQueueItem)
     buildExtraCastInfo(avQueueItem);
     SetQueueItemDataSrc(avQueueItem);
     if (avQueueItem.GetDescription() != nullptr && avQueueItem.GetDescription()->GetAppName().empty()) {
-        std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+        std::string bundleName =
+            BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
         avQueueItem.GetDescription()->SetAppName(bundleName);
     }
     int32_t ret = castControllerProxy_->Start(avQueueItem);
@@ -270,13 +272,12 @@ int32_t AVCastControllerItem::Start(const AVQueueItem& avQueueItem)
                                         + "title: " + avQueueItem.GetDescription()->GetTitle() + ","
                                         + "subtitle: " + avQueueItem.GetDescription()->GetSubtitle() + ","
                                         + "mediaType: " + avQueueItem.GetDescription()->GetMediaType() + ","
-                                        + "startPosition: " + startPosition + ","
-                                        + "duration: " + duration;
+                                        + "startPosition: " + startPosition + "," + "duration: " + duration;
     }
     info.sourceType_ = GetSourceType(avQueueItem);
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
         "API_NAME", "Start",
-        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
         "API_PARAM", API_PARAM_STRING,
         "ERROR_CODE", ret, "ERROR_MSG", errMsg);
     if (ret != AVSESSION_SUCCESS) {
@@ -335,7 +336,7 @@ void AVCastControllerItem::ReportPrepare(int32_t preRet, const AVQueueItem& avQu
     }
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
         "API_NAME", "Prepare",
-        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
         "API_PARAM", API_PARAM_STRING,
         "ERROR_CODE", preRet,
         "ERROR_MSG", errMsg);
@@ -349,7 +350,7 @@ int32_t AVCastControllerItem::Prepare(const AVQueueItem& avQueueItem)
     castControllerProxy_->RegisterControllerListener(shared_from_this());
     buildExtraCastInfo(avQueueItem);
     SetQueueItemDataSrc(avQueueItem);
-    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     if (avQueueItem.GetDescription() != nullptr && avQueueItem.GetDescription()->GetAppName().empty()) {
         avQueueItem.GetDescription()->SetAppName(bundleName);
     }
@@ -371,7 +372,7 @@ int32_t AVCastControllerItem::Update(const AVQueueItem& avQueueItem)
     SLOGI("Call update of cast controller proxy");
     std::lock_guard lockGuard(castControllerLock_);
     CHECK_AND_RETURN_RET_LOG(castControllerProxy_ != nullptr, AVSESSION_ERROR, "streamPlayer null");
-    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     if (avQueueItem.GetDescription() != nullptr && avQueueItem.GetDescription()->GetAppName().empty()) {
         avQueueItem.GetDescription()->SetAppName(bundleName);
     }
@@ -389,7 +390,7 @@ int32_t AVCastControllerItem::Update(const AVQueueItem& avQueueItem)
 void AVCastControllerItem::buildExtraCastInfo(const AVQueueItem& avQueueItem)
 {
     std::shared_ptr<AVCastInfo> castInfo = std::make_shared<AVCastInfo>();
-    uid_t appUid = static_cast<uid_t>(GetCallingUid());
+    uid_t appUid = static_cast<uid_t>(IPCSkeleton::GetCallingAppUid());
     castInfo->SetAppUid(appUid);
     if (avQueueItem.GetDescription() != nullptr) {
         avQueueItem.GetDescription()->SetCastInfo(castInfo);
@@ -447,7 +448,7 @@ int32_t AVCastControllerItem::GetCastAVPlaybackState(AVPlaybackState& avPlayback
                                     + "isFavorite: " + isFavor;
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
         "API_NAME", "GetCastAVPlaybackState",
-        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+        "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
         "API_PARAM", API_PARAM_STRING,
         "ERROR_CODE", ret,
         "ERROR_MSG", errMsg);
@@ -544,7 +545,7 @@ int32_t AVCastControllerItem::ProcessMediaKeyResponse(const std::string &assetId
     std::string errMsg = (ret == AVSESSION_SUCCESS) ? "SUCCESS" : "ProcessMediaKeyResponse failed";
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
         "API_NAME", "ProcessMediaKeyResponse",
-        "BUNDLE_NAME",  BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+        "BUNDLE_NAME",  BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
         "API_PARAM", API_PARAM_STRING,
         "ERROR_CODE", ret,
         "ERROR_MSG", errMsg);
@@ -573,7 +574,7 @@ int32_t AVCastControllerItem::AddAvailableCommand(const int32_t cmd)
         std::string API_PARAM_STRING = "cmd: " + std::to_string(cmd);
         HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
             "API_NAME", "onCastEvent",
-            "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+            "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
             "API_PARAM", API_PARAM_STRING,
             "ERROR_CODE", ret,
             "ERROR_MSG", errMsg);
@@ -602,7 +603,7 @@ int32_t AVCastControllerItem::RemoveAvailableCommand(const int32_t cmd)
         std::string API_PARAM_STRING = "cmd: " + std::to_string(cmd);
         HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
             "API_NAME", "offCastEvent",
-            "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid()),
+            "BUNDLE_NAME", BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid()),
             "API_PARAM", API_PARAM_STRING,
             "ERROR_CODE", ret,
             "ERROR_MSG", errMsg);

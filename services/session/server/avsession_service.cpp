@@ -1040,7 +1040,8 @@ void AVSessionService::RefreshFocusSessionSort(sptr<AVSessionItem> &session)
 {
     std::lock_guard sortFileLockGuard(sessionFileLock_);
     std::string oldSortContent;
-    if (!LoadStringFromFileEx(GetAVSortDirWithUserId(GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()))),
+    if (!LoadStringFromFileEx(GetAVSortDirWithUserId(
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
         oldSortContent)) {
         SLOGE("LoadStringFromFileEx failed when refresh focus session sort!");
         return;
@@ -1075,7 +1076,8 @@ void AVSessionService::RefreshFocusSessionSort(sptr<AVSessionItem> &session)
         InsertSessionItemToCJSON(session, valuesArray);
     }
     std::string newSortContentStr = DoCJSONArrayTransformToString(valuesArray);
-    if (!SaveStringToFileEx(GetAVSortDirWithUserId(GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()))),
+    if (!SaveStringToFileEx(GetAVSortDirWithUserId(
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
         newSortContentStr)) {
         SLOGE("SaveStringToFileEx failed when refresh focus session sort!");
     }
@@ -1362,7 +1364,7 @@ inline std::shared_ptr<std::list<sptr<AVSessionItem>>> AVSessionService::GetCurK
 std::string AVSessionService::AllocSessionId()
 {
     auto curNum = sessionSeqNum_++;
-    std::string id = std::to_string(GetCallingPid()) + "-" + std::to_string(GetCallingUid()) + "-" +
+    std::string id = std::to_string(GetCallingPid()) + "-" + std::to_string(IPCSkeleton::GetCallingAppUid()) + "-" +
                      std::to_string(curNum);
 
     HashCalculator hashCalculator;
@@ -1975,7 +1977,7 @@ sptr<AVSessionItem> AVSessionService::CreateNewSession(const std::string& tag, i
         return nullptr;
     }
     if (userId <= 0) {
-        userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+        userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     }
     descriptor.userId_ = userId;
     descriptor.sessionTag_ = tag;
@@ -1989,7 +1991,7 @@ sptr<AVSessionItem> AVSessionService::CreateNewSession(const std::string& tag, i
     }
     result->InitListener();
     result->SetPid(GetCallingPid());
-    result->SetUid(GetCallingUid());
+    result->SetUid(IPCSkeleton::GetCallingAppUid());
     bool isSupported = false;
     IsDesktopLyricSupported(isSupported);
     result->SetDesktopLyricFeatureSupported(isSupported);
@@ -2039,14 +2041,15 @@ bool AVSessionService::IsParamInvalid(const std::string& tag, int32_t type, cons
         SLOGE("element is invalid when create session");
         return false;
     }
-    CHECK_AND_RETURN_RET_LOG(GetCallingUid() != audioBrokerUid || tag != "ancoMediaSession", true, "anco not check");
+    CHECK_AND_RETURN_RET_LOG(IPCSkeleton::GetCallingAppUid() != audioBrokerUid || tag != "ancoMediaSession",
+        true, "anco not check");
     CHECK_AND_RETURN_RET_LOG(IsElementNameValid(elementName), false, "element is invalid when check session");
     return true;
 }
 
 void AVSessionService::CheckAndUpdateAncoMediaSession(const AppExecFwk::ElementName& elementName)
 {
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     CHECK_AND_RETURN_LOG(uid == audioBrokerUid, "not broker uid");
 #ifdef CAR_FEATURE_ENABLE
     sptr<AVSessionItem> session = GetUsersManager().GetContainerFromAll().GetSessionByUid(uid);
@@ -2085,7 +2088,7 @@ int32_t AVSessionService::GetSessionInner(const AppExecFwk::ElementName& element
     CHECK_AND_RETURN_RET_LOG(IsElementNameValid(elementName), ERR_INVALID_PARAM, "elementName invalid");
 
     auto pid = GetCallingPid();
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     std::lock_guard lockGuard(sessionServiceLock_);
     int32_t userId = GetUserIdFromCallingUid(uid);
     sptr<AVSessionItem> sessionWanted = GetUsersManager().GetContainerFromUser(userId).GetSessionByUid(uid);
@@ -2112,8 +2115,8 @@ int32_t AVSessionService::GetSessionInner(const AppExecFwk::ElementName& element
 
 void AVSessionService::RefreshUserFromAnco(const std::string& tag, const AppExecFwk::ElementName& elementName)
 {
-    bool isBroker = (tag == "ancoMediaSession") && (GetCallingUid() == audioBrokerUid);
-    bool isAnco = (tag == "anco_audio") && (GetCallingUid() == ancoUid);
+    bool isBroker = (tag == "ancoMediaSession") && (IPCSkeleton::GetCallingAppUid() == audioBrokerUid);
+    bool isAnco = (tag == "anco_audio") && (IPCSkeleton::GetCallingAppUid() == ancoUid);
     CHECK_AND_RETURN_LOG((isBroker || isAnco) && !elementName.GetDeviceID().empty(), "RefreshUserFromAnco return");
     std::string deviceIdStr = elementName.GetDeviceID();
     char* endptr{};
@@ -2137,7 +2140,7 @@ AppExecFwk::ElementName AVSessionService::CorrectElementForThirdPartyCaller(bool
     const AppExecFwk::ElementName& elementName)
 {
     CHECK_AND_RETURN_RET_LOG(thirdPartyApp, elementName, "not thirdPartyApp, no need correct element");
-    int32_t callingUid = GetCallingUid();
+    int32_t callingUid = IPCSkeleton::GetCallingAppUid();
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     std::string realBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(callingUid);
     IPCSkeleton::SetCallingIdentity(identity);
@@ -2168,7 +2171,7 @@ int32_t AVSessionService::CreateSessionInner(const std::string& tag, int32_t typ
                                              int32_t userId)
 {
     if (!IsParamInvalid(tag, type, elementName)) {
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_SET, "param invalid", false);
         return ERR_INVALID_PARAM;
     }
@@ -2176,17 +2179,17 @@ int32_t AVSessionService::CreateSessionInner(const std::string& tag, int32_t typ
     AppExecFwk::ElementName sessionElement = CorrectElementForThirdPartyCaller(thirdPartyApp, elementName);
     auto pid = GetCallingPid();
     if (userId <= 0) {
-        userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+        userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     } else if (!AccountManagerAdapter::GetInstance().IsOsAccountActive(userId)) {
         SLOGW("CreateSessionInner userId:%{public}d from caller is not an active account, fallback to calling uid",
             userId);
-        userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+        userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     }
     std::lock_guard lockGuard(sessionServiceLock_);
     if (AbilityHasSession(pid, userId)) {
         SLOGE("process %{public}d %{public}s already has one session.", pid, elementName.GetAbilityName().c_str());
         CheckAndUpdateAncoMediaSession(elementName);
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_SESSION_IS_EXIST_LOCAL_SET, "process already has one session", false);
         return ERR_SESSION_IS_EXIST;
     }
@@ -2197,7 +2200,7 @@ int32_t AVSessionService::CreateSessionInner(const std::string& tag, int32_t typ
         if (dumpHelper_ != nullptr) dumpHelper_->SetErrorInfo("CreateSessionInner create new session failed");
         HISYSEVENT_FAULT("CONTROL_COMMAND_FAILED", "CALLER_PID", pid, "TAG", tag, "TYPE", type, "BUNDLE_NAME",
             elementName.GetBundleName(), "ERROR_MSG", "avsessionservice createsessioninner create new session failed");
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_NO_MEMORY_LOCAL_SET, "create new session failed", false);
         return ERR_NO_MEMORY;
     }
@@ -2206,7 +2209,7 @@ int32_t AVSessionService::CreateSessionInner(const std::string& tag, int32_t typ
         == AVSESSION_SUCCESS, ERR_SESSION_EXCEED_MAX, "session num exceed max");
     SetCriticalWhenCreate(result);
     HISYSEVENT_ADD_LIFE_CYCLE_INFO(sessionElement.GetBundleName(),
-        AppManagerAdapter::GetInstance().IsAppBackground(GetCallingUid(), GetCallingPid()), type, true);
+        AppManagerAdapter::GetInstance().IsAppBackground(IPCSkeleton::GetCallingAppUid(), GetCallingPid()), type, true);
 
 #ifdef CAR_FEATURE_ENABLE
     if (result->GetSessionTag() != "RemoteCast") {
@@ -2374,7 +2377,8 @@ bool AVSessionService::InsertSessionItemToCJSONAndPrint(const std::string& tag, 
         return false;
     }
     std::string newSortContentStr = DoCJSONArrayTransformToString(valuesArray);
-    if (!SaveStringToFileEx(GetAVSortDirWithUserId(GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()))),
+    if (!SaveStringToFileEx(GetAVSortDirWithUserId(
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
         newSortContentStr)) {
         SLOGE("SaveStringToFileEx failed when refresh focus session sort!");
     }
@@ -2406,7 +2410,8 @@ void AVSessionService::SaveSessionInfoInFile(const std::string& tag, const std::
     SLOGI("refresh sort when session created, bundleName=%{public}s", (elementName.GetBundleName()).c_str());
     std::string oldSortContent;
 
-    if (LoadStringFromFileEx(GetAVSortDirWithUserId(GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()))),
+    if (LoadStringFromFileEx(GetAVSortDirWithUserId(
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
         oldSortContent)) {
         cJSON* valuesArray = cJSON_Parse(oldSortContent.c_str());
         CHECK_AND_RETURN_LOG(valuesArray != nullptr, "parse json get nullptr");
@@ -2476,7 +2481,7 @@ int32_t AVSessionService::UpdateControlListFromFile()
 int32_t AVSessionService::GetAllSessionDescriptors(std::vector<AVSessionDescriptor>& descriptors)
 {
     std::lock_guard frontLockGuard(sessionFrontLock_);
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront = GetCurSessionListForFront(userId);
     CHECK_AND_RETURN_RET_LOG(sessionListForFront != nullptr, AVSESSION_ERROR, "sessionListForFront ptr nullptr!");
     for (const auto& session : *sessionListForFront) {
@@ -2494,7 +2499,7 @@ int32_t AVSessionService::GetAllSessionDescriptors(std::vector<AVSessionDescript
 int32_t AVSessionService::GetNotActiveSession(std::vector<AVSessionDescriptor>& descriptors)
 {
     std::lock_guard frontLockGuard(sessionFrontLock_);
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront = GetCurSessionListForFront(userId);
     CHECK_AND_RETURN_RET_LOG(sessionListForFront != nullptr, AVSESSION_ERROR, "sessionListForFront ptr nullptr!");
     auto containerPtr = GetUsersManager().GetContainerPtrFromUser(userId);
@@ -2515,7 +2520,7 @@ int32_t AVSessionService::GetNotActiveSession(std::vector<AVSessionDescriptor>& 
 int32_t AVSessionService::GetSessionDescriptors(int32_t category, std::vector<AVSessionDescriptor>& descriptors)
 {
     auto containerPtr = GetUsersManager().GetContainerPtrFromUser(
-        GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid())));
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid())));
     switch (category) {
         case SessionCategory::CATEGORY_ACTIVE:
             GetAllSessionDescriptors(descriptors);
@@ -2552,12 +2557,12 @@ int32_t AVSessionService::GetSessionDescriptorsBySessionId(const std::string& se
                                                            AVSessionDescriptor& descriptor)
 {
     std::lock_guard lockGuard(sessionServiceLock_);
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     sptr<AVSessionItem> session = GetUsersManager().GetContainerFromUser(userId).GetSessionById(sessionId);
     CHECK_AND_RETURN_RET_LOG(session != nullptr, AVSESSION_ERROR, "session to be got is not existed");
 
     auto pid = GetCallingPid();
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     if (pid == session->GetPid() && uid == session->GetUid()) {
         descriptor = session->GetDescriptor();
         return AVSESSION_SUCCESS;
@@ -2630,7 +2635,7 @@ int32_t AVSessionService::GetHistoricalSessionDescriptorsFromFile(std::vector<AV
 {
 #ifdef CAR_FEATURE_ENABLE
 #else
-    userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
 #endif
     SLOGI("getHistoryFile for:%{public}d", userId);
     std::string oldSortContent;
@@ -2676,7 +2681,7 @@ int32_t AVSessionService::GetHistoricalSessionDescriptors(int32_t maxSize,
 {
     std::lock_guard sortFileLockGuard(sessionFileLock_);
     std::vector<AVSessionDescriptor> tempDescriptors;
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     GetHistoricalSessionDescriptorsFromFile(tempDescriptors);
     bool isNeedAllAnco = maxSize == mediaControlAncoParam;
     if (maxSize < 0 || maxSize > maxHistoryNums_) {
@@ -2989,7 +2994,7 @@ int32_t AVSessionService::StartAVPlayback(const std::string& bundleName, const s
     if (CheckStartAncoMediaPlay(bundleName, &result)) {
         return result;
     }
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     auto CallerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
     StartPlayType startPlayType = StartPlayType::APP;
     if (uid == BLUETOOTH_UID) {
@@ -3027,7 +3032,7 @@ int32_t AVSessionService::StartAVPlayback(const std::string& bundleName, const s
     if (CheckStartAncoMediaPlay(bundleName, &result)) {
         return result;
     }
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     auto CallerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
     StartPlayType startPlayType = StartPlayType::APP;
     if (uid == BLUETOOTH_UID) {
@@ -3309,7 +3314,7 @@ int32_t AVSessionService::CreateControllerInner(const std::string& sessionId, sp
 
 int32_t AVSessionService::CreateControllerInner(const std::string& sessionId, sptr<IRemoteObject>& object, pid_t pid)
 {
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     SLOGI("CreateControllerInner for sessionId:%{public}s|%{public}d|%{public}d|%{public}d",
         AVSessionUtils::GetAnonySessionId(sessionId).c_str(), pid, GetCallingPid(), userId);
     sptr<AVSessionItem> session;
@@ -3323,7 +3328,7 @@ int32_t AVSessionService::CreateControllerInner(const std::string& sessionId, sp
 
         if (session == nullptr) {
             SLOGE("no session id %{public}s", AVSessionUtils::GetAnonySessionId(sessionId).c_str());
-            AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+            AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
                 AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "no session", false);
             return ERR_SESSION_NOT_EXIST;
         }
@@ -3335,7 +3340,7 @@ int32_t AVSessionService::CreateControllerInner(const std::string& sessionId, sp
     if (existController != nullptr) {
         SLOGI("Controller is already existed.");
         object = existController;
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_CONTROLLER_IS_EXIST_LOCAL_SET,
             "Controller is already existed", false);
         return ERR_CONTROLLER_IS_EXIST;
@@ -3343,7 +3348,7 @@ int32_t AVSessionService::CreateControllerInner(const std::string& sessionId, sp
     sptr<AVControllerItem> newController = CreateNewControllerForSession(pid, session);
     if (newController == nullptr) {
         SLOGE("Create new controller failed.");
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_NO_MEMORY_LOCAL_SET, "Create new controller failed", false);
         return ERR_NO_MEMORY;
     }
@@ -3377,7 +3382,7 @@ void AVSessionService::RemoveSessionListener(pid_t pid)
 
 int32_t AVSessionService::RegisterSessionListener(const sptr<ISessionListener>& listener)
 {
-    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(GetCallingUid()));
+    int32_t userId = GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
     pid_t pid = GetCallingPid();
     SLOGI("Enter RegisterSessionListener process for pid:%{public}d and return target userId:%{public}d",
         static_cast<int>(pid), userId);
@@ -3479,7 +3484,7 @@ bool AVSessionService::CheckSessionHandleKeyEvent(bool procCmd, AVControlCommand
     CHECK_AND_RETURN_RET_LOG(procSession != nullptr, false, "handlevent session is null");
     SLOGI("CheckSessionHandleKeyEvent procSession:%{public}s", procSession->GetBundleName().c_str());
 
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     CommandInfo cmdInfo;
     switch (uid) {
         case BLUETOOTH_UID:
@@ -3750,7 +3755,7 @@ bool AVSessionService::CheckIfOtherAudioPlaying()
 
 int32_t AVSessionService::SendSystemControlCommand(const AVControlCommand &command)
 {
-    int32_t callingUid = static_cast<int32_t>(GetCallingUid());
+    int32_t callingUid = static_cast<int32_t>(IPCSkeleton::GetCallingAppUid());
     int32_t userId = GetUserIdFromCallingUid(callingUid);
     {
         std::lock_guard lockGuard(sessionServiceLock_);
@@ -3849,7 +3854,7 @@ void AVSessionService::RemoveClientDeathObserver(pid_t pid)
 int32_t AVSessionService::RegisterClientDeathObserver(const sptr<IClientDeath>& observer)
 {
     auto pid = GetCallingPid();
-    auto uid = GetCallingUid();
+    auto uid = IPCSkeleton::GetCallingAppUid();
     SLOGI("enter ClientDeathObserver register with recipient point for pid:%{public}d", static_cast<int>(pid));
     sptr<ClientDeathRecipient> recipient =
         new(std::nothrow) ClientDeathRecipient([this, pid, uid]() { OnClientDied(pid, uid); });
@@ -4146,7 +4151,7 @@ void AVSessionService::HandleSessionRelease(std::string sessionId, bool continue
             SLOGI("CancelCastAudioForClientExit ret is %{public}d", ret);
         }
         HISYSEVENT_ADD_LIFE_CYCLE_INFO(sessionItem->GetDescriptor().elementName_.GetBundleName(),
-            AppManagerAdapter::GetInstance().IsAppBackground(GetCallingUid(), GetCallingPid()),
+            AppManagerAdapter::GetInstance().IsAppBackground(IPCSkeleton::GetCallingAppUid(), GetCallingPid()),
             sessionItem->GetDescriptor().sessionType_, false);
         GetUsersManager().RemoveSessionForAllUser(sessionItem->GetPid(), sessionItem->GetAbilityName());
         UpdateFrontSession(sessionItem, false);
@@ -5840,11 +5845,11 @@ void AVSessionService::ReportSessionState(const sptr<AVSessionItem>& session, Se
 void AVSessionService::ReportSessionControl(const std::string& bundleName, int32_t cmd)
 {
     HILOG_COMM_INFO("HandleControl from %{public}d to %{public}s with %{public}d",
-        GetCallingUid(), bundleName.c_str(), cmd);
+        IPCSkeleton::GetCallingAppUid(), bundleName.c_str(), cmd);
     if (cmd == AVControlCommand::SESSION_CMD_PLAY ||
         cmd == AVControlCommand::SESSION_CMD_PAUSE ||
         cmd == CONTROL_COLD_START) {
-        auto uid = GetCallingUid();
+        auto uid = IPCSkeleton::GetCallingAppUid();
         auto callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
         AVSessionSysEvent::GetInstance().UpdateControl(bundleName, cmd,
             callerBundleName.empty() ? std::to_string(uid) : callerBundleName);

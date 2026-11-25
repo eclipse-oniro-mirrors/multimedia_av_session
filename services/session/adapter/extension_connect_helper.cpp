@@ -50,7 +50,7 @@ int32_t ExtensionConnectHelper::StartDesktopLyricAbility(const std::string &sess
         desktopLyricConnectionMap_[userId] = new(std::nothrow) DesktopLyricCallConnection(cb, sessionId,
             handler, userId);
         CHECK_AND_CALL_FUNC_RETURN_RET_LOG(desktopLyricConnectionMap_[userId] != nullptr, ERR_NO_MEMORY,
-            AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+            AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_NO_MEMORY_LOCAL_SET, "create desktop lyric connection fail", false),
             "create desktop lyric connection fail");
     }
@@ -147,7 +147,7 @@ int32_t ExtensionConnectHelper::ConnectAbilityCommon(const AAFwk::Want &want, sp
     MessageOption option;
     sptr<IRemoteObject> remote = GetSystemAbility();
     if (remote == nullptr) {
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get system ability failed", false);
         return ERR_SERVICE_NOT_EXIST;
     }
@@ -163,7 +163,7 @@ int32_t ExtensionConnectHelper::DisconnectAbility(const sptr<IRemoteObject> &con
 {
     if (connect == nullptr) {
         SLOGE("null connect");
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_SET, "null connect", false);
         return ERR_INVALID_PARAM;
     }
@@ -182,7 +182,7 @@ int32_t ExtensionConnectHelper::DisconnectAbility(const sptr<IRemoteObject> &con
     MessageOption option;
     sptr<IRemoteObject> remote = GetSystemAbility();
     if (remote == nullptr) {
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get system ability failed", false);
         return ERR_SERVICE_NOT_EXIST;
     }

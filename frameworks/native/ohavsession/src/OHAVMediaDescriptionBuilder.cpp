@@ -106,7 +106,7 @@ AVQueueItem_Result OHAVMediaDescriptionBuilder::GenerateAVMediaDescription(OHAVM
     *avMediaDescription = new (std::nothrow) OHAVMediaDescription();
     if (*avMediaDescription == nullptr) {
         SLOGE("Failed to allocate memory for OHAVMediaDescription");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_NO_MEMORY_LOCAL_SET,
             "Failed to allocate memory for OHAVMediaDescription", true);
         return AVQUEUEITEM_ERROR_NO_MEMORY;
@@ -135,7 +135,7 @@ AVQueueItem_Result OH_AVSession_AVMediaDescriptionBuilder_Create(OH_AVSession_AV
     OHAVMediaDescriptionBuilder* mediaDescription = new (std::nothrow) OHAVMediaDescriptionBuilder();
     if (mediaDescription == nullptr) {
         SLOGE("Failed to allocate memory for OHAVMediaDescriptionBuilder");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_NO_MEMORY_LOCAL_SET,
             "Failed to allocate memory for OHAVMediaDescriptionBuilder", true);
         return AVQUEUEITEM_ERROR_NO_MEMORY;

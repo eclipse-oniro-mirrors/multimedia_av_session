@@ -125,7 +125,7 @@ int32_t AVControllerItem::GetAVPlaybackState(AVPlaybackState& state)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     state = session_->GetPlaybackState();
@@ -140,7 +140,7 @@ int32_t AVControllerItem::ReadImgForMetaData(AVMetaData& data)
         return AVSESSION_SUCCESS;
     }
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "SetImgForMetaData session not exist", false),
         "SetImgForMetaData session not exist");
     std::shared_ptr<AVSessionPixelMap> innerPixelMap = std::make_shared<AVSessionPixelMap>();
@@ -156,7 +156,7 @@ int32_t AVControllerItem::GetAVMetaData(AVMetaData& data)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     data = session_->GetMetaDataWithoutImg();
@@ -190,7 +190,7 @@ int32_t AVControllerItem::GetAVQueueItems(std::vector<AVQueueItem>& items)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     items = session_->GetQueueItems();
@@ -201,7 +201,7 @@ int32_t AVControllerItem::GetAVQueueTitle(std::string& title)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     title = session_->GetQueueTitle();
@@ -212,7 +212,7 @@ int32_t AVControllerItem::SkipToQueueItem(int32_t& itemId)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "session not exist", false),
         "session not exist");
     session_->HandleSkipToQueueItem(itemId);
@@ -223,12 +223,12 @@ int32_t AVControllerItem::GetExtras(AAFwk::WantParams& extras)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(CommandSendLimit::GetInstance().IsCommandSendEnable(
         OHOS::IPCSkeleton::GetCallingPid()), ERR_COMMAND_SEND_EXCEED_MAX,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_COMMAND_SEND_EXCEED_MAX_LOCAL_GET,
         "command send number exceed max", false), "command send number exceed max");
     extras = session_->GetExtras();
@@ -246,7 +246,7 @@ int32_t AVControllerItem::GetExtrasWithEvent(const std::string& extraEvent, AAFw
 
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
 
@@ -257,7 +257,7 @@ int32_t AVControllerItem::SendAVKeyEvent(const MMI::KeyEvent& keyEvent)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "session not exist", false),
         "session not exist");
     session_->HandleMediaKeyEvent(keyEvent);
@@ -268,7 +268,7 @@ int32_t AVControllerItem::GetLaunchAbility(AbilityRuntime::WantAgent::WantAgent&
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     ability = session_->GetLaunchAbility();
@@ -279,7 +279,7 @@ int32_t AVControllerItem::GetValidCommands(std::vector<int32_t>& cmds)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     cmds = session_->GetSupportCommand();
@@ -291,7 +291,7 @@ int32_t AVControllerItem::IsSessionActive(bool& isActive)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     isActive = session_->IsActive();
@@ -303,19 +303,19 @@ int32_t AVControllerItem::SendControlCommand(const AVControlCommand& cmd)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "session not exist", false),
         "session not exist");
     std::vector<int32_t> cmds = session_->GetSupportCommand();
     if (std::find(cmds.begin(), cmds.end(), cmd.GetCommand()) == cmds.end()) {
         SLOGE("The command that needs to be sent is not supported.");
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             AudioStandard::AVSESSION_CONTROL_COMMAND_NOT_SUPPORT_LOCAL_SET, "The command is not supported", false);
         return ERR_COMMAND_NOT_SUPPORT;
     }
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(CommandSendLimit::GetInstance().IsCommandSendEnable(
         OHOS::IPCSkeleton::GetCallingPid()), ERR_COMMAND_SEND_EXCEED_MAX,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_COMMAND_SEND_EXCEED_MAX_LOCAL_SET,
         "command send number exceed max", false), "command send number exceed max");
     session_->ExecuteControllerCommand(cmd);
@@ -334,12 +334,12 @@ int32_t AVControllerItem::SendCommonCommand(const std::string& commonCommand, co
 
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "Session not exist", false),
         "Session not exist");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(CommandSendLimit::GetInstance().IsCommandSendEnable(
         OHOS::IPCSkeleton::GetCallingPid()), ERR_COMMAND_SEND_EXCEED_MAX,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_COMMAND_SEND_EXCEED_MAX_LOCAL_SET,
         "common command send number exceed max", false), "common command send number exceed max");
     session_->ExecueCommonCommand(commonCommand, commandArgs);
@@ -354,7 +354,7 @@ int32_t AVControllerItem::SendCustomData(const AAFwk::WantParams& data)
     AAFwk::IString* stringValue = AAFwk::IString::Query(value);
     CHECK_AND_RETURN_RET_LOG(stringValue != nullptr, AVSESSION_ERROR, "customData is an invalid string");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "Session not exist", false),
         "Session not exist");
     session_->ExecuteCustomData(data);
@@ -728,7 +728,7 @@ int32_t AVControllerItem::GetMediaCenterControlType(std::vector<int32_t>& contro
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->GetMediaCenterControlType(controlTypes);
@@ -750,7 +750,7 @@ int32_t AVControllerItem::GetSupportedPlaySpeeds(std::vector<double>& speeds)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->GetSupportedPlaySpeeds(speeds);
@@ -760,7 +760,7 @@ int32_t AVControllerItem::GetSupportedLoopModes(std::vector<int32_t>& loopModes)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->GetSupportedLoopModes(loopModes);
@@ -867,7 +867,7 @@ int32_t AVControllerItem::IsDesktopLyricEnabled(bool &isEnabled)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->IsDesktopLyricEnabled(isEnabled);
@@ -877,10 +877,11 @@ int32_t AVControllerItem::SetDesktopLyricVisible(bool isVisible)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "session not exist", false),
         "session not exist");
-    std::string callingBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string callingBundleName =
+        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     CHECK_AND_RETURN_RET_LOG(callingBundleName != "", AVSESSION_ERROR, "GetBundleNameFromUid failed");
     SLOGI("controller call");
     return session_->SetDesktopLyricVisibleInner(isVisible, callingBundleName);
@@ -890,7 +891,7 @@ int32_t AVControllerItem::IsDesktopLyricVisible(bool &isVisible)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->IsDesktopLyricVisible(isVisible);
@@ -900,10 +901,11 @@ int32_t AVControllerItem::SetDesktopLyricState(DesktopLyricState state)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_SET, "session not exist", false),
         "session not exist");
-    std::string callingBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string callingBundleName =
+        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     SLOGI("controller call");
     return session_->SetDesktopLyricStateInner(state, callingBundleName);
 }
@@ -912,7 +914,7 @@ int32_t AVControllerItem::GetDesktopLyricState(DesktopLyricState &state)
 {
     std::lock_guard lockGuard(sessionMutex_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(session_ != nullptr, ERR_SESSION_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session not exist", false),
         "session not exist");
     return session_->GetDesktopLyricState(state);
