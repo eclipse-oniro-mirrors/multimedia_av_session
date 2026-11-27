@@ -1500,12 +1500,11 @@ sptr<AVControllerItem> AVSessionService::GetPresentController(pid_t pid, const s
     return nullptr;
 }
 
-void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor)
+void AVSessionService::NotifyAudioSessionStateChange(const AVSessionDescriptor& descriptor, bool isActive)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
     auto audioSystemManager = AudioStandard::AudioSystemManager::GetInstance();
     if (audioSystemManager != nullptr) {
-        auto ret = audioSystemManager->NotifySessionStateChange(descriptor.uid_, descriptor.pid_, true);
+        auto ret = audioSystemManager->NotifySessionStateChange(descriptor.uid_, descriptor.pid_, isActive);
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("NotifySessionStateChange failed, uid = %{public}d, pid = %{public}d, ret = %{public}d",
                 descriptor.uid_, descriptor.pid_, ret);
@@ -1513,7 +1512,18 @@ void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor
     } else {
         SLOGE("AudioSystemManager is nullptr");
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener(descriptor.userId_);
+}
+
+void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor)
+{
+    NotifyAudioSessionStateChange(descriptor, true);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener(descriptor.userId_);
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     SLOGI("NotifySessionCreate for user:%{public}d", descriptor.userId_);
 #ifdef START_STOP_ON_DEMAND_ENABLE
     PublishEvent(mediaPlayStateTrue);
@@ -1524,7 +1534,6 @@ void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor
             listener->OnSessionCreate(descriptor);
         }
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnSessionCreate");
         if (listener != nullptr) {
@@ -1554,24 +1563,20 @@ void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor
 
 void AVSessionService::NotifySessionRelease(const AVSessionDescriptor& descriptor)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    auto audioSystemManager = AudioStandard::AudioSystemManager::GetInstance();
-    if (audioSystemManager != nullptr) {
-        auto ret = audioSystemManager->NotifySessionStateChange(descriptor.uid_, descriptor.pid_, false);
-        if (ret != AVSESSION_SUCCESS) {
-            SLOGE("NotifySessionStateChange failed, uid = %{public}d, pid = %{public}d, ret = %{public}d",
-                descriptor.uid_, descriptor.pid_, ret);
-        }
-    } else {
-        SLOGE("AudioSystemManager is nullptr");
-    }
+    NotifyAudioSessionStateChange(descriptor, false);
     auto ret = BackgroundTaskMgr::BackgroundTaskMgrHelper::AVSessionNotifyUpdateNotification(
         descriptor.uid_, descriptor.pid_, false);
     if (ret != AVSESSION_SUCCESS) {
         SLOGE("AVSessionNotifyUpdateNotification failed, uid = %{public}d, pid = %{public}d, ret = %{public}d",
             descriptor.uid_, descriptor.pid_, ret);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener(descriptor.userId_);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener(descriptor.userId_);
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     SLOGI("NotifySessionRelease for user:%{public}d|listenerSize:%{public}d",
         descriptor.userId_, static_cast<int>(listenerMap.size()));
     for (const auto& [pid, listener] : listenerMap) {
@@ -1579,7 +1584,6 @@ void AVSessionService::NotifySessionRelease(const AVSessionDescriptor& descripto
             listener->OnSessionRelease(descriptor);
         }
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         if (listener != nullptr) {
             listener->OnSessionRelease(descriptor);
@@ -1728,15 +1732,19 @@ void AVSessionService::NotifyBackgroundReportCheck(const int32_t uid, const int3
 // LCOV_EXCL_START
 void AVSessionService::NotifyAudioSessionCheck(const int32_t uid)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnAudioSessionCheck");
         if (listener != nullptr) {
             listener->OnAudioSessionChecked(uid);
         }
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnAudioSessionCheck");
         if (listener != nullptr) {
@@ -3635,7 +3643,11 @@ int32_t AVSessionService::SendSystemAVKeyEvent(const MMI::KeyEvent& keyEvent, co
 {
     std::string deviceId = wantParam.GetStringParam("deviceId");
     int32_t userId = -1;
+#ifdef CAR_FEATURE_ENABLE
     AVSessionUtils::StringToInt32(wantParam.GetStringParam("userId"), userId);
+#else
+    userId = GetUsersManager().GetCurrentUserId();
+#endif
     SLOGI("SendSystemAVKeyEvent get key=%{public}d, userId=%{public}d.", keyEvent.GetKeyCode(), userId);
     int32_t ret = HandleKeyEvent(keyEvent, deviceId, userId);
     if (ret != AVSESSION_CONTINUE) {
@@ -5441,15 +5453,23 @@ void AVSessionService::NotifySystemUI(sptr<AVSessionItem> photoSession, bool add
 void AVSessionService::NotifyRemoteDistributedSessionControllersChanged(
     const std::vector<sptr<IRemoteObject>>& sessionControllers)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::list<int32_t> allUserList = GetUsersManager().GetAliveUserList();
+    std::list<int32_t> allUserList;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    std::vector<std::pair<int32_t, std::map<pid_t, sptr<ISessionListener>>>> userListenerMaps;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        allUserList = GetUsersManager().GetAliveUserList();
+        for (int32_t& userId : allUserList) {
+            userListenerMaps.emplace_back(userId, GetUsersManager().GetSessionListener(userId));
+        }
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     SLOGI("NotifyRemoteDistributedSessionControllersChanged size: %{public}zu|%{public}zu",
           sessionControllers.size(), allUserList.size());
 #ifdef CAR_FEATURE_ENABLE
     auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
 #endif
-    for (int32_t& userId : allUserList) {
-        std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener(userId);
+    for (const auto& [userId, listenerMap] : userListenerMaps) {
         for (const auto& [pid, listener] : listenerMap) {
             CHECK_AND_CONTINUE(listener != nullptr);
             AVSESSION_TRACE_SYNC_START("AVSessionService::OnRemoteDistributedSessionChange");
@@ -5465,7 +5485,6 @@ void AVSessionService::NotifyRemoteDistributedSessionControllersChanged(
         }
 #endif
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnRemoteDistributedSessionChange");
         if (listener != nullptr) {
