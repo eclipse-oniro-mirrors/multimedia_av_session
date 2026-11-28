@@ -30,6 +30,7 @@ void CastVolumeSyncListener::OnCastPlaybackStateChange(const AVPlaybackState& st
     auto proxy = proxy_.lock();
     CHECK_AND_RETURN_LOG(proxy != nullptr, "volume proxy expired, skip sink volume sync");
     proxy->SyncVolumeFromCastState(state);
+    proxy->SyncStreamStatusFromCastState(state);
 }
 
 void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerProxy> castController)
@@ -102,7 +103,10 @@ bool AVCastZoneVolumeProxy::GetMaxCastVolume(const AVPlaybackState& state, int32
 
 void AVCastZoneVolumeProxy::SyncVolumeFromCastState(const AVPlaybackState& state)
 {
-    CHECK_AND_RETURN_LOG(HasMaxCastVolume(state), "not a volume change broadcast");
+    if (!HasMaxCastVolume(state)) {
+        SLOGD("not a volume change broadcast");
+        return;
+    }
     int32_t volume = state.GetVolume();
     CHECK_AND_RETURN_LOG(volume >= 0 && volume <= maxVolumeDegree, "volume out of degree range");
     OnVolumeChanged(volume);
@@ -113,6 +117,25 @@ void AVCastZoneVolumeProxy::SetZoneInfo(int32_t zoneId, int32_t uid)
     SLOGI("SetZoneInfo zoneId=%{public}d uid=%{public}d", zoneId, uid);
     zoneId_ = zoneId;
     uid_ = uid;
+}
+
+void AVCastZoneVolumeProxy::SetCastDeviceDescriptor(std::shared_ptr<AudioStandard::AudioDeviceDescriptor> deviceDesc)
+{
+    SLOGI("SetCastDeviceDescriptor");
+    castDeviceDescriptor_ = deviceDesc;
+}
+
+void AVCastZoneVolumeProxy::SyncStreamStatusFromCastState(const AVPlaybackState& state)
+{
+    int32_t castState = state.GetState();
+    bool isActive = castState == AVPlaybackState::PLAYBACK_STATE_PLAY;
+    if (!isActive && castState != AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+        SLOGD("not a play/pause broadcast state=%{public}d", castState);
+        return;
+    }
+    CHECK_AND_RETURN_LOG(castDeviceDescriptor_ != nullptr, "no cast device descriptor, skip stream status sync");
+    int32_t ret = AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(castDeviceDescriptor_, isActive);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "SetStreamStatusForFakeDevice failed ret=%{public}d", ret);
 }
 
 void AVCastZoneVolumeProxy::UnbindCastController()

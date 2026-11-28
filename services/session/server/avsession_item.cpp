@@ -48,6 +48,7 @@
 #include "audio_adapter.h"
 #include "audio_errors.h"
 #include "audio_system_manager.h"
+#include "app_manager_adapter.h"
 #include <filesystem>
 
 #include <cinttypes>
@@ -2312,6 +2313,7 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
 
     auto volumeProxy = std::make_shared<AVCastZoneVolumeProxy>();
     volumeProxy->SetZoneInfo(zoneInfo.zoneId, descriptor_.uid_);
+    volumeProxy->SetCastDeviceDescriptor(zoneInfo.castDeviceDescriptor);
     // bind controller last so zone info is ready when cast volume callbacks race in
     volumeProxy->SetCastController(castControllerProxy_);
     std::vector<std::shared_ptr<AudioStandard::AudioDeviceDescriptor>> devices = { zoneInfo.castDeviceDescriptor };
@@ -2320,8 +2322,6 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
         AudioStandard::DEVICE_TYPE_SPEAKER, volumeProxy, zoneInfo.networkId);
     if (ret != AVSESSION_SUCCESS) {
         SLOGE("RegisterSystemVolumeProxy failed ret=%{public}d", ret);
-        // detach the sink listener before the local proxy dies, otherwise it stays
-        // registered on the cast controller with no way to unregister it anymore
         volumeProxy->UnbindCastController();
         AudioAdapter::GetInstance().RemoveUidFromAudioZone(zoneInfo.zoneId, descriptor_.uid_);
         AudioAdapter::GetInstance().UnBindDeviceToAudioZone(zoneInfo.zoneId, devices);
@@ -2333,11 +2333,13 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     audioZoneId_ = zoneInfo.zoneId;
     castNetworkId_ = zoneInfo.networkId;
     castDeviceDescriptor_ = zoneInfo.castDeviceDescriptor;
-    // One-shot initial sync with the cast volume read at registration
+    // One-shot initial sync with the cast volume and status read at registration
     if (zoneInfo.hasInitialCastState) {
         volumeProxy->SyncVolumeFromCastState(zoneInfo.castPlaybackState);
+        volumeProxy->SyncStreamStatusFromCastState(zoneInfo.castPlaybackState);
     }
-    UpdateAdjustVolumeZone(true);
+    bool isForeground = !AppManagerAdapter::GetInstance().IsAppBackground(descriptor_.uid_, descriptor_.pid_);
+    UpdateAdjustVolumeZone(isForeground);
     SLOGI("RegisterVolumeProxy success zoneId=%{public}d uid=%{public}d", zoneInfo.zoneId, descriptor_.uid_);
     return AVSESSION_SUCCESS;
 }

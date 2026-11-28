@@ -495,5 +495,71 @@ static HWTEST(AVCastZoneVolumeProxyTest, GetMaxCastVolume003, TestSize.Level0)
     EXPECT_FALSE(AVCastZoneVolumeProxy::GetMaxCastVolume(state, maxCastVolume));
     EXPECT_EQ(maxCastVolume, AVCastZoneVolumeProxy::defaultMaxCastVolume); // out-of-range value never leaks
 }
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
+ * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
+ * @tc.desc  : Play/pause state broadcasts (no maxCastVolume extras) reach the stream status
+ *             sync without touching the volume path: no cast command is sent and the last
+ *             known degree stays untouched.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_PlayPauseCallback001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetCastController(controller);
+    ASSERT_NE(controller->registeredListener_, nullptr);
+    AVPlaybackState state;
+    state.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    controller->registeredListener_->OnCastPlaybackStateChange(state);
+    state.SetState(AVPlaybackState::PLAYBACK_STATE_PAUSE);
+    controller->registeredListener_->OnCastPlaybackStateChange(state);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), -1);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
+ * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
+ * @tc.desc  : State broadcasts before the cast device descriptor is set are skipped without
+ *             side effects on the volume path.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_NoDescriptor_Skip001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ASSERT_NE(controller->registeredListener_, nullptr);
+    AVPlaybackState state;
+    state.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    controller->registeredListener_->OnCastPlaybackStateChange(state);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), -1);
+}
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_ProgressBroadcast_Filtered001
+ * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_ProgressBroadcast_Filtered001
+ * @tc.desc  : Per-second progress broadcasts (state stays the default INITIAL with duration
+ *             extras) are filtered by the play/pause gate: no cast command, no volume
+ *             pollution, no stream status report.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_ProgressBroadcast_Filtered001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetCastController(controller);
+    ASSERT_NE(controller->registeredListener_, nullptr);
+    AVPlaybackState state; // per-second progress broadcast: state stays INITIAL, duration only
+    state.SetDuration(100);
+    controller->registeredListener_->OnCastPlaybackStateChange(state);
+    controller->registeredListener_->OnCastPlaybackStateChange(state);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), -1);
+}
 } // namespace AVSession
 } // namespace OHOS

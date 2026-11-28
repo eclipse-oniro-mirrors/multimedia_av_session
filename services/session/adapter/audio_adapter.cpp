@@ -321,6 +321,18 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     return descriptor;
 }
 
+int32_t AudioAdapter::SetStreamStatusForFakeDevice(const std::shared_ptr<AudioDeviceDescriptor>& deviceDesc,
+    bool isActive)
+{
+    SLOGI("SetStreamStatusForFakeDevice isActive=%{public}d", isActive);
+    auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
+        "AudioSystemManager :GetInstance nullptr");
+    auto ret = systemManager->SetStreamStatusForFakeDevice(deviceDesc, isActive);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetStreamStatusForFakeDevice failed");
+    return AVSESSION_SUCCESS;
+}
+
 int32_t AudioAdapter::CreateAudioZone(const std::string& zoneName)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
