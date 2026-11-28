@@ -3101,12 +3101,7 @@ if (castplus_cast_engine_enable) {
     # the avsession_cast_item target so the expectations can be guarded.
     defines = []
     if (is_emulator) {
-      defines += [
-        "AVSESSION_EMULATOR",
-        "AVSESSION_IS_EMULATOR=1",
-      ]
-    } else {
-      defines += [ "AVSESSION_IS_EMULATOR=0" ]
+      defines += ["AVSESSION_EMULATOR"]
     }
 
     cflags_cc = [

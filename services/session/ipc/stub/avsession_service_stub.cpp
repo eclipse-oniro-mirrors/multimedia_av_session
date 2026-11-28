@@ -377,7 +377,7 @@ int32_t AVSessionServiceStub::HandleGetAVCastControllerInner(MessageParcel& data
 {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #ifdef AVSESSION_EMULATOR
-    SLOGE("getAVCastController is not supported on emulator, reject with 804");
+    SLOGE("getAVCastController is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -744,7 +744,7 @@ int32_t AVSessionServiceStub::HandleRemoteCastAudio(MessageParcel& data, Message
 int32_t AVSessionServiceStub::HandleStartCastDiscovery(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StartCastDiscovery is not supported on emulator, reject with 804");
+    SLOGE("StartCastDiscovery is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -784,7 +784,7 @@ int32_t AVSessionServiceStub::HandleStartCastDiscovery(MessageParcel& data, Mess
 int32_t AVSessionServiceStub::HandleStopCastDiscovery(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StopCastDiscovery is not supported on emulator, reject with 804");
+    SLOGE("StopCastDiscovery is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -814,7 +814,7 @@ int32_t AVSessionServiceStub::HandleStopCastDiscovery(MessageParcel& data, Messa
 int32_t AVSessionServiceStub::HandleStartDeviceLogging(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StartDeviceLogging is not supported on emulator, reject with 804");
+    SLOGE("StartDeviceLogging is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -851,7 +851,7 @@ int32_t AVSessionServiceStub::HandleStartDeviceLogging(MessageParcel& data, Mess
 int32_t AVSessionServiceStub::HandleStopDeviceLogging(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StopDeviceLogging is not supported on emulator, reject with 804");
+    SLOGE("StopDeviceLogging is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -936,7 +936,7 @@ int32_t AVSessionServiceStub::HandleStartCastWithArgs(MessageParcel& data, Messa
 int32_t AVSessionServiceStub::HandleStartCastInner(MessageParcel& data, MessageParcel& reply, const bool hasArgs)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StartCastInner is not supported on emulator, reject with 804");
+    SLOGE("StartCastInner is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;
@@ -995,7 +995,7 @@ int32_t AVSessionServiceStub::HandleStartCastInner(MessageParcel& data, MessageP
 int32_t AVSessionServiceStub::HandleStopCast(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("StopCast is not supported on emulator, reject with 804");
+    SLOGE("StopCast is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void) data;

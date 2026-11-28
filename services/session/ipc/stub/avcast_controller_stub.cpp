@@ -40,11 +40,7 @@ int32_t AVCastControllerStub::OnRemoteRequest(uint32_t code, MessageParcel& data
     MessageOption &option)
 {
 #ifdef AVSESSION_EMULATOR
-    if (code == static_cast<uint32_t>(IAVCastController::CAST_CONTROLLER_CMD_DESTROY)){
-        SLOGI("cast controller destroy on emulator");
-        return HandleDestroy(data, reply);
-    }
-    SLOGE("cast controller is not supported on emulator, reject code:%{public}u", code);
+    SLOGE("cast controller is not supported on emulator");
     CHECK_AND_PRINT_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR),
         "write emulator reject ret failed");
     (void)option;

@@ -243,7 +243,7 @@ int32_t AVSessionStub::HandleSetAVQueueTitle(MessageParcel& data, MessageParcel&
 int32_t AVSessionStub::HandleSendCustomData(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("SendCustomData is not supported on emulator, reject with 804");
+    SLOGE("SendCustomData is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;
@@ -355,7 +355,7 @@ int32_t AVSessionStub::HandleGetController(MessageParcel& data, MessageParcel& r
 int32_t AVSessionStub::HandleGetAVCastController(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("getAVCastController is not supported on emulator, reject with 804");
+    SLOGE("getAVCastController is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;
@@ -503,7 +503,7 @@ int32_t AVSessionStub::HandleOccupy(MessageParcel& data, MessageParcel& reply)
 int32_t AVSessionStub::HandleReleaseCast(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("ReleaseCast is not supported on emulator, reject with 804");
+    SLOGE("ReleaseCast is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;
@@ -516,7 +516,7 @@ int32_t AVSessionStub::HandleReleaseCast(MessageParcel& data, MessageParcel& rep
 int32_t AVSessionStub::HandleStartCastDisplayListener(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("StartCastDisplayListener is not supported on emulator, reject with 804");
+    SLOGE("StartCastDisplayListener is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;
@@ -531,7 +531,7 @@ int32_t AVSessionStub::HandleStartCastDisplayListener(MessageParcel& data, Messa
 int32_t AVSessionStub::HandleStopCastDisplayListener(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("StopCastDisplayListener is not supported on emulator, reject with 804");
+    SLOGE("StopCastDisplayListener is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;
@@ -546,7 +546,7 @@ int32_t AVSessionStub::HandleStopCastDisplayListener(MessageParcel& data, Messag
 int32_t AVSessionStub::HandleGetAllCastDisplays(MessageParcel& data, MessageParcel& reply)
 {
 #ifdef  AVSESSION_EMULATOR
-    SLOGE("getAllCastDisplays is not supported on emulator, reject with 804");
+    SLOGE("getAllCastDisplays is not supported on emulator");
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
         "write emulator reject ret failed");
     (void)data;

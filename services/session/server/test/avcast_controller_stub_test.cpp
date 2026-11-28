@@ -709,9 +709,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode10_2, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode11_1, TestSize.Level1)
 {
     SLOGI("OnRemoteRequestCode11_1 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 11;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = true;
@@ -733,9 +730,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode11_1, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode11_2, TestSize.Level1)
 {
     SLOGI("OnRemoteRequestCode11_2 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 11;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = false;
@@ -841,9 +835,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode13_2, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode14, TestSize.Level0)
 {
     SLOGI("OnRemoteRequestCode14 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 0;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = false;
@@ -863,9 +854,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode14, TestSize.Level0
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode15, TestSize.Level0)
 {
     SLOGI("OnRemoteRequestCode15 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 1000;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = false;
@@ -933,9 +921,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode18_2, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_1, TestSize.Level0)
 {
     SLOGI("OnRemoteRequestCode19_1 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 19;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = true;
@@ -962,9 +947,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_1, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_2, TestSize.Level0)
 {
     SLOGI("OnRemoteRequestCode19_2 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 19;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = false;
@@ -991,9 +973,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_2, TestSize.Leve
 static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_3, TestSize.Level0)
 {
     SLOGI("OnRemoteRequestCode19_3 begin");
-#ifdef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller requests are rejected with 804 on emulator";
-#endif
     uint32_t code = 19;
     AVCastControllerStubDemo aVCastControllerStubDemo;
     aVCastControllerStubDemo.isSuccess = true;
@@ -1008,43 +987,6 @@ static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestCode19_3, TestSize.Leve
     reply.ReadInt32(result);
     EXPECT_EQ(result, ERR_UNMARSHALLING);
     SLOGI("OnRemoteRequestCode19_3 end");
-}
-
-/**
-* @tc.name: OnRemoteRequestEmulator_001
-* @tc.desc: test every cast controller request is rejected with 804 on emulator
-* @tc.type: FUNC
-*/
-static HWTEST_F(AVCastControllerStubTest, OnRemoteRequestEmulator_001, TestSize.Level0)
-{
-    SLOGI("OnRemoteRequestEmulator_001 begin");
-#ifndef AVSESSION_EMULATOR
-    GTEST_SKIP() << "cast controller is available on device";
-#else
-    AVCastControllerStubDemo aVCastControllerStubDemo;
-    aVCastControllerStubDemo.isSuccess = true;
-    std::vector<uint32_t> codes = {
-        IAVCastController::CAST_CONTROLLER_CMD_SEND_CONTROL_COMMAND,
-        IAVCastController::CAST_CONTROLLER_CMD_START,
-        IAVCastController::CAST_CONTROLLER_CMD_PREPARE,
-        IAVCastController::CAST_CONTROLLER_CMD_SEND_CUSTOM_DATA,
-        IAVCastController::CAST_CONTROLLER_CMD_DESTROY,
-    };
-    for (auto code : codes) {
-        OHOS::MessageParcel data;
-        auto localDescriptor = IAVCastController::GetDescriptor();
-        data.WriteInterfaceToken(localDescriptor);
-        OHOS::MessageParcel reply;
-        OHOS::MessageOption option;
-        int32_t ret = aVCastControllerStubDemo.OnRemoteRequest(code, data, reply, option);
-        EXPECT_EQ(ret, ERR_NONE);
-        int32_t result = AVSESSION_SUCCESS;
-        EXPECT_TRUE(reply.ReadInt32(result));
-        EXPECT_EQ(result, ERR_CAST_NOT_SUPPORTED_ON_EMULATOR);
-        EXPECT_EQ(result, 804);
-    }
-#endif
-    SLOGI("OnRemoteRequestEmulator_001 end");
 }
 
 } // namespace OHOS

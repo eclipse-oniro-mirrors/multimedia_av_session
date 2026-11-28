@@ -3017,7 +3017,7 @@ napi_status NapiAVSession::OnToggleFavorite(napi_env env, NapiAVSession* napiSes
 napi_status NapiAVSession::OnCustomData(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("on('customDataChange') is not supported on emulator, reject with 804");
+    SLOGE("on('customDataChange') is not supported on emulator");
     NapiUtils::ThrowError(env,"on('customDataChange') is not supported on emulator",
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;
@@ -3342,7 +3342,7 @@ napi_status NapiAVSession::OffMediaKeyEvent(napi_env env, NapiAVSession* napiSes
 napi_status NapiAVSession::OffCustomData(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
 #ifdef AVSESSION_EMULATOR
-    SLOGE("off('customDataChange') is not supported on emulator, reject with 804");
+    SLOGE("off('customDataChange') is not supported on emulator");
     NapiUtils::ThrowError(env,"off('customDataChange') is not supported on emulator",
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;

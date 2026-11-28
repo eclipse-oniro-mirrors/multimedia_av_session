@@ -60,12 +60,7 @@ ohos_shared_library("avsession_napi") {
   }
 
   if (is_emulator) {
-    defines += [
-      "AVSESSION_EMULATOR",
-      "AVSESSION_IS_EMULATOR=1",
-    ]
-  } else {
-    defines += [ "AVSESSION_IS_EMULATOR=0" ]
+    defines += ["AVSESSION_EMULATOR"]
   }
 
   deps = [
