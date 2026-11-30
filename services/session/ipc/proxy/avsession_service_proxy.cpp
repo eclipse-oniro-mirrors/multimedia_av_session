@@ -147,7 +147,7 @@ int32_t AVSessionServiceProxy::GetAllSessionDescriptors(std::vector<AVSessionDes
                              "write interface token failed");
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_GET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -160,10 +160,10 @@ int32_t AVSessionServiceProxy::GetAllSessionDescriptors(std::vector<AVSessionDes
     int32_t ret = AVSESSION_ERROR;
     CHECK_AND_RETURN_RET_LOG(reply.ReadInt32(ret), ERR_UNMARSHALLING, "read int32 failed");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(ret != ERR_NO_PERMISSION, ret,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_NO_PERMISSION_LOCAL_GET, "no permission", false), "no permission");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(ret != ERR_PERMISSION_DENIED, ret,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_PERMISSION_DENIED_LOCAL_GET, "permission denied", false), "permission denied");
     if (ret == AVSESSION_SUCCESS) {
         uint32_t size {};
@@ -476,10 +476,10 @@ int32_t AVSessionServiceProxy::CreateController(const std::string& sessionId,
     CHECK_AND_RETURN_RET_LOG((ret == AVSESSION_SUCCESS || ret == ERR_CONTROLLER_IS_EXIST),
         ret, "CreateControllerInner failed");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(ret != ERR_NO_PERMISSION, ret,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_NO_PERMISSION_LOCAL_SET, "no permission", true), "no permission");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(ret != ERR_PERMISSION_DENIED, ret,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_PERMISSION_DENIED_LOCAL_SET, "permission denied", true), "permission denied");
     auto controllerObject = iface_cast<IAVSessionController>(object);
     CHECK_AND_RETURN_RET_LOG(controllerObject, AVSESSION_ERROR, "controllerObject is nullptr");
@@ -498,7 +498,7 @@ int32_t AVSessionServiceProxy::CreateControllerInner(const std::string& sessionI
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -567,7 +567,7 @@ int32_t AVSessionServiceProxy::RegisterSessionListener(const sptr<ISessionListen
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -591,7 +591,7 @@ int32_t AVSessionServiceProxy::RegisterSessionListenerForUser(int32_t userId, co
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -614,7 +614,7 @@ int32_t AVSessionServiceProxy::RegisterSessionListenerForAllUsers(const sptr<ISe
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_SET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;
@@ -1027,7 +1027,7 @@ int32_t AVSessionServiceProxy::IsDesktopLyricSupported(bool &isSupported)
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_GET, "get remote service failed", false),
         "get remote service failed");
     MessageParcel reply;

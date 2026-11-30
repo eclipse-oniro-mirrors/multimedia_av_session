@@ -995,7 +995,7 @@ void AVSessionItem::SetDesktopLyricFeatureSupported(bool isSupported)
 int32_t AVSessionItem::EnableDesktopLyric(bool isEnabled)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     SLOGI("enable desktop lyrics: isEnable=%{public}d", isEnabled);
@@ -1027,7 +1027,7 @@ int32_t AVSessionItem::EnableDesktopLyric(bool isEnabled)
 int32_t AVSessionItem::IsDesktopLyricEnabled(bool &isEnabled)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     SLOGI("Entry");
@@ -1043,11 +1043,11 @@ int32_t AVSessionItem::SetDesktopLyricVisible(bool isVisible)
 int32_t AVSessionItem::IsDesktopLyricVisible(bool &isVisible)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_GET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1065,12 +1065,12 @@ int32_t AVSessionItem::SetDesktopLyricState(DesktopLyricState state)
 int32_t AVSessionItem::GetDesktopLyricState(DesktopLyricState &state)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_GET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1083,12 +1083,12 @@ int32_t AVSessionItem::GetDesktopLyricState(DesktopLyricState &state)
 int32_t AVSessionItem::SetDesktopLyricVisibleInner(bool isVisible, const std::string &handler)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_SET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1113,12 +1113,12 @@ int32_t AVSessionItem::SetDesktopLyricVisibleInner(bool isVisible, const std::st
 int32_t AVSessionItem::SetDesktopLyricStateInner(const DesktopLyricState &state, const std::string &handler)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_SET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1895,11 +1895,11 @@ int32_t AVSessionItem::UpdateVolume(bool up)
     AudioSystemManager *audioManager = AudioSystemManager::GetInstance();
     int32_t volumeMax = audioManager->GetMaxVolume(streamType);
     int32_t volumeMin = audioManager->GetMinVolume(streamType);
-    int32_t volume = audioManager->GetVolume(streamType, GetCallingUid());
+    int32_t volume = audioManager->GetVolume(streamType, IPCSkeleton::GetCallingAppUid());
     volume = up ? ++volume : --volume;
     volume = std::min(volumeMax, std::max(volume, volumeMin));
     SLOGI("updateVolume volume:%{public}d max:%{public}d min:%{public}d", volume, volumeMax, volumeMin);
-    auto ret = audioManager->SetVolume(streamType, volume, GetCallingUid());
+    auto ret = audioManager->SetVolume(streamType, volume, IPCSkeleton::GetCallingAppUid());
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolume failed");
     int32_t keyCode = up ? MMI::KeyEvent::KEYCODE_DPAD_UP : MMI::KeyEvent::KEYCODE_DPAD_DOWN;
     HISYSEVENT_BEHAVIOR("SESSION_INPUT_REDISTRIBUTE_SUCC",
@@ -2529,7 +2529,8 @@ int32_t AVSessionItem::StopCast(const DeviceRemoveAction deviceRemoveAction)
     }
 
     CHECK_AND_RETURN_RET_LOG(castHandle_ != 0 && castHandle_ != -1, AVSESSION_SUCCESS, "Not cast session, return");
-    std::string callingBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string callingBundleName =
+        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     bool isMediaOrSceneBoard = (callingBundleName == MEDIA_CONTROL_BUNDLENAME) ||
                                 (callingBundleName == SCENE_BOARD_BUNDLENAME);
     SLOGI("Stop cast process %{public}lld with rm device %{public}d", (long long)castHandle_, isMediaOrSceneBoard);
@@ -3135,7 +3136,7 @@ void AVSessionItem::ExecuteControllerCommand(const AVControlCommand& cmd)
     CommandInfo cmdInfo;
     cmdBack.GetCommandInfo(cmdInfo);
 
-    auto callingUid = GetCallingUid();
+    auto callingUid = IPCSkeleton::GetCallingAppUid();
     if (callingUid == CAST_STATIC_UID) {
         auto deviceInfos = descriptor_.outputDeviceInfo_.deviceInfos_;
         if (deviceInfos.size() > 0) {
@@ -4008,7 +4009,7 @@ void AVSessionItem::ReportSessionControl(const std::string& bundleName, int32_t 
     if (cmd == AVControlCommand::SESSION_CMD_PLAY ||
         cmd == AVControlCommand::SESSION_CMD_PAUSE ||
         cmd == CONTROL_COLD_START) {
-        auto uid = GetCallingUid();
+        auto uid = IPCSkeleton::GetCallingAppUid();
         auto callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
         AVSessionSysEvent::GetInstance().UpdateControl(bundleName, cmd,
             callerBundleName.empty() ? std::to_string(uid) : callerBundleName);

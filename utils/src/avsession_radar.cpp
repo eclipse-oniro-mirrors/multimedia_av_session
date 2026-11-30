@@ -266,7 +266,7 @@ void AVSessionRadar::ReportHiSysEventBehavior(AVSessionRadarInfo &info)
         localDevType_ = GetLocalDevType();
     }
     if (info.bundleName_.empty()) {
-        int32_t uid = OHOS::IPCSkeleton::GetCallingUid();
+        int32_t uid = OHOS::IPCSkeleton::GetCallingAppUid();
         SLOGI("%{public}s func:%{public}s callingUid:%{public}d", __FUNCTION__, info.func_.c_str(), uid);
         info.bundleName_ = GetBundleNameFromUid(uid);
     }

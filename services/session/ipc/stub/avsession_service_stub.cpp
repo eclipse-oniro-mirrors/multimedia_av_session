@@ -111,7 +111,8 @@ int32_t AVSessionServiceStub::HandleGetAllSessionDescriptors(MessageParcel& data
         PermissionChecker::CHECK_MEDIA_RESOURCES_PUBLIC_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("GetAllSessionDescriptors: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice getallsessiondescriptors checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -132,7 +133,8 @@ int32_t AVSessionServiceStub::HandleGetSessionDescriptors(MessageParcel& data, M
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("GetSessionDescriptors: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice getsessiondescriptors checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -165,7 +167,8 @@ int32_t AVSessionServiceStub::HandleGetHistoricalSessionDescriptors(MessageParce
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
         if (err != ERR_NONE) {
         SLOGE("GetHistoricalSessionDescriptors: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice getHistoricalSessionDescriptors checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -187,7 +190,8 @@ int32_t AVSessionServiceStub::HandleGetSessionDescriptorsForAudioZone(MessagePar
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("GetSessionDescriptorsForAudioZone: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice getsessiondescriptorsforaudiozone checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -252,7 +256,8 @@ int32_t AVSessionServiceStub::HandleGetHistoricalAVQueueInfos(MessageParcel& dat
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("GetHistoricalAVQueueInfos: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice GetHistoricalAVQueueInfos checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -290,7 +295,8 @@ int32_t AVSessionServiceStub::HandleStartAVPlayback(MessageParcel& data, Message
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StartAVPlayback: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice StartAVPlayback checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -310,7 +316,8 @@ int32_t AVSessionServiceStub::HandleStartAVPlaybackForAudioZone(MessageParcel& d
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StartAVPlaybackForAudioZone: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice StartAVPlaybackForAudioZone checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -329,7 +336,7 @@ int32_t AVSessionServiceStub::HandleStartAVPlaybackForAudioZone(MessageParcel& d
 
 int32_t AVSessionServiceStub::HandleRegisterAncoMediaSessionListener(MessageParcel& data, MessageParcel& reply)
 {
-    if (GetCallingUid() != audioBrokerUid) {
+    if (IPCSkeleton::GetCallingAppUid() != audioBrokerUid) {
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(AVSESSION_ERROR), ERR_NONE, "write int32 failed");
         return ERR_NONE;
     }
@@ -358,7 +365,7 @@ int32_t AVSessionServiceStub::HandleCreateControllerInner(MessageParcel& data, M
         PermissionChecker::CHECK_MEDIA_RESOURCES_PUBLIC_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("CreateControllerInner: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", GetCallingPid(), "SESSION_ID", data.ReadString(),
             "ERROR_MSG", "avsessionservice createcontrollerinner checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -402,7 +409,8 @@ int32_t AVSessionServiceStub::HandleRegisterSessionListener(MessageParcel& data,
         PermissionChecker::CHECK_SYSTEM_AND_MEDIA_RESOURCES_PUBLIC_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("RegisterSessionListener: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice registersessionlistener checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -432,7 +440,8 @@ int32_t AVSessionServiceStub::HandleRegisterSessionListenerForUser(MessageParcel
         PermissionChecker::CHECK_SYSTEM_AND_MEDIA_RESOURCES_PUBLIC_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("RegisterSessionListenerForUser: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice RegisterSessionListenerForUser checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -469,7 +478,8 @@ int32_t AVSessionServiceStub::HandleRegisterSessionListenerForAllUsers(MessagePa
         PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("RegisterSessionListenerForAllUsers: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice RegisterSessionListenerForAllUsers checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -515,7 +525,8 @@ int32_t AVSessionServiceStub::HandleSendSystemAVKeyEvent(MessageParcel& data, Me
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("SendSystemAVKeyEvent: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "KEY_CODE", keyEvent->GetKeyCode(), "KEY_ACTION", keyEvent->GetKeyAction(),
             "ERROR_MSG", "avsessionservice sendsystemavkeyevent checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -549,7 +560,7 @@ int32_t AVSessionServiceStub::HandleSendSystemControlCommand(MessageParcel& data
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("SendSystemControlCommand: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", GetCallingPid(), "CMD", command->GetCommand(),
             "ERROR_MSG", "avsessionservice sendsystemcontrolcommand checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -574,7 +585,7 @@ int32_t AVSessionServiceStub::HandleSendSystemCommonCommand(MessageParcel& data,
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("SendSystemCommonCommand: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", GetCallingPid(), "commonCommand", commonCommand,
             "ERROR_MSG", "avsessionservice SendSystemCommonCommand checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -610,7 +621,8 @@ int32_t AVSessionServiceStub::HandleClose(MessageParcel& data, MessageParcel& re
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("Close: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice Close checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -627,7 +639,8 @@ int32_t AVSessionServiceStub::HandleCastAudio(MessageParcel& data, MessageParcel
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("CastAudio: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice CastAudio checkmission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -674,7 +687,8 @@ int32_t AVSessionServiceStub::HandleCastAudioForAll(MessageParcel& data, Message
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("CastAudioForAll: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice CastAudioForAll checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -713,7 +727,8 @@ int32_t AVSessionServiceStub::HandleRemoteCastAudio(MessageParcel& data, Message
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("ProcessCastAudioCommand: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice ProcessCastAudioCommand checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -740,7 +755,7 @@ int32_t AVSessionServiceStub::HandleStartCastDiscovery(MessageParcel& data, Mess
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StartCastDiscovery: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", IPCSkeleton::GetCallingPid(), "ERROR_MSG",
             "avsessionservice StartCastDiscovery checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -773,7 +788,7 @@ int32_t AVSessionServiceStub::HandleStopCastDiscovery(MessageParcel& data, Messa
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StopCastDiscovery: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", IPCSkeleton::GetCallingPid(), "ERROR_MSG",
             "avsessionservice StopCastDiscovery checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -796,7 +811,7 @@ int32_t AVSessionServiceStub::HandleStartDeviceLogging(MessageParcel& data, Mess
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("HandleStartDeviceLogging: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", IPCSkeleton::GetCallingPid(), "ERROR_MSG",
             "avsessionservice StartDeviceLogging checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -826,7 +841,7 @@ int32_t AVSessionServiceStub::HandleStopDeviceLogging(MessageParcel& data, Messa
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StopDeviceLogging: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", IPCSkeleton::GetCallingPid(), "ERROR_MSG",
             "avsessionservice StopDeviceLogging checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -849,7 +864,7 @@ int32_t AVSessionServiceStub::HandleSetDiscoverable(MessageParcel& data, Message
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("SetDiscoverable: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingUid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", IPCSkeleton::GetCallingAppUid(),
             "CALLER_PID", IPCSkeleton::GetCallingPid(), "ERROR_MSG",
             "avsessionservice SetDiscoverable checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
@@ -904,7 +919,8 @@ int32_t AVSessionServiceStub::HandleStartCastInner(MessageParcel& data, MessageP
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StartCast: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice StartCast checkPermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -957,7 +973,8 @@ int32_t AVSessionServiceStub::HandleStopCast(MessageParcel& data, MessageParcel&
     int32_t err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("StopCast: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice StopCast checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;
@@ -985,7 +1002,8 @@ int32_t AVSessionServiceStub::HandleGetDistributedSessionControllersInner(Messag
         PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
     if (err != ERR_NONE) {
         SLOGE("GetDistributedSessionControllersInner: CheckPermission failed");
-        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID", GetCallingUid(), "CALLER_PID", GetCallingPid(),
+        HISYSEVENT_SECURITY("CONTROL_PERMISSION_DENIED", "CALLER_UID",
+            IPCSkeleton::GetCallingAppUid(), "CALLER_PID", GetCallingPid(),
             "ERROR_MSG", "avsessionservice getdistributedsessioncontrollersinner checkpermission failed");
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
         return ERR_NONE;

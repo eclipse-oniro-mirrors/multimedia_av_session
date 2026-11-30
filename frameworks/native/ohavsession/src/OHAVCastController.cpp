@@ -63,7 +63,7 @@ AVSession_ErrCode OHAVCastController::Destroy()
     std::lock_guard<std::mutex> lockGuard(lock_);
     if (avCastController_ == nullptr) {
         SLOGE("Destroy avCastController_ is nullptr");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "destroy controller is nullptr", true);
         return AV_SESSION_ERR_INVALID_PARAMETER;
     }
@@ -76,7 +76,7 @@ AVSession_ErrCode OHAVCastController::GetPlaybackState(OH_AVSession_AVPlaybackSt
     std::lock_guard<std::mutex> lockGuard(lock_);
     if (avCastController_ == nullptr) {
         SLOGE("GetPlaybackState avCastController_ is nullptr");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_GET,
             "get playback state controller is nullptr", true);
         return AV_SESSION_ERR_INVALID_PARAMETER;
@@ -89,7 +89,7 @@ AVSession_ErrCode OHAVCastController::GetPlaybackState(OH_AVSession_AVPlaybackSt
 
     if (ohAVSessionPlaybackState_ == nullptr) {
         SLOGE("ohAVSessionPlaybackState is nullptr");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_GET,
             "get playback state ohAVSessionPlaybackState is nullptr", true);
         return AV_SESSION_ERR_INVALID_PARAMETER;
@@ -487,11 +487,11 @@ AVSession_ErrCode OHAVCastController::Prepare(OH_AVSession_AVQueueItem* avqueueI
 
     std::lock_guard<std::mutex> lockGuard(lock_);
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avCastController_ != nullptr, AV_SESSION_ERR_SERVICE_EXCEPTION,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET,
             "Prepare avCastController_ is nullptr", true), "Prepare avCastController_ is nullptr");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(dataTracker_ != nullptr, AV_SESSION_ERR_SERVICE_EXCEPTION,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "dataTracker_ is nullptr", true),
         "dataTracker_ is nullptr");
 
@@ -525,14 +525,14 @@ AVSession_ErrCode OHAVCastController::Start(OH_AVSession_AVQueueItem* avqueueIte
     AVQueueItem avQueueItem;
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(AVSessionNdkUtils::ConvertOHQueueItemToInner(avqueueItem, avQueueItem) ==
         AV_SESSION_ERR_SUCCESS, AV_SESSION_ERR_SERVICE_EXCEPTION,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "ConvertOHQueueItemToInner fail", true),
         "ConvertOHQueueItemToInner fail");
 
     std::lock_guard<std::mutex> lockGuard(lock_);
     if (avCastController_ == nullptr) {
         SLOGE("Start avCastController_ is nullptr");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "start controller is nullptr", true);
         return AV_SESSION_ERR_INVALID_PARAMETER;
     }
@@ -544,7 +544,7 @@ AVSession_ErrCode OHAVCastController::CheckAndRegister()
 {
     if (avCastController_ == nullptr) {
         SLOGE("CheckAndRegister avCastController_ is nullptr");
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET,
             "CheckAndRegister avCastController_ is nullptr", true);
         return AV_SESSION_ERR_INVALID_PARAMETER;
@@ -557,7 +557,7 @@ AVSession_ErrCode OHAVCastController::CheckAndRegister()
             ohAVCastControllerCallbackImpl_ = nullptr;
         }
         CHECK_AND_CALL_FUNC_RETURN_RET_LOG(ret == AV_SESSION_ERR_SUCCESS, AV_SESSION_ERR_SERVICE_EXCEPTION,
-            OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+            OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
             OHOS::AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "RegisterCallback failed", true),
             "RegisterCallback failed");
     }
@@ -606,7 +606,7 @@ void OHAVCastController::PrepareAsyncExecutor(std::shared_ptr<AVCastController> 
 AVSession_ErrCode OH_AVCastController_Destroy(OH_AVCastController* avcastcontroller)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
 
@@ -623,11 +623,11 @@ AVSession_ErrCode OH_AVCastController_GetPlaybackState(OH_AVCastController* avca
     OH_AVSession_AVPlaybackState** playbackState)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_GET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(playbackState != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_GET, "PlaybackState is null", true),
         "PlaybackState is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -638,11 +638,11 @@ AVSession_ErrCode OH_AVCastController_RegisterPlaybackStateChangedCallback(OH_AV
     int32_t filter, OH_AVCastControllerCallback_PlaybackStateChanged callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -653,11 +653,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterPlaybackStateChangedCallback(OH_
     OH_AVCastControllerCallback_PlaybackStateChanged callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -668,11 +668,11 @@ AVSession_ErrCode OH_AVCastController_RegisterMediaItemChangedCallback(OH_AVCast
     OH_AVCastControllerCallback_MediaItemChange callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -683,11 +683,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterMediaItemChangedCallback(OH_AVCa
     OH_AVCastControllerCallback_MediaItemChange callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -698,11 +698,11 @@ AVSession_ErrCode OH_AVCastController_RegisterPlayNextCallback(OH_AVCastControll
     OH_AVCastControllerCallback_PlayNext callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -713,11 +713,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterPlayNextCallback(OH_AVCastContro
     OH_AVCastControllerCallback_PlayNext callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -728,11 +728,11 @@ AVSession_ErrCode OH_AVCastController_RegisterPlayPreviousCallback(OH_AVCastCont
     OH_AVCastControllerCallback_PlayPrevious callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -743,11 +743,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterPlayPreviousCallback(OH_AVCastCo
     OH_AVCastControllerCallback_PlayPrevious callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -758,11 +758,11 @@ AVSession_ErrCode OH_AVCastController_RegisterSeekDoneCallback(OH_AVCastControll
     OH_AVCastControllerCallback_SeekDone callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -773,11 +773,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterSeekDoneCallback(OH_AVCastContro
     OH_AVCastControllerCallback_SeekDone callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -788,11 +788,11 @@ AVSession_ErrCode OH_AVCastController_RegisterEndOfStreamCallback(OH_AVCastContr
     OH_AVCastControllerCallback_EndOfStream callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -803,11 +803,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterEndOfStreamCallback(OH_AVCastCon
     OH_AVCastControllerCallback_EndOfStream callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -818,11 +818,11 @@ AVSession_ErrCode OH_AVCastController_RegisterErrorCallback(OH_AVCastController*
     OH_AVCastControllerCallback_Error callback, void* userData)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -833,11 +833,11 @@ AVSession_ErrCode OH_AVCastController_UnregisterErrorCallback(OH_AVCastControlle
     OH_AVCastControllerCallback_Error callback)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(callback != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "callback is null", true),
         "callback is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -848,11 +848,11 @@ AVSession_ErrCode OH_AVCastController_SendCommonCommand(OH_AVCastController* avc
     AVSession_AVCastControlCommandType *avCastControlcommand)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avCastControlcommand != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastControlcommand is null", true),
         "AVCastControlcommand is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -862,7 +862,7 @@ AVSession_ErrCode OH_AVCastController_SendCommonCommand(OH_AVCastController* avc
 AVSession_ErrCode OH_AVCastController_SendSeekCommand(OH_AVCastController* avcastcontroller, int32_t seekTimeMS)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -873,7 +873,7 @@ AVSession_ErrCode OH_AVCastController_SendFastForwardCommand(OH_AVCastController
     int32_t forwardTimeS)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -883,7 +883,7 @@ AVSession_ErrCode OH_AVCastController_SendFastForwardCommand(OH_AVCastController
 AVSession_ErrCode OH_AVCastController_SendRewindCommand(OH_AVCastController* avcastcontroller, int32_t rewindTimeS)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -894,7 +894,7 @@ AVSession_ErrCode OH_AVCastController_SendSetSpeedCommand(OH_AVCastController* a
     AVSession_PlaybackSpeed speed)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -905,7 +905,7 @@ AVSession_ErrCode OH_AVCastController_SendVolumeCommand(OH_AVCastController* avc
     int32_t volume)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -916,11 +916,11 @@ AVSession_ErrCode OH_AVCastController_Prepare(OH_AVCastController* avcastcontrol
     OH_AVSession_AVQueueItem* avqueueItem)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avqueueItem != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVqueueItem is null", true),
         "AVqueueItem is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;
@@ -931,11 +931,11 @@ AVSession_ErrCode OH_AVCastController_Start(OH_AVCastController* avcastcontrolle
     OH_AVSession_AVQueueItem* avqueueItem)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avcastcontroller != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVCastController is null", true),
         "AVCastController is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(avqueueItem != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_CAST_SET, "AVqueueItem is null", true),
         "AVqueueItem is null");
     OHOS::AVSession::OHAVCastController *oh_avcastcontroller = (OHOS::AVSession::OHAVCastController *)avcastcontroller;

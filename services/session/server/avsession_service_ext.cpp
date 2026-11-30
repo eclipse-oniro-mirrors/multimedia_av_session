@@ -343,7 +343,7 @@ int32_t AVSessionService::checkEnableCast(bool enable)
     SLOGI("checkEnableCast enable:%{public}d, isInCast:%{public}d, calling pid:%{public}d",
         enable, isInCast_.load(), GetCallingPid());
     enable ? (void)cacheEnableCastPids_.insert(GetCallingPid()) : (void)cacheEnableCastPids_.erase(GetCallingPid());
-    GetCallingUid() == avSessionUid ? (void)cacheEnableCastPids_.erase(GetCallingPid()) : (void)0;
+    IPCSkeleton::GetCallingAppUid() == avSessionUid ? (void)cacheEnableCastPids_.erase(GetCallingPid()) : (void)0;
     if (enable && !cancelCastRelease_) {
         cancelCastRelease_ = true;
         enableCastCond_.notify_all();

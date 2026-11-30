@@ -86,11 +86,11 @@ AVSession_ErrCode OH_AVSession_GetPlaybackState(OH_AVSession_AVPlaybackState* pl
     AVSession_PlaybackState* state)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(playbState != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "playbState is null", true),
         "playbState is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(state != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "state is null", true),
         "state is null");
     OHOS::AVSession::OHAVSessionPlaybackState *oh_avsessionplaybackstate =
@@ -103,11 +103,11 @@ AVSession_ErrCode OH_AVSession_GetPlaybackPosition(OH_AVSession_AVPlaybackState*
     AVSession_PlaybackPosition* position)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(playbState != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "playbState is null", true),
         "playbState is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(position != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "position is null", true),
         "position is null");
     OHOS::AVSession::OHAVSessionPlaybackState *oh_avsessionplaybackstate =
@@ -121,11 +121,11 @@ AVSession_ErrCode OH_AVSession_GetPlaybackPosition(OH_AVSession_AVPlaybackState*
 AVSession_ErrCode OH_AVSession_GetPlaybackSpeed(OH_AVSession_AVPlaybackState* playbState, int32_t* speed)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(playbState != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "playbState is null", true),
         "playbState is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(speed != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "speed is null", true),
         "speed is null");
     OHOS::AVSession::OHAVSessionPlaybackState *oh_avsessionplaybackstate =
@@ -142,11 +142,11 @@ AVSession_ErrCode OH_AVSession_GetPlaybackSpeed(OH_AVSession_AVPlaybackState* pl
 AVSession_ErrCode OH_AVSession_GetPlaybackVolume(OH_AVSession_AVPlaybackState* playbState, int32_t* volume)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(playbState != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "playbState is null", true),
         "playbState is null");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(volume != nullptr, AV_SESSION_ERR_INVALID_PARAMETER,
-        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        OHOS::AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         OHOS::AudioStandard::AVSESSION_CONTROL_INVALID_PARAM_LOCAL_GET, "volume is null", true),
         "volume is null");
     OHOS::AVSession::OHAVSessionPlaybackState *oh_avsessionplaybackstate =
