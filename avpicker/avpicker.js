@@ -139,6 +139,21 @@ export let KeyInputCode;
     i3[i3.KEYCODE_VOLUME_DOWN = 17] = 'KEYCODE_VOLUME_DOWN';
 })(KeyInputCode || (KeyInputCode = {}));
 
+export let DeviceState;
+(function(x11) {
+    x11[x11.IDLE = 0] = 'IDLE';
+    x11[x11.CONNECTING = 1] = 'CONNECTING';
+    x11[x11.WORKING = 2] = 'WORKING';
+    x11[x11.FAILED = 3] = 'FAILED';
+})(DeviceState || (DeviceState = {}));
+
+export let SubMenuType;
+(function(y11) {
+    y11[y11.HI_PLAY = 0] = 'HI_PLAY';
+    y11[y11.HOME_MUSIC = 1] = 'HOME_MUSIC';
+})(SubMenuType || (SubMenuType = {}));
+
+
 export class AVCastPicker extends ViewPU {
     constructor(d11, e11, f11, g11 = -1, h11 = undefined, i11) {
         super(d11, f11, g11, i11);
@@ -174,7 +189,11 @@ export class AVCastPicker extends ViewPU {
         this.__houseMusicPlay = new ObservedPropertySimplePU('', this, 'houseMusicPlay');
         this.__houseMusicPlayCancel = new ObservedPropertySimplePU('', this, 'houseMusicPlayCancel');
         this.__roomListService = new ObservedPropertyObjectPU([], this, 'roomListService');
+        this.__homeMusicGroup = new ObservedPropertyObjectPU([], this, 'homeMusicGroup');
+        this.__curMusicGroupId = new ObservedPropertyObjectPU('', this, 'curMusicGroupId');
         this.__isAllSelecting = new ObservedPropertySimplePU(false, this, 'isAllSelecting');
+        this.curSelectDevId = '';
+        this.subMenuTitle = '';
         this.__timeoutIds = new ObservedPropertyObjectPU([], this, 'timeoutIds');
         this.__isSelectProcessing = new ObservedPropertySimplePU(false, this, 'isSelectProcessing');
         this.__isAllCancel = new ObservedPropertySimplePU(false, this, 'isAllCancel');
@@ -198,6 +217,7 @@ export class AVCastPicker extends ViewPU {
         this.__isDisabledByPickerLimit = new ObservedPropertySimplePU(false, this, 'isDisabledByPickerLimit');
         this.__isDeviceLevel = new ObservedPropertySimplePU(true, this, 'isDeviceLevel');
         this.__isSubMenuExpanded = new ObservedPropertySimplePU(false, this, 'isSubMenuExpanded');
+        this.subMenuType = SubMenuType.HI_PLAY;
         this.__hasReceivedDeviceList = new ObservedPropertySimplePU(false, this, 'hasReceivedDeviceList');
         this.__deviceModelType = new ObservedPropertySimplePU('', this, 'deviceModelType');
         this.__isHdsThin = new ObservedPropertySimplePU(false, this, 'isHdsThin');
@@ -206,6 +226,8 @@ export class AVCastPicker extends ViewPU {
         this.declareWatch('isMenuShow', this.MenuStateChange);
         this.declareWatch('isSubMenuExpanded', this.MenuStateChange);
         this.declareWatch('roomListService', this.roomListChange);
+        this.declareWatch('homeMusicGroup', this.homeMusicGroupChange);
+        this.declareWatch('curMusicGroupId', this.refreshRoomList);
         this.declareWatch('playTaskIdStr', this.homeMusicPlayTaskIdChange);
         this.declareWatch('houseMusicIsSelect', this.selectHomeMusicSys);
         this.declareWatch('scanStatus', this.homeMusicScanStatusChange);
@@ -288,8 +310,20 @@ export class AVCastPicker extends ViewPU {
         if (c11.roomListService !== undefined) {
             this.roomListService = c11.roomListService;
         }
+        if (c11.homeMusicGroup !== undefined) {
+            this.homeMusicGroup = c11.homeMusicGroup;
+        }
+        if (c11.curMusicGroupId !== undefined) {
+            this.curMusicGroupId = c11.curMusicGroupId;
+        }
         if (c11.isAllSelecting !== undefined) {
             this.isAllSelecting = c11.isAllSelecting;
+        }
+        if (c11.curSelectDevId !== undefined) {
+            this.curSelectDevId = c11.curSelectDevId;
+        }
+        if (c11.subMenuTitle !== undefined) {
+            this.subMenuTitle = c11.subMenuTitle;
         }
         if (c11.timeoutIds !== undefined) {
             this.timeoutIds = c11.timeoutIds;
@@ -399,6 +433,8 @@ export class AVCastPicker extends ViewPU {
         this.__houseMusicPlay.purgeDependencyOnElmtId(a11);
         this.__houseMusicPlayCancel.purgeDependencyOnElmtId(a11);
         this.__roomListService.purgeDependencyOnElmtId(a11);
+        this.__homeMusicGroup.purgeDependencyOnElmtId(a11);
+        this.__curMusicGroupId.purgeDependencyOnElmtId(a11);
         this.__isAllSelecting.purgeDependencyOnElmtId(a11);
         this.__timeoutIds.purgeDependencyOnElmtId(a11);
         this.__isSelectProcessing.purgeDependencyOnElmtId(a11);
@@ -449,6 +485,8 @@ export class AVCastPicker extends ViewPU {
         this.__houseMusicPlay.aboutToBeDeleted();
         this.__houseMusicPlayCancel.aboutToBeDeleted();
         this.__roomListService.aboutToBeDeleted();
+        this.__homeMusicGroup.aboutToBeDeleted();
+        this.__curMusicGroupId.aboutToBeDeleted();
         this.__isAllSelecting.aboutToBeDeleted();
         this.__timeoutIds.aboutToBeDeleted();
         this.__isSelectProcessing.aboutToBeDeleted();
@@ -645,6 +683,22 @@ export class AVCastPicker extends ViewPU {
 
     set roomListService(newValue) {
         this.__roomListService.set(newValue);
+    }
+
+    get homeMusicGroup() {
+        return this.__homeMusicGroup.get();
+    }
+
+    set homeMusicGroup(newValue) {
+        this.__homeMusicGroup.set(newValue);
+    }
+
+    get curMusicGroupId() {
+        return this.__curMusicGroupId.get();
+    }
+
+    set curMusicGroupId(newValue) {
+        this.__curMusicGroupId.set(newValue);
     }
 
     get isAllSelecting() {
@@ -911,13 +965,14 @@ export class AVCastPicker extends ViewPU {
         let w1 = true;
         let l2 = false;
         let o2 = 0;
+        let p2 = this.curSelectDevId === this.curMusicGroupId;
         this.refreshShowHomeAudioStatus();
         for (let z1 = 0; z1 < k3.length; z1++) {
             if (!this.isAllCancel) {
                 this.roomSelectStatusPending[z1] = false;
             }
             this.roomIsSelect[z1] = ((k3[z1].data.playTask === this.playTaskIdStr) &&
-                (this.playTaskIdStr !== '') && k3[z1].data.faultCode !== ZONE_ABNORMAL);
+                (this.playTaskIdStr !== '') && k3[z1].data.faultCode !== ZONE_ABNORMAL && p2);
             this.roomCurrVolume[z1] = k3[z1].data.volume;
             this.roomVolumeVisible[z1] = this.roomIsSelect[z1] ? Visibility.Visible : Visibility.None;
             if (!this.roomIsSelect[z1]) {
@@ -951,6 +1006,31 @@ export class AVCastPicker extends ViewPU {
     roomListChange() {
         this.refreshRoomList();
     }
+
+    homeMusicGroupChange() {
+        if (this.homeMusicGroup.length === 0) {
+            return;
+        }
+        let curGroup = this.homeMusicGroup.find((item) => {
+            return item.devId === this.curSelectDevId;
+        });
+        if (!curGroup) {
+            this.curSelectDevId = this.homeMusicGroup[0].devId;
+            this.curSelectDevChange();
+            this.subMenuTitle = this.homeMusicGroup[0].roomName;
+            this.roomListService = this.homeMusicGroup[0].services ?? [];
+        } else {
+            this.roomListService = curGroup.services ?? [];
+        }
+        this.refreshRoomList();
+    }
+
+    curSelectDevChange() {
+        if (this.extensionProxy !== null) {
+        this.extensionProxy.send({ 'curSelectGroupChange': this.curSelectDevId });
+        }
+    }
+
     selectHomeMusicSys() {
         if (this.extensionProxy != null) {
             let w2 = (this.isMenuShow && this.houseMusicIsSelect);
@@ -992,6 +1072,9 @@ export class AVCastPicker extends ViewPU {
     }
 
     checkRoomIsSelect(index) {
+        if (this.curMusicGroupId !== this.curSelectDevId) {
+            return false;
+        }
         if ((this.roomListService[index].data.playTask === this.playTaskIdStr) &&
             (this.playTaskIdStr !== '') &&
             this.roomListService[index].data.faultCode !== ZONE_ABNORMAL) {
@@ -1123,6 +1206,8 @@ export class AVCastPicker extends ViewPU {
                 this.extensionProxy.send({ 'roomIsSelectAll': false });
             }
         }
+        this.isSubMenuExpanded = false;
+        this.isMenuShow = false;
     }
 
     initialRender() {
@@ -1641,6 +1726,158 @@ export class AVCastPicker extends ViewPU {
         Column.pop();
     }
 
+    HomeMusicGroupTitleBuilder(parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width('100%');
+            Row.padding({ top: '12vp', right: '16vp', bottom: '4vp', left: '16vp' });
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(this.houseMusicTitle);
+            Text.fontColor({ 'id': -1, 'type': 10001, params: ['sys.color.font_primary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.Subtitle_M'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.fontWeight(FontWeight.Medium);
+            Text.maxFontScale(this.maxFontSizeScale);
+        }, Text);
+        Text.pop();
+        Row.pop();
+    }
+
+    HomeMusicGroupListBuilder(parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.padding({ top: '4vp', right: '12vp', bottom: '4vp', left: '12vp' });
+            Column.width('100%');
+            Column.constraintSize({ minHeight: this.roomItemHeight });
+            Column.align(Alignment.Start);
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            ForEach.create();
+            const forEachItemGenFunction = (_item, index) => {
+                const item = _item;
+                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                    Column.create();
+                    Column.width('100%');
+                }, Column);
+                this.GroupItemBuilder.bind(this)(item, index);
+                this.observeComponentCreation2((elmtId, isInitialRender) => {
+                    If.create();
+                    if (index < this.homeMusicGroup.length - 1) {
+                        this.ifElseBranchUpdateFunction(0, () => {
+                            this.DividerBuilder.bind(this)();
+                        });
+                    }
+                    else {
+                        this.ifElseBranchUpdateFunction(1, () => {});
+                    }
+                }, If);
+                If.pop();
+                Column.pop();
+            };
+            this.forEachUpdateFunction(elmtId, this.homeMusicGroup, forEachItemGenFunction, undefined, true, false);
+        }, ForEach);
+        ForEach.pop();
+        Column.pop();
+    }
+
+    GroupItemBuilder(item, index, parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Flex.create({ direction: FlexDirection.Row, alignItems: ItemAlign.Center, justifyContent: FlexAlign.Start});
+            Flex.width('100%');
+            Flex.constraintSize({ minHeight: 48 });
+            Flex.onClick(() => {
+                this.selectMusicGroup(item.devId);
+            });
+        }, Flex);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.music_house_fill'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            SymbolGlyph.fontSize('24vp');
+            SymbolGlyph.fontColor((this.configurationColorMode !== ConfigurationColorMode.COLOR_MODE_DARK) ?
+                [{ 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' }] :
+                [{ 'id': -1, 'type': 10001, params: ['sys.color.icon_primary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' }]);
+            SymbolGlyph.draggable(false);
+            SymbolGlyph.flexGrow(0);
+            SymbolGlyph.renderingStrategy(SymbolRenderingStrategy.SINGLE);
+        }, SymbolGlyph);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(item.roomName);
+            Text.fontColor({ 'id': -1, 'type': 10001, params: ['sys.color.font_primary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.Subtitle_M'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.fontWeight(FontWeight.Medium);
+            Text.wordBreak(WordBreak.BREAK_ALL);
+            Text.flexGrow(1);
+            Text.maxFontScale(this.maxFontSizeScale);
+            Text.margin({ left: 6, right: 6 });
+        }, Text);
+        Text.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (this.curMusicGroupId === item.devId) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        Row.create();
+                        Row.justifyContent(FlexAlign.End);
+                        Row.width(60);
+                        Row.flexGrow(0);
+                    }, Row);
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        Text.create(this.textParams.playingNow);
+                        Text.fontColor({ 'id': -1, 'type': 10001, params: ['sys.color.ohos_id_color_text_secondary'],
+                            'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+                        Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.Subtitle_S'],
+                            'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+                        Text.fontWeight(FontWeight.Medium);
+                        Text.wordBreak(WordBreak.BREAK_ALL);
+                        Text.maxFontScale(this.maxFontSizeScale);
+                    }, Text);
+                    Text.pop();
+                    Row.pop();
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {});
+            }
+        }, If);
+        If.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.chevron_right'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            SymbolGlyph.fontSize('24vp');
+            SymbolGlyph.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.ohos_id_color_text_secondary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' }]);
+            SymbolGlyph.draggable(false);
+            SymbolGlyph.flexGrow(0);
+            SymbolGlyph.renderingStrategy(SymbolRenderingStrategy.SINGLE);
+            SymbolGlyph.margin(this.isRTL ? { right: 4 } : { left: 4 });
+        }, SymbolGlyph);
+        Flex.pop();
+    }
+
+  selectMusicGroup(devId) {
+    const selectGroup = this.homeMusicGroup.find((item) => {
+      return item.devId === devId;
+    });
+    if (!selectGroup) {
+      return;
+    }
+    this.subMenuType = SubMenuType.HOME_MUSIC;
+    this.curSelectDevId = devId;
+    this.curSelectDevChange();
+    this.subMenuTitle = selectGroup.roomName;
+    this.roomListService = selectGroup.services ?? [];
+    if (!this.isSubMenuExpanded) {
+      this.isSubMenuExpanded = true;
+      this.isMenuShow = false;
+    }
+  }
+
     HomeMusicSystemTitleBuilder(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Row.create();
@@ -1650,7 +1887,7 @@ export class AVCastPicker extends ViewPU {
             Row.borderRadius({ topLeft: '32vp', topRight: '32vp' });
         }, Row);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
-            Text.create(this.houseMusicTitle);
+            Text.create(this.homeMusicGroup.length > 1 && !!this.subMenuTitle ? this.subMenuTitle : this.houseMusicTitle);
             Text.fontColor({ 'id': -1, 'type': 10001, params: ['sys.color.font_primary'],
                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
             Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.Subtitle_M'],
@@ -1661,11 +1898,11 @@ export class AVCastPicker extends ViewPU {
         Text.pop();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Text.create(this.isAllSelecting ? this.houseMusicPlayCancel : this.houseMusicPlay);
-            Text.fontColor((this.configurationColorMode !== ConfigurationColorMode.COLOR_MODE_DARK) ?
-                '#FF0A59F7' : '#FF317AF7');
+            Text.fontColor(!this.brandcolor ? $r('sys.color.font_emphasize') : this.brandcolor);
             Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.Body_M'],
                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
             Text.fontWeight(FontWeight.Medium);
+            Text.maxFontScale(this.maxFontSizeScale);
             Text.constraintSize({ maxWidth: '35%' });
             Text.onClick(() => {
                 this.allSelectOnClickEven();
@@ -1775,6 +2012,8 @@ export class AVCastPicker extends ViewPU {
                         this.extensionProxy.send({ 'roomSelectChange': this.createNullRoomService() });
                     }
                 }
+                this.isSubMenuExpanded = false;
+                this.isMenuShow = false;
             });
         }, Column);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -1889,6 +2128,8 @@ export class AVCastPicker extends ViewPU {
                                     this.extensionProxy.send({ 'roomSelectChange': this.createNullRoomService() });
                                 }
                             }
+                            this.isSubMenuExpanded = false;
+                            this.isMenuShow = false;
                         });
                         Checkbox.width(30);
                         Checkbox.margin({
@@ -1926,50 +2167,47 @@ export class AVCastPicker extends ViewPU {
             Divider.color({ 'id': -1, 'type': 10001, params: ['sys.color.comp_divider'],
                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
             Divider.opacity(0.5);
-            Divider.margin({
-                left: { 'id': -1, 'type': 10002, params: ['sys.float.ohos_id_elements_margin_horizontal_l'],
-                    'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' },
-                right: 0
-            });
         }, Divider);
         Row.pop();
     }
 
     houseMusicSys(parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.onTouch((event) => {
+                event?.stopPropagation();
+            });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            if (this.roomListService.length > 0) {
+            if (this.homeMusicGroup.length > 1) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
                         Column.create();
-                        Column.onTouch((event) => {
-                            event?.stopPropagation();
-                        });
+                        Column.margin({ top: 8 });
                     }, Column);
+                    this.HomeMusicGroupTitleBuilder.bind(this)();
+                    this.HomeMusicGroupListBuilder.bind(this)();
+                    Column.pop();
+                });
+            }
+            else if (this.roomListService.length > 0) {
+                this.ifElseBranchUpdateFunction(1, () => {
                     this.observeComponentCreation2((elmtId, isInitialRender) => {
-                        If.create();
-                        if (this.fontSizeScale > 1.75) {
-                            this.ifElseBranchUpdateFunction(0, () => {
-                                this.BigFontHomeMusicSystemTitleBuilder.bind(this)();
-                            });
-                        }
-                        else {
-                            this.ifElseBranchUpdateFunction(1, () => {
-                                this.HomeMusicSystemTitleBuilder.bind(this)();
-                            });
-                        }
-                    }, If);
-                    If.pop();
+                        Column.create();
+                        Column.margin({ top: 8 });
+                    }, Column);
+                    this.HomeMusicSystemTitleBuilder.bind(this)();
                     this.HomeMusicSystemRoomListBuilder.bind(this)();
                     Column.pop();
                 });
             }
             else {
-                this.ifElseBranchUpdateFunction(1, () => {
-                });
+                this.ifElseBranchUpdateFunction(2, () => {});
             }
         }, If);
         If.pop();
+        Column.pop();
     }
 
     houseMusicDividerBuilder(parent = null) {
@@ -1994,7 +2232,7 @@ export class AVCastPicker extends ViewPU {
         this.deviceMenu.bind(this)();
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             If.create();
-            if (this.sessionType !== 'voice_call' && this.sessionType !== 'video_call' && this.roomListService.length > 0) {
+            if (this.sessionType !== 'voice_call' && this.sessionType !== 'video_call' && this.homeMusicGroup.length > 0) {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.houseMusicDividerBuilder.bind(this)();
                     this.houseMusicSys.bind(this)();
@@ -2262,7 +2500,7 @@ export class AVCastPicker extends ViewPU {
         this.observeComponentCreation2((f8, g8) => {
             Column.create();
             Column.bindMenu(this.isSubMenuExpanded, { builder: () => {
-                this.castModeMenu.call(this);
+                this.subMenuBuilder.call(this);
             } }, {
             placement: Placement.BottomRight,
             showInSubWindow: false,
@@ -2367,7 +2605,7 @@ export class AVCastPicker extends ViewPU {
                 }
 
                 if (l8.isSubMenuExpanded !== undefined) {
-                    console.info(TAG, `isShowMenu : ${l8.isSubMenuExpanded}`);
+                    console.info(TAG, `isSubMenuExpanded : ${l8.isSubMenuExpanded}`);
                     this.isSubMenuExpanded = l8.isSubMenuExpanded;
                     if (!this.isSubMenuExpanded) {
                         this.touchMenuItemIndex = -1;
@@ -2423,6 +2661,16 @@ export class AVCastPicker extends ViewPU {
                 if (l8.roomList !== undefined) {
                     console.info(TAG, `roomlist : ${JSON.stringify(l8.roomList)}`);
                     this.roomListService = JSON.parse(JSON.stringify(l8.roomList));
+                }
+
+                if (l8.homeMusicGroup !== undefined) {
+                    console.info(TAG, `homeMusicGroup : ${JSON.stringify(l8.homeMusicGroup)}`);
+                    this.homeMusicGroup = JSON.parse(JSON.stringify(l8.homeMusicGroup));
+                }
+
+                if (l8.curMusicGroupId !== undefined) {
+                    console.info(TAG, `curMusicGroup : ${l8.curMusicGroupId}`);
+                    this.curMusicGroupId = l8.curMusicGroupId;
                 }
 
                 if (l8.HomeMusicPlayTaskId !== undefined) {
@@ -2484,6 +2732,15 @@ export class AVCastPicker extends ViewPU {
                 this.menuShowStateCallback(this.isMenuShow);
                 if (this.extensionProxy !== null) {
                     this.extensionProxy.send({ 'clearAVPickerRoomList': 1 });
+                }
+                if (!this.isSubMenuExpanded) {
+                    this.homeMusicGroup = [];
+                    this.roomListService = [];
+                    this.curSelectDevId = '';
+                    this.subMenuTitle = '';
+                    this.roomSelectStatusPending = [];
+                    this.roomVolumeVisible = [];
+                    this.isSelectProcessing = false;
                 }
             },
             onAppear: () => {
@@ -2595,6 +2852,34 @@ export class AVCastPicker extends ViewPU {
         this.buildDefaultPicker.bind(this)(true);
         Column.pop();
         Stack.pop();
+    }
+
+    subMenuBuilder(parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (this.subMenuType === SubMenuType.HI_PLAY) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.castModeMenu.bind(this)();
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {
+                    this.homeMusicSubMenu.bind(this)();
+                });
+            }
+        }, If);
+        If.pop();
+    }
+
+    homeMusicSubMenu(parent = null) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.width(this.isPc ? 326 : 216);
+            Column.borderRadius(this.isPc ? 8 : 20);
+        }, Column);
+        this.HomeMusicSystemTitleBuilder.bind(this)();
+        this.HomeMusicSystemRoomListBuilder.bind(this)();
+        Column.pop();
     }
 
     rerender() {
