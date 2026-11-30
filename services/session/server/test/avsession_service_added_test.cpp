@@ -47,8 +47,6 @@ using namespace testing::ext;
 using namespace OHOS::AVSession;
 using namespace OHOS::Security::AccessToken;
 using namespace OHOS::AudioStandard;
-// audio_errors.h defines the same AVSession error names in AudioStandard
-using OHOS::AVSession::ERR_SESSION_NOT_EXIST;
 
 static char g_testSessionTag[] = "test";
 static char g_testAnotherBundleName[] = "testAnother.ohos.avsession";
@@ -730,7 +728,7 @@ static HWTEST_F(AVSessionServiceAddedTest, AVSessionServiceAddedTest_DoConnectPr
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     g_AVSessionService->migrateAVSessionServerMap_.clear();
     ret = g_AVSessionService->DoHisMigrateServerTransform("DEFAULT_NETWORKID");
-    EXPECT_EQ(ret, ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(ret, AVSession::ERR_SESSION_NOT_EXIST);
     g_AVSessionService->DoConnectProcessWithMigrate(deviceInfo);
     SLOGD("AVSessionServiceAddedTest_DoConnectProcessWithMigrate_003 end!");
 }

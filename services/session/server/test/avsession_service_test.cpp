@@ -187,9 +187,6 @@ using namespace testing::ext;
 using namespace OHOS::AVSession;
 using namespace OHOS::Security::AccessToken;
 using namespace OHOS::AudioStandard;
-// audio_errors.h defines the same AVSession error names in AudioStandard
-using OHOS::AVSession::ERR_INVALID_PARAM;
-using OHOS::AVSession::ERR_SESSION_NOT_EXIST;
 #ifdef CAR_FEATURE_ENABLE
 using OHOS::ErrCode;
 
@@ -456,7 +453,7 @@ static HWTEST_F(AVSessionServiceTest, GetSessionInnerCorrectElement001, TestSize
     otherElement.SetBundleName("com.test.notexist");
     otherElement.SetAbilityName(g_testAnotherAbilityName);
     OHOS::sptr<IRemoteObject> sessionObj2 = nullptr;
-    EXPECT_EQ(avservice_->GetSessionInner(otherElement, sessionTag, sessionObj2), ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(avservice_->GetSessionInner(otherElement, sessionTag, sessionObj2), AVSession::ERR_SESSION_NOT_EXIST);
 
     avservice_->HandleSessionRelease(avsessionHere_->GetSessionId());
     SLOGI("GetSessionInnerCorrectElement001 end!");
@@ -1866,7 +1863,7 @@ static HWTEST_F(AVSessionServiceTest, Dump002, TestSize.Level0)
     int32_t fd = -1;
     std::vector<std::u16string> argsList;
     int32_t ret = avservice_->Dump(fd, argsList);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGI("Dump002 end!");
 }
 
@@ -2127,7 +2124,7 @@ static HWTEST_F(AVSessionServiceTest, CreateSessionInner001, TestSize.Level0)
     elementName.SetAbilityName(g_testAnotherAbilityName);
     int32_t ret = avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO,
                     false, elementName, sessionItem);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGI("CreateSessionInner001 end!");
 }
 
@@ -2140,7 +2137,7 @@ static HWTEST_F(AVSessionServiceTest, CreateSessionInner002, TestSize.Level0)
     elementName.SetAbilityName("######");
     int32_t ret = avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO,
                     false, elementName, sessionItem);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGI("CreateSessionInner001 end!");
 }
 
@@ -2416,7 +2413,7 @@ static HWTEST_F(AVSessionServiceTest, CreateControllerInner001, TestSize.Level0)
     int32_t ret = avservice_->CreateControllerInner(sessionId, object);
     // startability may go with mediaintent, will return AVSESSION_ERROR
     EXPECT_EQ(ret == ERR_ABILITY_NOT_AVAILABLE || ret == AVSESSION_SUCCESS
-        || ret == AVSESSION_ERROR || ret == ERR_SESSION_NOT_EXIST, true);
+        || ret == AVSESSION_ERROR || ret == AVSession::ERR_SESSION_NOT_EXIST, true);
     SLOGI("CreateControllerInner001 end!");
 }
 
@@ -2695,7 +2692,7 @@ static HWTEST_F(AVSessionServiceTest, SendSystemCommonCommand002, TestSize.Level
     OHOS::AAFwk::WantParams commandArgs;
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     auto result = avservice_->SendSystemCommonCommand(commonCommand, commandArgs);
-    EXPECT_EQ(result, ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(result, AVSession::ERR_SESSION_NOT_EXIST);
 #endif
 
     SLOGD("SendSystemCommonCommand002 end!");
@@ -3876,8 +3873,8 @@ static HWTEST_F(AVSessionServiceTest, LowQualityCheck001, TestSize.Level0)
     SLOGD("LowQualityCheck001 begin!");
     int32_t uid = g_playOnCall;
     int32_t pid = g_pauseOnCall;
-    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
-    RendererState rendererState = RendererState::RENDERER_PAUSED;
+    AudioStandard::StreamUsage streamUsage = AudioStandard::StreamUsage::STREAM_USAGE_MEDIA;
+    AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_PAUSED;
     avservice_->LowQualityCheck(uid, pid, streamUsage, rendererState);
     EXPECT_NE(avservice_->GetUsersManager().GetTopSession(), nullptr);
     SLOGD("LowQualityCheck001 end!");
@@ -3893,8 +3890,8 @@ static HWTEST_F(AVSessionServiceTest, PlayStateCheck001, TestSize.Level0)
 {
     SLOGD("PlayStateCheck001 begin!");
     int32_t uid = AVSESSION_ERROR_BASE;
-    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
-    RendererState rendererState = RendererState::RENDERER_PAUSED;
+    AudioStandard::StreamUsage streamUsage = AudioStandard::StreamUsage::STREAM_USAGE_MEDIA;
+    AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_PAUSED;
     avservice_->PlayStateCheck(uid, streamUsage, rendererState);
     EXPECT_NE(avservice_->GetUsersManager().GetTopSession(), nullptr);
     SLOGD("PlayStateCheck001 end!");
@@ -3911,8 +3908,8 @@ static HWTEST_F(AVSessionServiceTest, NotifyBackgroundReportCheck001, TestSize.L
     SLOGD("NotifyBackgroundReportCheck001 begin!");
     int32_t uid = g_playOnCall;
     int32_t pid = g_pauseOnCall;
-    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
-    RendererState rendererState = RendererState::RENDERER_RUNNING;
+    AudioStandard::StreamUsage streamUsage = AudioStandard::StreamUsage::STREAM_USAGE_MEDIA;
+    AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_RUNNING;
     avservice_->NotifyBackgroundReportCheck(uid, pid, streamUsage, rendererState);
     EXPECT_NE(avservice_->GetUsersManager().GetTopSession(), nullptr);
     SLOGD("NotifyBackgroundReportCheck001 end!");
@@ -3929,8 +3926,8 @@ static HWTEST_F(AVSessionServiceTest, NotifyBackgroundReportCheck002, TestSize.L
     SLOGD("NotifyBackgroundReportCheck002 begin!");
     int32_t uid = g_playOnCall;
     int32_t pid = g_pauseOnCall;
-    StreamUsage streamUsage = StreamUsage::STREAM_USAGE_MEDIA;
-    RendererState rendererState = RendererState::RENDERER_PAUSED;
+    AudioStandard::StreamUsage streamUsage = AudioStandard::StreamUsage::STREAM_USAGE_MEDIA;
+    AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_PAUSED;
     avservice_->NotifyBackgroundReportCheck(uid, pid, streamUsage, rendererState);
     EXPECT_NE(avservice_->GetUsersManager().GetTopSession(), nullptr);
     SLOGD("NotifyBackgroundReportCheck002 end!");
@@ -4437,7 +4434,7 @@ static HWTEST_F(AVSessionServiceTest, SetForwardTime001, TestSize.Level0)
     int64_t test = -1;
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int32_t ret = avcommand_->SetForwardTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGD("SetForwardTime001 end!");
 }
 
@@ -4447,7 +4444,7 @@ static HWTEST_F(AVSessionServiceTest, SetRewindTime001, TestSize.Level0)
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int64_t test = -1;
     int32_t ret = avcommand_->SetRewindTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGD("SetRewindTime001 end!");
 }
 
@@ -4457,7 +4454,7 @@ static HWTEST_F(AVSessionServiceTest, SetSeekTime001, TestSize.Level0)
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int64_t test = -1;
     int32_t ret = avcommand_->SetSeekTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGD("SetSeekTime001 end!");
 }
 
@@ -4467,7 +4464,7 @@ static HWTEST_F(AVSessionServiceTest, SetPlayWithAssetId001, TestSize.Level0)
     std::string test = "";
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int32_t ret = avcommand_->SetPlayWithAssetId(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, AVSession::ERR_INVALID_PARAM);
     SLOGD("SetPlayWithAssetId001 end!");
 }
 
