@@ -279,6 +279,8 @@ public:
         return NotifyAudioSessionCheck(uid);
     }
 
+    void NotifyAudioSessionStateChange(const AVSessionDescriptor& descriptor, bool isActive);
+
     void NotifyBackgroundReportCheck(const int32_t uid, const int32_t pid,
         AudioStandard::StreamUsage streamUsage, AudioStandard::RendererState rendererState);
 

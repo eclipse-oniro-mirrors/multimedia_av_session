@@ -228,13 +228,13 @@ void AVSessionService::NotifySupportExtendedScreen(bool isSupport)
 
 void AVSessionService::AddInnerSessionListener(SessionListener *listener)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
+    std::lock_guard lockGuard(migrateListenersLock_);
     innerSessionListeners_.push_back(listener);
 }
 
 void AVSessionService::RemoveInnerSessionListener(SessionListener *listener)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
+    std::lock_guard lockGuard(migrateListenersLock_);
     for (auto it = innerSessionListeners_.begin(); it != innerSessionListeners_.end();) {
         if (*it == listener) {
             SLOGI("RemoveInnerSessionListener");
@@ -289,8 +289,11 @@ void AVSessionService::NotifySessionChange(std::shared_ptr<std::list<sptr<AVSess
 
 void AVSessionService::NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify active session change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::NotifyActiveSessionChange");
@@ -484,22 +487,29 @@ void AVSessionService::NotifyDeviceAvailable(const OutputDeviceInfo& castOutputD
             session->UpdateCastDeviceMap(deviceInfo);
         }
     }
-    std::lock_guard lockGuard(sessionListenersLock_);
-    for (const auto& listener : innerSessionListeners_) {
-        CHECK_AND_CONTINUE(listener != nullptr);
-        listener->OnDeviceAvailable(outputDeviceInfo);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceAvailable");
         listener->OnDeviceAvailable(outputDeviceInfo);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceAvailable");
         listener->OnDeviceAvailable(outputDeviceInfo);
+    }
+    {
+        std::lock_guard lockGuard(migrateListenersLock_);
+        for (const auto& listener : innerSessionListeners_) {
+            CHECK_AND_CONTINUE(listener != nullptr);
+            listener->OnDeviceAvailable(outputDeviceInfo);
+        }
     }
 }
 // LCOV_EXCL_STOP
@@ -566,14 +576,18 @@ void AVSessionService::UpdateDeviceModuleId(OutputDeviceInfo& outputDeviceInfo)
 
 void AVSessionService::NotifyDeviceLogEvent(const DeviceLogEventCode eventId, const int64_t param)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceLogEvent");
         listener->OnDeviceLogEvent(eventId, param);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceLogEvent");
@@ -584,32 +598,42 @@ void AVSessionService::NotifyDeviceLogEvent(const DeviceLogEventCode eventId, co
 // LCOV_EXCL_START
 void AVSessionService::NotifyDeviceOffline(const std::string& deviceId)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    for (const auto& listener : innerSessionListeners_) {
-        CHECK_AND_CONTINUE(listener != nullptr);
-        listener->OnDeviceOffline(deviceId);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         SLOGI("notify device offline with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceOffline");
         listener->OnDeviceOffline(deviceId);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         SLOGI("notify device offline with pid %{public}d across users", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceOffline");
         listener->OnDeviceOffline(deviceId);
     }
+    {
+        std::lock_guard lockGuard(migrateListenersLock_);
+        for (const auto& listener : innerSessionListeners_) {
+            CHECK_AND_CONTINUE(listener != nullptr);
+            listener->OnDeviceOffline(deviceId);
+        }
+    }
 }
 // LCOV_EXCL_STOP
 
 void AVSessionService::NotifyDeviceStateChange(const DeviceState& deviceState)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify device state change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceStateChange");
@@ -622,8 +646,11 @@ void AVSessionService::NotifyDeviceStateChange(const DeviceState& deviceState)
 void AVSessionService::NotifySystemCommonEvent(const std::string& commonEvent, const std::string& args)
 {
     HandleSystemCommonEvent(commonEvent, args);
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify service event change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnSystemCommonEvent");
