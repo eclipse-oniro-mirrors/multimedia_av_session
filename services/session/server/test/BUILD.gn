@@ -2417,6 +2417,94 @@ ohos_unittest("AVSessionServiceTestExt") {
   public_configs = ["../../../../services/session:avsession_ipc_config"]
 }
 
+ohos_unittest("PcmCastSessionTest") {
+  module_out_path = module_output_path
+
+  sources = [ "avsession_pcm_cast_session_test.cpp" ]
+
+  configs = [ ":module_private_config" ]
+
+  cflags_cc = [
+    "-fno-access-control",
+  ]
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    boundary_sanitize = true
+    debug = false
+    integer_overflow = true
+    ubsan = true
+  }
+
+  deps = [
+    "../../../../frameworks/common:avsession_common",
+    "../../../../frameworks/native/session:avsession_client_static",
+    "../../../../services/session:avsession_item_static",
+    "../../../../services/session:avsession_service_static",
+    "../../../../services/session:libidl_avsession_service_interface_proxy",
+    "../../../../services/session:libidl_avsession_service_interface_stub",
+    "../../../../utils:avsession_utils",
+  ]
+
+  external_deps = [
+    "ability_base:configuration",
+    "ability_base:want",
+    "ability_runtime:wantagent_innerkits",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken_shared",
+    "access_token:libtokensetproc_shared",
+    "audio_framework:audio_client",
+    "audio_framework:audio_foundation",
+    "background_task_mgr:bgtaskmgr_innerkits",
+    "bounds_checking_function:libsec_shared",
+    "cJSON:cjson",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "image_framework:image_native",
+    "input:libmmi-client",
+    "ipc:ipc_single",
+    "googletest:gtest_main",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "window_manager:libdm_lite",
+  ]
+
+  cflags = []
+
+  defines = []
+  if (multimedia_av_session_enable_device_manager) {
+    defines += [ "DEVICE_MANAGER_ENABLE" ]
+    external_deps += [ "device_manager:devicemanagersdk" ]
+  }
+
+  if (av_session_enable_dsoftbus) {
+    external_deps += [ "dsoftbus:softbus_client" ]
+  }
+
+  if (castplus_cast_engine_enable) {
+    cflags += [ "-DCASTPLUS_CAST_ENGINE_ENABLE" ]
+    deps += [
+      "../../../../frameworks/native/session:avsession_cast_client",
+      "../../../../services/session:avsession_cast_item_static",
+      "../../../../services/session:avsession_router_static",
+    ]
+    external_deps += [ "cast_engine:cast_engine_client", "time_service:time_client" ]
+  }
+
+  if (bluetooth_part_enable) {
+    cflags += [ "-DBLUETOOTH_ENABLE" ]
+    external_deps += [ "bluetooth:btframework" ]
+  }
+
+  if (multimedia_av_session_enable_sysevent_control) {
+    cflags += [ "-DENABLE_AVSESSION_SYSEVENT_CONTROL" ]
+    external_deps += [ "hisysevent:libhisysevent" ]
+  }
+
+  public_configs = ["../../../../services/session:avsession_ipc_config"]
+}
+
 ohos_unittest("AppManagerAdapterTest") {
   module_out_path = module_output_path
 
@@ -3275,6 +3363,7 @@ group("av_session_server_unittest") {
     ":MigrateAVSessionProxyTest",
     ":MigrateAVSessionServerForNextTest",
     ":MigrateAVSessionTest",
+    ":PcmCastSessionTest",
     ":ParamsConfigOperatorTest",
     ":PermissionCheckerTest",
     ":RemoteSessionSinkTest",

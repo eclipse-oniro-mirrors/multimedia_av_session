@@ -33,6 +33,7 @@ public:
         BYPASS_COMMAND_NUM = 1,
         QUERY_COMMAND_NUM = 2,
         CONTROL_COMMAND_NUM = 3,
+        CONTINUE_CONNECT_COMMAND = 5,
     };
 
     enum {
