@@ -2333,6 +2333,7 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     audioZoneId_ = zoneInfo.zoneId;
     castNetworkId_ = zoneInfo.networkId;
     castDeviceDescriptor_ = zoneInfo.castDeviceDescriptor;
+    AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(zoneInfo.castDeviceDescriptor, true);
     // One-shot initial sync with the cast volume and status read at registration
     if (zoneInfo.hasInitialCastState) {
         volumeProxy->SyncVolumeFromCastState(zoneInfo.castPlaybackState);

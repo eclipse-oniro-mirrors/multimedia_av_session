@@ -187,6 +187,9 @@ using namespace testing::ext;
 using namespace OHOS::AVSession;
 using namespace OHOS::Security::AccessToken;
 using namespace OHOS::AudioStandard;
+// audio_errors.h defines the same AVSession error names in AudioStandard
+using OHOS::AVSession::ERR_INVALID_PARAM;
+using OHOS::AVSession::ERR_SESSION_NOT_EXIST;
 #ifdef CAR_FEATURE_ENABLE
 using OHOS::ErrCode;
 
