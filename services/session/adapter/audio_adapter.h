@@ -87,7 +87,6 @@ public:
     int32_t SetVolume(int32_t volume);
     int32_t GetVolume();
 
-    int32_t SetVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId);
     int32_t SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId);
     int32_t SetAdjustVolumeForZone(int32_t zoneId);
     std::shared_ptr<AudioDeviceDescriptor> CreateCastDeviceDescriptor(const std::string& networkId,
