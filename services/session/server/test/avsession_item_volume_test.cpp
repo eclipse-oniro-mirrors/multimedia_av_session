@@ -22,6 +22,7 @@
 #include "avcast_zone_volume_proxy.h"
 #include "avsession_errors.h"
 #include "avsession_info.h"
+#include "migrate_avsession_server.h"
 #define private public
 #define protected public
 #include "avsession_item.h"
@@ -39,9 +40,10 @@ namespace OHOS {
 namespace AVSession {
 
 static char g_testSessionTag[] = "test";
-static char g_testAnotherBundleName[] = "testVolume.ohos.avsession";
-static char g_testAnotherAbilityName[] = "testVolume.ability";
+static char g_testAnotherBundleName[] = "testAnother.ohos.avsession";
+static char g_testAnotherAbilityName[] = "testAnother.ability";
 static std::shared_ptr<AVSessionService> g_AVSessionService {nullptr};
+static std::shared_ptr<MigrateAVSessionServer> g_MigrateAVSessionServer {nullptr};
 static OHOS::sptr<AVSessionItem> g_AVSessionItem {nullptr};
 
 class AVSessionItemVolumeTest : public testing::Test {
@@ -54,13 +56,16 @@ public:
 
 void AVSessionItemVolumeTest::SetUpTestCase()
 {
-    SLOGI("AVSessionItemVolumeTest SetUpTestCase");
+    SLOGI("AVSessionItemVolumeTest SetUpTestCase begin");
+    g_MigrateAVSessionServer = std::make_shared<MigrateAVSessionServer>();
     g_AVSessionService = std::make_shared<AVSessionService>(OHOS::AVSESSION_SERVICE_ID, true);
+    SLOGI("AVSessionItemVolumeTest service constructed, ptr=%{public}d", g_AVSessionService != nullptr);
     OHOS::AppExecFwk::ElementName elementName;
     elementName.SetBundleName(g_testAnotherBundleName);
     elementName.SetAbilityName(g_testAnotherAbilityName);
     g_AVSessionItem = g_AVSessionService->CreateSessionInner(g_testSessionTag,
         AVSession::SESSION_TYPE_AUDIO, false, elementName);
+    SLOGI("AVSessionItemVolumeTest session result, ptr=%{public}d", g_AVSessionItem != nullptr);
 }
 
 void AVSessionItemVolumeTest::TearDownTestCase()

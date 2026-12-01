@@ -320,9 +320,12 @@ ohos_unittest("AVSessionItemVolumeTest") {
 
   deps = [
     "../../../../frameworks/common:avsession_common",
+    "../../../../frameworks/native/session:avsession_cast_client",
     "../../../../frameworks/native/session:avsession_client_static",
     "../../../../utils:avsession_utils",
+    "../../../session:avsession_cast_item_static",
     "../../../session:avsession_item_static",
+    "../../../session:avsession_router_static",
     "../../../session:avsession_service_static",
     "../../../session:libidl_avsession_service_interface_proxy",
     "../../../session:libidl_avsession_service_interface_stub",
@@ -371,8 +374,10 @@ ohos_unittest("HandleAppStateChangeTest") {
 
   deps = [
     "../../../../frameworks/common:avsession_common",
+    "../../../../frameworks/native/session:avsession_cast_client",
     "../../../../frameworks/native/session:avsession_client_static",
     "../../../../utils:avsession_utils",
+    "../../../session:avsession_cast_item_static",
     "../../../session:avsession_item_static",
     "../../../session:avsession_router_static",
     "../../../session:avsession_service_static",

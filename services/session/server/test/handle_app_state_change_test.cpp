@@ -22,6 +22,7 @@
 #include "av_router.h"
 #include "avsession_errors.h"
 #include "avsession_info.h"
+#include "migrate_avsession_server.h"
 #include "avsession_item.h"
 #include "avsession_log.h"
 #include "avsession_service.h"
@@ -35,10 +36,11 @@ namespace OHOS {
 namespace AVSession {
 
 static char g_testSessionTag[] = "test";
-static char g_testAnotherBundleName[] = "testAppState.ohos.avsession";
-static char g_testAnotherAbilityName[] = "testAppState.ability";
+static char g_testAnotherBundleName[] = "testAnother.ohos.avsession";
+static char g_testAnotherAbilityName[] = "testAnother.ability";
 static char g_testCacheAbilityName[] = "testCache.ability";
 static std::shared_ptr<AVSessionService> g_AVSessionService {nullptr};
+static std::shared_ptr<MigrateAVSessionServer> g_MigrateAVSessionServer {nullptr};
 static OHOS::sptr<AVSessionItem> g_AVSessionItem {nullptr};
 
 class HandleAppStateChangeTest : public testing::Test {
@@ -51,13 +53,16 @@ public:
 
 void HandleAppStateChangeTest::SetUpTestCase()
 {
-    SLOGI("HandleAppStateChangeTest SetUpTestCase");
+    SLOGI("HandleAppStateChangeTest SetUpTestCase begin");
+    g_MigrateAVSessionServer = std::make_shared<MigrateAVSessionServer>();
     g_AVSessionService = std::make_shared<AVSessionService>(OHOS::AVSESSION_SERVICE_ID, true);
+    SLOGI("HandleAppStateChangeTest service constructed, ptr=%{public}d", g_AVSessionService != nullptr);
     OHOS::AppExecFwk::ElementName elementName;
     elementName.SetBundleName(g_testAnotherBundleName);
     elementName.SetAbilityName(g_testAnotherAbilityName);
     g_AVSessionItem = g_AVSessionService->CreateSessionInner(g_testSessionTag,
         AVSession::SESSION_TYPE_AUDIO, false, elementName);
+    SLOGI("HandleAppStateChangeTest session result, ptr=%{public}d", g_AVSessionItem != nullptr);
 }
 
 void HandleAppStateChangeTest::TearDownTestCase()
