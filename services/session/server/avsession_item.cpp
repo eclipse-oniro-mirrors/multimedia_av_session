@@ -90,6 +90,11 @@ enum SendCodeEnum : uint32_t {
     UNLOCK = 4,
 };
 
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
+constexpr const char* HM_CAR_CAST_EVENT = "HM_CAR_CAST";
+constexpr const char* HM_CAR_CAST_NO_SESSION_ID = "0"; // 单框架车机投播断开时上报的 sessionId
+#endif
+
 constexpr int32_t PROGRESS_ADJUST_VALUE = 5;
 
 const std::string FREEZE_TIMESTAMP_EXTRAS_KEY = "freezeTimestamp";
@@ -2471,8 +2476,37 @@ void AVSessionItem::ResetCastControlInfo(int32_t castState, int32_t reasonCode,
     }
 }
 
+// 当前输出设备是否为单框架车机设备（screenId_ 仅单框架车机场景为有效屏幕 id，其余为 INVALID_SCREEN_ID）。
+static bool IsCarScreenDevice(const OutputDeviceInfo& outputDeviceInfo)
+{
+    return !outputDeviceInfo.deviceInfos_.empty() && outputDeviceInfo.deviceInfos_[0].screenId_ != INVALID_SCREEN_ID;
+}
+
+static void SendHmCarCastEvent(const std::string& sessionId)
+{
+    cJSON* jsonObj = cJSON_CreateObject();
+    if (jsonObj == nullptr) {
+        return;
+    }
+    cJSON_AddItemToObject(jsonObj, "sessionId", cJSON_CreateString(sessionId.c_str()));
+    char* jsonStr = cJSON_Print(jsonObj);
+    if (jsonStr != nullptr) {
+        std::string jsonParams(jsonStr);
+        cJSON_free(jsonStr);
+        AVRouter::GetInstance().OnSystemCommonEvent(HM_CAR_CAST_EVENT, jsonParams);
+    }
+    cJSON_Delete(jsonObj);
+}
+
 void AVSessionItem::DealOutputDeviceChange(const int32_t castState, const OutputDeviceInfo& outputDeviceInfo)
 {
+    if (IsCarScreenDevice(outputDeviceInfo)) {
+        if (castState == ConnectionState::STATE_CONNECTED) {
+            SendHmCarCastEvent(GetSessionId());
+        } else if (castState == ConnectionState::STATE_DISCONNECTED) {
+            SendHmCarCastEvent(HM_CAR_CAST_NO_SESSION_ID);
+        }
+    }
     CHECK_AND_RETURN_LOG(multiDeviceState_ != MultiDeviceState::CASTED_AND_CASTING,
         "current session no need deal output device change");
     if (castState == ConnectionState::STATE_CONNECTED && mirrorToStreamOnceFlag_ &&

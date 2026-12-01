@@ -464,7 +464,7 @@ int32_t HwCastProviderSession::GetProtocolType(uint32_t castProtocolType)
 
 std::string HwCastProviderSession::GetDeviceId(const CastEngine::DeviceStateInfo &stateInfo)
 {
-    std::string deviceId = (stateInfo.screenId == noScreenId) ? stateInfo.deviceId :
+    std::string deviceId = (stateInfo.screenId == INVALID_SCREEN_ID) ? stateInfo.deviceId :
         (stateInfo.deviceId + std::to_string(stateInfo.screenId));
     return deviceId;
 }
