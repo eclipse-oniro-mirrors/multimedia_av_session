@@ -203,8 +203,9 @@ static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SilentSave001, TestSize
 /**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
- * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the sink value
- *             becomes the last known degree and is saved back to audio as-is.
+ * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a
+ *             forward echo mapped by the cast curve: it is skipped, so the audio baseline
+ *             keeps the degree audio_framework already applied.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RemoteClamp001, TestSize.Level0)
 {
@@ -215,7 +216,113 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RemoteClamp001, T
     ConsumePushGuard(proxy);
     proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
     EXPECT_EQ(controller->receivedVolume_, 50);
-    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 47);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_ForwardEchoKeepAudioLevel001
+ * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_ForwardEchoKeepAudioLevel001
+ * @tc.desc  : The cast curve maps the pushed degree to a different value (audio level 2
+ *             degree 11 replied as cast 6): the reply is skipped so the audio baseline
+ *             keeps degree 11 and later presses keep stepping up.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_ForwardEchoKeepAudioLevel001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->replyVolume_ = 6; // cast curve remaps degree 11 to 6
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 11);
+    EXPECT_EQ(controller->receivedVolume_, 11);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 11);
+    // next press still steps from the audio baseline, not from the cast curve value
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 21);
+    EXPECT_EQ(controller->receivedVolume_, 21);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 21);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_LongPressLateEchoesSkipped001
+ * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_LongPressLateEchoesSkipped001
+ * @tc.desc  : Rapid key presses with sink echoes arriving only after the last press
+ *             (cast reply latency about 1s, press interval far below it): every echo
+ *             lands inside the forward echo window and none drags the audio baseline.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_LongPressLateEchoesSkipped001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false; // echoes arrive later, not inline
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // long press: three presses land before any echo returns
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 11);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 21);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 31);
+    EXPECT_EQ(controller->receivedCount_, 3);
+    // the three curve-mapped echoes arrive after the presses, all inside the window
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
+    BuildVolumeBroadcastState(state, 12, 100);
+    proxy->SyncVolumeFromCastState(state);
+    BuildVolumeBroadcastState(state, 18, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 31);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_StaleCountSelfHeals001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_StaleCountSelfHeals001
+ * @tc.desc  : A press the sink never reports back leaves one stale echo count: it
+ *             swallows the next broadcast once, then real sink adjustments sync again.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_StaleCountSelfHeals001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // press 50 arms one echo count the sink never reports
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    // the stale count swallows the first broadcast
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 40, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+    // the next real sink adjustment syncs again
+    BuildVolumeBroadcastState(state, 30, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 30);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_CountMatched_ReverseImmediately001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_CountMatched_ReverseImmediately001
+ * @tc.desc  : A sink adjustment arriving right after the echo (still within the fallback
+ *             window) syncs immediately: the echo consumed the only armed count, no time
+ *             gate blocks real reverse adjustments.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_CountMatched_ReverseImmediately001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // press 50 arms exactly one echo count
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    // the curve-mapped echo arrives and consumes the only count
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+    // a real sink adjustment arrives right after, still inside the fallback window
+    BuildVolumeBroadcastState(state, 80, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 80);
 }
 
 /**
@@ -244,8 +351,8 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_NoWaitBetweenPres
 /**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_MultiPressConverge001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_MultiPressConverge001
- * @tc.desc  : Two consecutive key presses are each forwarded and converge to the last
- *             pressed degree after the sink confirms them.
+ * @tc.desc  : Two consecutive key presses are each forwarded; the last known degree tracks
+ *             the last pressed key because sink replies are forward echoes and are skipped.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_MultiPressConverge001, TestSize.Level0)
 {

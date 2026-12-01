@@ -70,9 +70,11 @@ private:
  * @brief volume proxy bound to a cast session: passes 0~100 degree volume between
  *        audio_framework and the cast device without conversion. Key-triggered
  *        degrees are only forwarded to the cast device because audio_framework
- *        has already applied the key itself; sink-reported degrees are saved
- *        back through the silent SaveVolumeDegree so later keys step from the
- *        applied value.
+ *        has already applied the key itself; the cast broadcast echoed back from
+ *        that push is matched by an echo count (each push arms one, each broadcast
+ *        consumes one) and skipped;
+ *        sink-reported degrees are saved back through the silent SaveVolumeDegree
+ *        so later keys step from the applied value.
  */
 class AVCastZoneVolumeProxy : public AudioStandard::AudioZoneVolumeProxy,
     public std::enable_shared_from_this<AVCastZoneVolumeProxy> {
@@ -195,6 +197,7 @@ private:
 
     std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
+    std::atomic<int32_t> forwardEchoPendingCount_ { 0 };
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
