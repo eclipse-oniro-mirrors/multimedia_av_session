@@ -728,7 +728,7 @@ static HWTEST_F(AVSessionServiceAddedTest, AVSessionServiceAddedTest_DoConnectPr
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     g_AVSessionService->migrateAVSessionServerMap_.clear();
     ret = g_AVSessionService->DoHisMigrateServerTransform("DEFAULT_NETWORKID");
-    EXPECT_EQ(ret, AVSession::ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_SESSION_NOT_EXIST);
     g_AVSessionService->DoConnectProcessWithMigrate(deviceInfo);
     SLOGD("AVSessionServiceAddedTest_DoConnectProcessWithMigrate_003 end!");
 }
