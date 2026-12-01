@@ -145,6 +145,10 @@ void HwCastProviderSession::SendCommandArgsToCast(const int32_t commandType, con
         case CONTROL_COMMAND_NUM:
             sessionCopy->NotifyEvent(CastEngine::EventId::HIPLAY_MODE_CHANGE, parStr);
             break;
+        case CONTINUE_CONNECT_COMMAND:
+            SLOGI("SendCommandArgsToCast: continue connect");
+            sessionCopy->NotifyEvent(CastEngine::EventId::HIPLAY_CONTINUE_CONNECT, parStr);
+            break;
         default:
             break;
     }

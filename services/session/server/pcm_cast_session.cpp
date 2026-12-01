@@ -347,6 +347,11 @@ void PcmCastSession::OnCastEventRecv(int32_t errorCode, std::string& errorMsg)
     SLOGI("PcmCastSession OnCastEventRecv errorCode %{public}d errorMsg %{public}s", errorCode, errorMsg.c_str());
 }
 
+bool PcmCastSession::IsScreenScene(const std::string& scene)
+{
+    return scene == "CONNECT_TO_SCREEN";
+}
+
 int32_t PcmCastSession::StartCast(const OutputDeviceInfo& outputDeviceInfo,
     std::pair<std::string, std::string>& serviceNameStatePair, const SessionToken& sessionToken,
     const AAFwk::WantParams& commandArgs)
@@ -359,34 +364,25 @@ int32_t PcmCastSession::StartCast(const OutputDeviceInfo& outputDeviceInfo,
         std::lock_guard lockGuard(castLock_);
         descriptor_.sessionId_ = sessionToken.sessionId;
     }
-    bool isPcmScreen = (sessionToken.sessionId == "pcmCastSession" &&
-        ((static_cast<uint32_t>(enrichedInfo.deviceInfos_[0].supportedProtocols_) &
-        ProtocolType::TYPE_CAST_PLUS_AUDIO) == 0));
-    bool isPcmNfc = (commandArgs.GetStringParam(CONNECT_TYPE) == CONNECT_TO_NFC);
-    castScence_ = SPEAKER_CAST;
-    if (isPcmScreen) {
-        castScence_ = SCREEN_CAST;
-        AVRouter::GetInstance().OnSystemCommonEvent(QUERY_PINCODE, "");
-    }
+    bool isPcmScreen = IsScreenScene(commandArgs.GetStringParam(CONNECT_TYPE));
+    bool isConnectWithConfig = !commandArgs.GetStringParam(CONNECT_TYPE).empty();
     if (castHandle_ > 0 && !isPcmScreen) {
         return HandleAliveCast(enrichedInfo, serviceNameStatePair, sessionToken);
     }
+    castScence_ = isPcmScreen ? SPEAKER_CAST : SCREEN_CAST;
 
-    OutputDeviceInfo connectOutputDeviceInfo = ConstructConnectOutputDeviceInfo(enrichedInfo, isPcmNfc);
     int sourceAllConnectResult = CollaborationManagerHiPlay::GetInstance().CastAddToCollaboration(
-        connectOutputDeviceInfo.deviceInfos_[0]);
+        enrichedInfo.deviceInfos_[0]);
     if (sourceAllConnectResult != AVSESSION_SUCCESS) {
         AVSessionUtils::PublishCommonEvent(MEDIA_CAST_ERROR);
         SLOGE("Collaboration to start cast failed");
         return sourceAllConnectResult;
     }
-    if (isPcmScreen) {
-        return StartScreenCast(connectOutputDeviceInfo, serviceNameStatePair, sessionToken);
+    if (isConnectWithConfig) {
+        return StartCastWithConnectionConfig(enrichedInfo, serviceNameStatePair, sessionToken,
+            commandArgs);
     }
-    if (isPcmNfc) {
-        return StartNfcCast(connectOutputDeviceInfo, serviceNameStatePair, sessionToken, commandArgs);
-    }
-    return SubStartCast(connectOutputDeviceInfo, serviceNameStatePair, sessionToken);
+    return SubStartCast(enrichedInfo, serviceNameStatePair, sessionToken);
 }
 
 int32_t PcmCastSession::HandleAliveCast(const OutputDeviceInfo& outputDeviceInfo,
@@ -418,19 +414,6 @@ int32_t PcmCastSession::HandleAliveCast(const OutputDeviceInfo& outputDeviceInfo
     }
 }
 
-OutputDeviceInfo PcmCastSession::ConstructConnectOutputDeviceInfo(const OutputDeviceInfo& outputDeviceInfo,
-    bool isNotScreen)
-{
-    OutputDeviceInfo connectOutputDeviceInfo = outputDeviceInfo;
-    if ((static_cast<uint32_t>(outputDeviceInfo.deviceInfos_[0].supportedProtocols_) &
-        ProtocolType::TYPE_CAST_PLUS_AUDIO) == 0) {
-        connectOutputDeviceInfo.deviceInfos_[0].realDeviceId_ = outputDeviceInfo.deviceInfos_[0].deviceId_;
-    } else if (isNotScreen) {
-        connectOutputDeviceInfo.deviceInfos_[0].realDeviceId_ = outputDeviceInfo.deviceInfos_[0].deviceId_;
-    }
-    return connectOutputDeviceInfo;
-}
-
 void PcmCastSession::EnrichDeviceInfo(OutputDeviceInfo& outputDeviceInfo)
 {
     for (auto& deviceInfo : outputDeviceInfo.deviceInfos_) {
@@ -438,92 +421,92 @@ void PcmCastSession::EnrichDeviceInfo(OutputDeviceInfo& outputDeviceInfo)
         if (!validDeviceInfo.deviceId_.empty()) {
             deviceInfo.realDeviceId_ = validDeviceInfo.realDeviceId_;
             deviceInfo.screenId_ = validDeviceInfo.screenId_;
+        } else {
+            deviceInfo.realDeviceId_ = deviceInfo.deviceId_;
         }
     }
 }
 
-int32_t PcmCastSession::StartScreenCast(const OutputDeviceInfo& outputDeviceInfo,
-    std::pair<std::string, std::string>& serviceNameStatePair, const SessionToken& sessionToken)
+int32_t PcmCastSession::PrepareCastDeviceInfo(const OutputDeviceInfo& outputDeviceInfo,
+    const SessionToken& sessionToken, bool isScreen)
 {
-    SLOGI("PcmCastSession StartCastScreen");
-
-    // add mutex
-    std::unique_lock<std::mutex> lock(screenLock_);
-    bool hasPinCode = startCastCondition_.wait_for(lock, std::chrono::seconds(1), [this] {
-        return !pinCode_.empty();
-    });
-    if (!hasPinCode) {
-        SLOGI("cannot get the pinCode");
-        return AVSESSION_ERROR;
+    bool isDeviceLevel = sessionToken.sessionId == "pcmCastSession";
+    int32_t castMode = isDeviceLevel ? HiPlayCastMode::DEVICE_LEVEL : HiPlayCastMode::APP_LEVEL;
+    std::lock_guard lockGuard(castLock_);
+    tempDeviceInfo_ = outputDeviceInfo.deviceInfos_[0];
+    if (!isScreen) {
+        tempDeviceInfo_.hiPlayDeviceInfo_.castMode_ = castMode;
+        descriptor_.uid_ = isDeviceLevel ? 0 : sessionToken.uid;
     }
-
+    return castMode;
+}
+ 
+int32_t PcmCastSession::StartCastAndRegister(const OutputDeviceInfo& outputDeviceInfo,
+    std::pair<std::string, std::string>& serviceNameStatePair)
+{
     castHandle_ = AVRouter::GetInstance().StartCast(outputDeviceInfo, serviceNameStatePair, "pcmCastSession");
     CHECK_AND_RETURN_RET_LOG(castHandle_ != AVSESSION_ERROR, AVSESSION_ERROR, "StartCast failed");
     AVRouter::GetInstance().RegisterCallback(castHandle_, shared_from_this(),
         "pcmCastSession", outputDeviceInfo.deviceInfos_[0]);
-
-    {
-        std::lock_guard lockGuard(castLock_);
-        tempDeviceInfo_ = outputDeviceInfo.deviceInfos_[0];
-    }
-    int32_t castId = static_cast<int32_t>(castHandle_);
-    CastEngine::ConnectionConfig connectionConfig = {};
-    connectionConfig.triggerType = CastEngine::TriggerType::HIPLAY_SCAN_QRCODE;
-    connectionConfig.pinCode = pinCode_;
-    int32_t ret = AVRouter::GetInstance().AddDeviceWithConnectionConfig(castId, outputDeviceInfo, 0, connectionConfig);
-    if (ret == AVSESSION_SUCCESS) {
-        castHandleDeviceId_ = outputDeviceInfo.deviceInfos_[0].deviceId_;
-        SLOGI("PcmCastSession StartCast castHandleDeviceId_: %{public}s", castHandleDeviceId_.c_str());
-        CreateExtraInfo("TV", "hotel");
-        needHandleTimer_.store(true);
-    } else {
-        DestroyTask();
-    }
-    SLOGI("PcmCastSession StartCast ret %{public}d", ret);
-    return ret;
+    return AVSESSION_SUCCESS;
 }
 
-int32_t PcmCastSession::StartNfcCast(const OutputDeviceInfo& outputDeviceInfo,
+int32_t PcmCastSession::BuildConnectionConfig(const std::string& scene, const AAFwk::WantParams& commandArgs,
+    CastEngine::ConnectionConfig& connectionConfig)
+{
+    if (IsScreenScene(scene)) {
+        CHECK_AND_RETURN_RET_LOG(!commandArgs.GetStringParam("PIN_CODE").empty(),
+            AVSESSION_ERROR, "get pincode failed");
+        connectionConfig.triggerType = CastEngine::TriggerType::HIPLAY_SCAN_QRCODE;
+        connectionConfig.pinCode = commandArgs.GetStringParam("PIN_CODE");
+    } else if (scene == "CONNECT_TO_NFC") {
+        CHECK_AND_RETURN_RET_LOG(commandArgs.GetIntParam("PORT", 0) > 0, AVSESSION_ERROR, "get port failed");
+        CHECK_AND_RETURN_RET_LOG(!commandArgs.GetStringParam("IP").empty(), AVSESSION_ERROR, "get ip failed");
+        connectionConfig.triggerType = CastEngine::TriggerType::HIPLAY_NFC_CONNECT;
+        connectionConfig.wifiPort = static_cast<int16_t>(commandArgs.GetIntParam("PORT", 0));
+        connectionConfig.remoteWifiIp = commandArgs.GetStringParam("IP");
+    } else {
+        connectionConfig.triggerType = CastEngine::TriggerType::HIPLAY_NET_CONFIG;
+    }
+    return AVSESSION_SUCCESS;
+}
+
+int32_t PcmCastSession::StartCastWithConnectionConfig(const OutputDeviceInfo& outputDeviceInfo,
     std::pair<std::string, std::string>& serviceNameStatePair, const SessionToken& sessionToken,
     const AAFwk::WantParams& commandArgs)
 {
-    SLOGI("PcmCastSession StartNfcCast");
-    uint16_t port = commandArgs.GetIntParam(PORT, 0);
-    std::string ip = commandArgs.GetStringParam(IP);
-    CHECK_AND_RETURN_RET_LOG(port > 0, AVSESSION_ERROR, "get port failed");
-    CHECK_AND_RETURN_RET_LOG(!ip.empty(), AVSESSION_ERROR, "get ip failed");
-    castHandle_ = AVRouter::GetInstance().StartCast(outputDeviceInfo, serviceNameStatePair, "pcmCastSession");
-    CHECK_AND_RETURN_RET_LOG(castHandle_ != AVSESSION_ERROR, AVSESSION_ERROR, "StartCast failed");
-    AVRouter::GetInstance().RegisterCallback(castHandle_, shared_from_this(),
-        "pcmCastSession", outputDeviceInfo.deviceInfos_[0]);
-
-    bool isDeviceLevel = (sessionToken.sessionId == "pcmCastSession");
-    int32_t castMode = isDeviceLevel ? HiPlayCastMode::DEVICE_LEVEL : HiPlayCastMode::APP_LEVEL;
-    {
-        std::lock_guard lockGuard(castLock_);
-        tempDeviceInfo_ = outputDeviceInfo.deviceInfos_[0];
-        tempDeviceInfo_.hiPlayDeviceInfo_.castMode_ = castMode;
-        descriptor_.uid_ = isDeviceLevel ? 0 : sessionToken.uid;
-        SLOGI("PcmCastSession StartNfcCast castMode: %{public}d", tempDeviceInfo_.hiPlayDeviceInfo_.castMode_);
+    std::string scene = commandArgs.GetStringParam(CONNECT_TYPE);
+    bool isScreen = IsScreenScene(scene);
+    SLOGI("PcmCastSession StartCastWithConnectionConfig scene %{public}s", scene.c_str());
+    CastEngine::ConnectionConfig connectionConfig = {};
+    int32_t buildRet = BuildConnectionConfig(scene, commandArgs, connectionConfig);
+    if (buildRet != AVSESSION_SUCCESS) {
+        return buildRet;
+    }
+    CHECK_AND_RETURN_RET_LOG(StartCastAndRegister(outputDeviceInfo, serviceNameStatePair) == AVSESSION_SUCCESS,
+        AVSESSION_ERROR, "StartCast failed");
+    int32_t castMode = PrepareCastDeviceInfo(outputDeviceInfo, sessionToken, isScreen);
+    if (!isScreen) {
+        SendStateChangeRequest(sessionToken);
+        WriteCastPairToFile(outputDeviceInfo.deviceInfos_[0].deviceId_, castMode);
     }
 
-    SendStateChangeRequest(sessionToken);
-    WriteCastPairToFile(outputDeviceInfo.deviceInfos_[0].deviceId_, castMode);
-
-    int32_t castId = static_cast<int32_t>(castHandle_);
-    CastEngine::ConnectionConfig connectionConfig = {};
-    connectionConfig.triggerType = CastEngine::TriggerType::HIPLAY_NFC_CONNECT;
-    connectionConfig.wifiPort = port;
-    connectionConfig.remoteWifiIp = ip;
-    int32_t ret = AVRouter::GetInstance().AddDeviceWithConnectionConfig(castId, outputDeviceInfo, 0, connectionConfig);
+    int32_t ret = AVRouter::GetInstance().AddDeviceWithConnectionConfig(
+        static_cast<int32_t>(castHandle_), outputDeviceInfo, 0, connectionConfig);
     if (ret == AVSESSION_SUCCESS) {
         castHandleDeviceId_ = outputDeviceInfo.deviceInfos_[0].deviceId_;
-        SLOGI("PcmCastSession StartNfcCast castHandleDeviceId_: %{public}s", castHandleDeviceId_.c_str());
-        CreateExtraInfo("SPEAKER", "nfc");
+        SLOGI("PcmCastSession StartCastWithConnectionConfig castHandleDeviceId_: %{public}s",
+            castHandleDeviceId_.c_str());
+        if (isScreen) {
+            CreateExtraInfo("TV", "hotel");
+            needHandleTimer_.store(true);
+        } else {
+            CreateExtraInfo("SPEAKER", scene == CONNECT_TO_NFC ? "nfc" : "wireless");
+        }
     } else {
         DestroyTask();
     }
-    SLOGI("PcmCastSession StartNfcCast ret %{public}d", ret);
+    SLOGI("PcmCastSession StartCastWithConnectionConfig ret %{public}d", ret);
     return ret;
 }
 
@@ -538,15 +521,7 @@ int32_t PcmCastSession::SubStartCast(const OutputDeviceInfo& outputDeviceInfo,
     AVRouter::GetInstance().RegisterCallback(castHandle_, shared_from_this(),
         "pcmCastSession", outputDeviceInfo.deviceInfos_[0]);
 
-    bool isDeviceLevel = (sessionToken.sessionId == "pcmCastSession");
-    int32_t castMode = isDeviceLevel ? HiPlayCastMode::DEVICE_LEVEL : HiPlayCastMode::APP_LEVEL;
-    {
-        std::lock_guard lockGuard(castLock_);
-        tempDeviceInfo_ = outputDeviceInfo.deviceInfos_[0];
-        tempDeviceInfo_.hiPlayDeviceInfo_.castMode_ = castMode;
-        descriptor_.uid_ = isDeviceLevel ? 0 : sessionToken.uid;
-        SLOGI("PcmCastSession StartCast castMode: %{public}d", tempDeviceInfo_.hiPlayDeviceInfo_.castMode_);
-    }
+    int32_t castMode = PrepareCastDeviceInfo(outputDeviceInfo, sessionToken, false);
 
     SendStateChangeRequest(sessionToken);
     WriteCastPairToFile(outputDeviceInfo.deviceInfos_[0].deviceId_, castMode);
@@ -646,6 +621,9 @@ void PcmCastSession::ExecuteCommonCommand(const std::string& commonCommand, cons
             break;
         case UPDATE_DEVICE_NAME_COMMAND:
             UpdateDeviceNameCommandParams(commandArgs);
+            break;
+        case CONTINUE_CONNECT_COMMAND:
+            ContinueConnectCommandParams();
             break;
         default:
             break;
@@ -767,9 +745,6 @@ void PcmCastSession::ControlCommandParams(const AAFwk::WantParams& commandArgs)
     std::string params = commandBody.ToString();
 
     switch (it->second) {
-        case SAVE_TO_PCM_NUM:
-            SaveDataInPcm(commandBody);
-            break;
         case CREATE_STREAM_PLAYER_NUM:
             SLOGI("Start to create stream player");
             CreateStreamPlayer(commandBody);
@@ -792,6 +767,12 @@ void PcmCastSession::UpdateDeviceNameCommandParams(const AAFwk::WantParams& comm
     SLOGI("PcmCastSession UpdateDeviceNameCommandParams process");
     std::string params = commandArgs.ToString();
     OnDeviceNameSystemCommonEvent(params);
+}
+
+void PcmCastSession::ContinueConnectCommandParams()
+{
+    SLOGI("PcmCastSession ContinueConnectCommandParams process");
+    AVRouter::GetInstance().SendCommandArgsToCast(castHandle_, CONTINUE_CONNECT_COMMAND, "");
 }
 
 void PcmCastSession::QueryData(const AAFwk::WantParams& commandBody)
@@ -826,29 +807,6 @@ void PcmCastSession::QueryCastSessionId()
         AVRouter::GetInstance().OnSystemCommonEvent(CAST_SESSION_ID, jsonParams);
     }
     cJSON_Delete(jsonObj);
-}
-
-void PcmCastSession::SaveDataInPcm(const AAFwk::WantParams& commandBody)
-{
-    std::string key = commandBody.GetStringParam(KEY);
-    const auto& it = DATA_KEY_MAPS.find(key);
-    CHECK_AND_RETURN_LOG(it != DATA_KEY_MAPS.end(), "data key is not support");
-
-    switch (it->second) {
-        case PIN_CODE_NUM:
-            SavePinCode(commandBody);
-            break;
-        default:
-            break;
-    }
-}
-
-void PcmCastSession::SavePinCode(const AAFwk::WantParams& commandBody)
-{
-    std::string value = commandBody.GetStringParam(VALUE);
-    std::lock_guard<std::mutex> lock(screenLock_);
-    pinCode_ = value;
-    startCastCondition_.notify_all();
 }
 
 void PcmCastSession::CreateStreamPlayer(const AAFwk::WantParams& commandBody)

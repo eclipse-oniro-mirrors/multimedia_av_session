@@ -424,6 +424,10 @@ private:
     friend class SuspendStateObserverImpl;
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     void UpdatePcmCastSession(const AVSessionDescriptor& descriptor);
+    bool IsPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo);
+
+    int32_t StartPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo,
+        const AAFwk::WantParams& commandArgs);
 #endif
     void NotifyProcessStatus(bool isStart);
 
