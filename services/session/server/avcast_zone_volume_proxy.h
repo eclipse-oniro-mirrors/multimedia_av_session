@@ -27,8 +27,8 @@ namespace OHOS::AVSession {
 class AVCastZoneVolumeProxy;
 
 /**
- * @brief zone info collected while binding a cast volume zone; shared by
- *        AVSessionItem (registration state) and AVCastZoneVolumeProxy (zone/device data).
+ * @brief zone info collected while binding a cast volume zone; consumed by
+ *        AVCastZoneVolumeProxy to commit zone and device data during Bind.
  */
 struct CastVolumeZoneInfo {
     int32_t zoneId = 0;
@@ -173,6 +173,36 @@ public:
     void UnbindCastController();
 
     /**
+     * @brief binds the audio volume zone for a cast session: creates the zone and the cast
+     *        virtual device, applies the zone config and uid membership, registers this
+     *        proxy to audio_framework, then syncs the initial cast volume and stream status;
+     *        a failed step rolls back the audio zone so a later bind can retry.
+     * @param { int64_t } castHandle - The cast handle of the casting session.
+     * @param { DeviceInfo& } deviceInfo - The cast output device info.
+     * @param { shared_ptr<IAVCastControllerProxy> } castController - The cast controller proxy.
+     * @param { int32_t } uid - The uid of the casting application.
+     * @param { int32_t } pid - The pid of the casting application.
+     * @return { int32_t } AVSESSION_SUCCESS when the proxy is bound, error otherwise.
+     */
+    int32_t Bind(int64_t castHandle, const DeviceInfo& deviceInfo,
+        std::shared_ptr<IAVCastControllerProxy> castController, int32_t uid, int32_t pid);
+
+    /**
+     * @brief unregisters this proxy from audio_framework and releases the audio zone.
+     *        Zone members stay unchanged after unbind so asynchronous callback reads
+     *        stay race-free; the caller drops this proxy right after Unbind, a stale
+     *        instance is never reused.
+     */
+    void Unbind();
+
+    /**
+     * @brief moves the volume key adjust zone between the cast zone and the local zone
+     *        when the casting application switches foreground/background.
+     * @param { bool } isForeground - The foreground state of the casting application.
+     */
+    void UpdateAdjustVolumeZone(bool isForeground);
+
+    /**
      * @brief sets zone id and uid used to sync volume back to audio_framework.
      * @param { int32_t } zoneId - The audio zone id of this cast session.
      * @param { int32_t } uid - The uid of the casting application.
@@ -197,6 +227,15 @@ public:
 
 private:
     /**
+     * @brief collects the zone data for Bind: queries the cast network id and remote device
+     *        type, creates the audio zone, reads the initial cast state, and applies the
+     *        audio zone config; a failed step rolls back the created zone.
+     */
+    int32_t BindAudioZone(int64_t castHandle, const DeviceInfo& deviceInfo,
+        std::shared_ptr<IAVCastControllerProxy> castController, int32_t uid,
+        CastVolumeZoneInfo& zoneInfo);
+
+    /**
      * @brief saves the sink-reported degree to the cast audio zone through the
      *        silent SaveVolumeDegree, which does not trigger the callback.
      */
@@ -213,8 +252,10 @@ private:
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
+    std::string networkId_;
     int32_t zoneId_ = AudioStandard::INVALID_ZONEID;
     int32_t uid_ = 0;
+    static constexpr const char *castVolumeZoneName = "AVCastVolumeZone";
 };
 } // namespace OHOS::AVSession
 #endif // OHOS_AVCAST_ZONE_VOLUME_PROXY_H

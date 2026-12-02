@@ -2440,9 +2440,7 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Stream_RegisterVolum
     deviceInfo.deviceId_ = "testCastDeviceId";
     deviceInfo.deviceName_ = "testCastDevice";
     g_AVSessionItem->OnCastStateChange(CastEngineConnectState::STREAM, deviceInfo, true, 0);
-    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
     EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
-    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.castDeviceDescriptor, nullptr);
     // the stream branch caches the cast session id; reset it so later cases start clean
     AVRouter::GetInstance().SetCastSessionId(g_AVSessionItem->GetUserId(), "");
     SLOGD("AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001 end!");
@@ -2462,7 +2460,6 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Disconnected_Unregis
     deviceInfo.deviceId_ = "testCastDeviceId";
     deviceInfo.deviceName_ = "testCastDevice";
     g_AVSessionItem->OnCastStateChange(CastEngineConnectState::DISCONNECTED, deviceInfo, true, 0);
-    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
     EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
     SLOGD("AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001 end!");
 }
@@ -2523,7 +2520,7 @@ HWTEST_F(AVsessionItemTest, HandleAppStateChange_StaleCache001, TestSize.Level0)
     AVRouter::GetInstance().SetCastSessionId(userId, "staleCastSessionId");
     g_AVSessionService->HandleAppStateChange(uid,
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
-    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
     AVRouter::GetInstance().SetCastSessionId(userId, "");
     SLOGD("HandleAppStateChange_StaleCache001 end!");
 }
@@ -2546,7 +2543,7 @@ HWTEST_F(AVsessionItemTest, HandleAppStateChange_CachedNotConnected001, TestSize
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
     g_AVSessionService->HandleAppStateChange(uid,
         static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
-    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
     AVRouter::GetInstance().SetCastSessionId(userId, "");
     SLOGD("HandleAppStateChange_CachedNotConnected001 end!");
 }

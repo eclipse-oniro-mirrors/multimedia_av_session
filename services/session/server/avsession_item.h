@@ -625,7 +625,6 @@ private:
     static constexpr const char *defaultBundleName = "com.example.himusicdemo";
     static constexpr const char *sessionCastState_ = "CAST_STATE";
     static constexpr const int32_t cancelTimeoutMs = 5000;
-    static constexpr const char *castVolumeZoneName = "AVCastVolumeZone";
 
     std::atomic_bool isSupportedDesktopLyric_ = false;
     std::atomic_bool isEnabledDesktopLyric_ = false;
@@ -667,7 +666,6 @@ private:
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     void InitAVCastControllerProxy();
-    int32_t BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo, CastVolumeZoneInfo& zoneInfo);
     int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
     void UnregisterVolumeProxy();
     std::recursive_mutex castLock_;
@@ -683,7 +681,6 @@ private:
 
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
     std::shared_ptr<AVCastZoneVolumeProxy> volumeProxy_;
-    CastVolumeZoneInfo castZoneInfo_;
     std::recursive_mutex castControllersLock_;
     std::vector<std::shared_ptr<AVCastControllerItem>> castControllers_;
     std::shared_ptr<CssListener> cssListener_;
