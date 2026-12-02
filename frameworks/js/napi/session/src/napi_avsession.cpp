@@ -1957,6 +1957,7 @@ napi_value NapiAVSession::SetLaunchAbility(napi_env env, napi_callback_info info
 {
     struct ConcreteContext : public ContextBase {
         std::shared_ptr<AbilityRuntime::WantAgent::WantAgent> wantAgent_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -1978,17 +1979,17 @@ napi_value NapiAVSession::SetLaunchAbility(napi_env env, napi_callback_info info
         context->wantAgent_ = std::make_shared<AbilityRuntime::WantAgent::WantAgent>(*wantAgentPtr_);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetLaunchAbility failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
         SLOGI("SetLaunchAbility in");
-        int32_t ret = napiSession->session_->SetLaunchAbility(*context->wantAgent_);
+        int32_t ret = context->sessionHolder_->SetLaunchAbility(*context->wantAgent_);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "SetLaunchAbility failed : native session not exist";
@@ -2051,6 +2052,17 @@ napi_value NapiAVSession::SetExtras(napi_env env, napi_callback_info info)
         output = NapiUtils::GetUndefinedValue(env);
     };
     return NapiAsyncWork::Enqueue(env, context, "SetExtras", executor, complete);
+}
+
+bool NapiAVSession::GetSessionHolder(void* native, std::shared_ptr<AVSession>& out)
+{
+    std::lock_guard lockGuard(destroyLock_);
+    auto* napiSession = reinterpret_cast<NapiAVSession*>(native);
+    if (napiSession == nullptr) {
+        return false;
+    }
+    out = napiSession->session_;
+    return out != nullptr;
 }
 
 void NapiAVSession::BuildErrorContext(std::shared_ptr<ContextBase> context, int32_t ret)
