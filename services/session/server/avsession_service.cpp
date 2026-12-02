@@ -5874,11 +5874,21 @@ void AVSessionService::InitAudioZoneCallback()
     audioZoneChangeCallback_ = std::make_shared<AudioZoneChangeCallbackImpl>();
     audioZoneCallback_ = std::make_shared<AudioZoneCallbackImpl>(audioZoneChangeCallback_);
     auto audioZoneManager = AudioStandard::AudioZoneManager::GetInstance();
-    if (audioZoneManager != nullptr) {
-        auto ret = audioZoneManager->RegisterAudioZoneCallback(audioZoneCallback_);
-        SLOGI("RegisterAudioZoneCallback ret=%{public}d", ret);
-    } else {
+    if (audioZoneManager == nullptr) {
         SLOGE("AudioZoneManager::GetInstance() is nullptr");
+        return;
+    }
+    auto ret = audioZoneManager->RegisterAudioZoneCallback(audioZoneCallback_);
+    SLOGI("RegisterAudioZoneCallback ret=%{public}d", ret);
+    //补齐注册全局回调之前已存在的zone
+    auto zones = audioZoneManager->GetAllAudioZone();
+    for (const auto &zone: zones) {
+        if (zone == nullptr) {
+            continue;
+        }
+        int32_t zoneId = zone->zoneId_;
+        auto changeRet = audioZoneManager->RegisterAudioZoneChangeCallback(zoneId, audioZoneChangeCallback_);
+        SLOGI("Init register change callback zoneId=%{public}d ret=%{public}d", zoneId, changeRet);
     }
 }
 
