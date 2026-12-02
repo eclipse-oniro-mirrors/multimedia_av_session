@@ -23,6 +23,7 @@
 #include "avcast_control_command.h"
 #include "i_avcast_controller_proxy.h"
 
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
 namespace OHOS::AVSession {
 class AVCastZoneVolumeProxy;
 
@@ -116,7 +117,7 @@ public:
     /**
      * @brief volume key entry from audio_framework, degree volume in 0~100 range.
      * @param { DeviceType } deviceType - The device type of the volume event.
-     * @param { AudioVolumeType } volumeType - The volume type of the volume event.
+     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
      * @param { int32_t } volumeDegree - The degree volume (0~100) applied by the volume key.
      */
     void SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
@@ -176,7 +177,8 @@ public:
      * @brief binds the audio volume zone for a cast session: creates the zone and the cast
      *        virtual device, applies the zone config and uid membership, registers this
      *        proxy to audio_framework, then syncs the initial cast volume and stream status;
-     *        a failed step rolls back the audio zone so a later bind can retry.
+     *        a failed step rolls back the audio zone, and the caller should discard this
+     *        proxy and create a new one for a retry.
      * @param { int64_t } castHandle - The cast handle of the casting session.
      * @param { DeviceInfo& } deviceInfo - The cast output device info.
      * @param { shared_ptr<IAVCastControllerProxy> } castController - The cast controller proxy.
@@ -258,4 +260,6 @@ private:
     static constexpr const char *castVolumeZoneName = "AVCastVolumeZone";
 };
 } // namespace OHOS::AVSession
+#endif
+
 #endif // OHOS_AVCAST_ZONE_VOLUME_PROXY_H

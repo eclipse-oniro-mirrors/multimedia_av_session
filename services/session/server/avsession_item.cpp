@@ -2255,7 +2255,7 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     auto volumeProxy = std::make_shared<AVCastZoneVolumeProxy>();
     int32_t ret = volumeProxy->Bind(castHandle, deviceInfo, castControllerProxy_,
         descriptor_.uid_, descriptor_.pid_);
-    CHECK_AND_RETURN_RET_LOG(ret != AVSESSION_SUCCESS, ret,
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret,
         "Bind volume proxy failed ret=%{public}d", ret);
     volumeProxy_ = volumeProxy;
     return AVSESSION_SUCCESS;

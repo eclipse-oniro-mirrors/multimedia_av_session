@@ -240,6 +240,8 @@ ohos_unittest("AVCastZoneVolumeProxyTest") {
 
   visibility = [ ":*" ]
 
+  defines = [ "CASTPLUS_CAST_ENGINE_ENABLE" ]
+
   include_dirs = [
     "../../ipc/base/",
     "../../ipc/proxy/",

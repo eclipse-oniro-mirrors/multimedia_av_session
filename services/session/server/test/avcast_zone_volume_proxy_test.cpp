@@ -138,6 +138,27 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_ForwardToCast001,
 }
 
 /**
+ * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_NonMusicType_NoForward001
+ * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_NonMusicType_NoForward001
+ * @tc.desc  : Non-media volume types (ring/voice call/alarm) are NOT forwarded to the cast
+ *             device; only media volume (STREAM_MUSIC) is forwarded.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_NonMusicType_NoForward001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_RING, 5);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_VOICE_CALL, 8);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_ALARM, 3);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 50);
+}
+
+/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RangeCheck001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RangeCheck001
  * @tc.desc  : Degree values out of 0~100 range are rejected and never forwarded.

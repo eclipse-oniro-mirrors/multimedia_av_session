@@ -17,12 +17,15 @@
 
 #include "app_manager_adapter.h"
 #include "audio_adapter.h"
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #include "av_router.h"
+#endif
 #include "avsession_errors.h"
 #include "avsession_log.h"
 #include "int_wrapper.h"
 #include "want_params.h"
 
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
 namespace OHOS::AVSession {
 
 constexpr const char* MAX_CAST_VOLUME_KEY = "maxCastVolume";
@@ -165,6 +168,10 @@ void AVCastZoneVolumeProxy::UpdateAdjustVolumeZone(bool isForeground)
 void AVCastZoneVolumeProxy::SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
     const AudioStandard::AudioVolumeType volumeType, const int32_t volumeDegree)
 {
+    if (volumeType != AudioStandard::STREAM_MUSIC) {
+        SLOGI("volumeType=%{public}d is not media volume, keep local, skip cast forwarding", volumeType);
+        return;
+    }
     SLOGI("SetSystemVolumeDegree volumeType=%{public}d volumeDegree=%{public}d",
         static_cast<int32_t>(volumeType), volumeDegree);
     CHECK_AND_RETURN_LOG(volumeDegree >= 0 && volumeDegree <= maxVolumeDegree,
@@ -283,3 +290,4 @@ void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
     forwardEchoPendingCount_.fetch_add(1, std::memory_order_relaxed);
 }
 } // namespace OHOS::AVSession
+#endif
