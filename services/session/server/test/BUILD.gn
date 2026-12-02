@@ -286,115 +286,6 @@ ohos_unittest("AVCastZoneVolumeProxyTest") {
   public_configs = ["../../../session:avsession_ipc_config"]
 }
 
-ohos_unittest("AVSessionItemVolumeTest") {
-  module_out_path = module_output_path
-
-  sources = [ "avsession_item_volume_test.cpp" ]
-
-  visibility = [ ":*" ]
-
-  defines = [ "CASTPLUS_CAST_ENGINE_ENABLE" ]
-
-  include_dirs = [
-    "../../ipc/base/",
-    "../../ipc/proxy/",
-    "../../ipc/stub/",
-    "../../server/",
-    "../../server/migrate/",
-    "../../server/softbus/",
-    "../../server/remote/",
-    "../../../../interfaces/inner_api/native/session/include/",
-    "../../../../frameworks/native/session/include",
-    "../../adapter/",
-    "../../../../utils/include/",
-    "../",
-    "../remote",
-  ]
-
-  cflags_cc = [
-    "--coverage",
-    "-fno-access-control",
-  ]
-
-  ldflags = [ "--coverage" ]
-
-  deps = [
-    "../../../../frameworks/common:avsession_common",
-    "../../../../frameworks/native/session:avsession_cast_client",
-    "../../../../frameworks/native/session:avsession_client_static",
-    "../../../../utils:avsession_utils",
-    "../../../session:avsession_cast_item_static",
-    "../../../session:avsession_item_static",
-    "../../../session:avsession_router_static",
-    "../../../session:avsession_service_static",
-    "../../../session:libidl_avsession_service_interface_proxy",
-    "../../../session:libidl_avsession_service_interface_stub",
-  ]
-
-  external_deps = common_external_deps + [
-    "audio_framework:audio_foundation",
-    "cast_engine:cast_engine_client",
-    "eventhandler:libeventhandler",
-  ]
-
-  public_configs = ["../../../session:avsession_ipc_config"]
-}
-
-ohos_unittest("HandleAppStateChangeTest") {
-  module_out_path = module_output_path
-
-  sources = [ "handle_app_state_change_test.cpp" ]
-
-  visibility = [ ":*" ]
-
-  defines = [ "CASTPLUS_CAST_ENGINE_ENABLE" ]
-
-  include_dirs = [
-    "../../ipc/base/",
-    "../../ipc/proxy/",
-    "../../ipc/stub/",
-    "../../server/",
-    "../../server/migrate/",
-    "../../server/softbus/",
-    "../../server/remote/",
-    "../../../../interfaces/inner_api/native/session/include/",
-    "../../../../frameworks/native/session/include",
-    "../../adapter/",
-    "../../../../utils/include/",
-    "../",
-    "../remote",
-  ]
-
-  cflags_cc = [
-    "--coverage",
-    "-fno-access-control",
-  ]
-
-  ldflags = [ "--coverage" ]
-
-  deps = [
-    "../../../../frameworks/common:avsession_common",
-    "../../../../frameworks/native/session:avsession_cast_client",
-    "../../../../frameworks/native/session:avsession_client_static",
-    "../../../../utils:avsession_utils",
-    "../../../session:avsession_cast_item_static",
-    "../../../session:avsession_item_static",
-    "../../../session:avsession_router_static",
-    "../../../session:avsession_service_static",
-    "../../../session:libidl_avsession_service_interface_proxy",
-    "../../../session:libidl_avsession_service_interface_stub",
-  ]
-
-  external_deps = common_external_deps + [
-    "ability_runtime:app_manager",
-    "audio_framework:audio_foundation",
-    "cast_engine:cast_engine_client",
-    "eventhandler:libeventhandler",
-  ]
-
-  public_configs = ["../../../session:avsession_ipc_config"]
-}
-
 ohos_unittest("AVSharedMemoryBaseTest") {
   module_out_path = module_output_path
 
@@ -3470,7 +3361,6 @@ group("av_session_server_unittest") {
     ":AVSessionDumperTest",
     ":AVSessionDynamicLoaderTest",
     ":AVSessionItemTest",
-    ":AVSessionItemVolumeTest",
     ":AVSessionProxyTest",
     ":AVSessionServiceAddedTest",
     ":AVSessionServiceProxyTest",
@@ -3498,7 +3388,6 @@ group("av_session_server_unittest") {
     ":CommandSendLimitTest",
     ":FocusSessionStrategyTest",
     ":HashCalculatorTest",
-    ":HandleAppStateChangeTest",
     ":JsonUtilsTest",
     ":MigrateAVSessionManagerTest",
     ":MigrateAVSessionProxyForSuperTest",

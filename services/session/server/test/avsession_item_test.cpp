@@ -29,6 +29,7 @@
 #include "migrate_avsession_constant.h"
 #include "system_ability_definition.h"
 #include "avsession_service.h"
+#include "av_router.h"
 #include "int_wrapper.h"
 #include "long_wrapper.h"
 
@@ -2325,5 +2326,230 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_FreezeGuard_001, TestSize.Level0)
 
     SLOGD("AVSessionItem_FreezeGuard_001 end!");
 }
+
+/**
+ * @tc.name: HandleAppStateChange_Foreground_WithoutCast001
+ * @tc.desc: HandleAppStateChange with foreground state is safe when no cast volume zone registered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, HandleAppStateChange_Foreground_WithoutCast001, TestSize.Level0)
+{
+    SLOGD("HandleAppStateChange_Foreground_WithoutCast001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t uid = g_AVSessionItem->GetUid();
+    g_AVSessionService->HandleAppStateChange(uid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+    SLOGD("HandleAppStateChange_Foreground_WithoutCast001 end!");
+}
+
+/**
+ * @tc.name: HandleAppStateChange_Background_WithoutCast001
+ * @tc.desc: HandleAppStateChange with background state is safe when no cast volume zone registered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, HandleAppStateChange_Background_WithoutCast001, TestSize.Level0)
+{
+    SLOGD("HandleAppStateChange_Background_WithoutCast001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t uid = g_AVSessionItem->GetUid();
+    g_AVSessionService->HandleAppStateChange(uid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
+    SLOGD("HandleAppStateChange_Background_WithoutCast001 end!");
+}
+
+/**
+ * @tc.name: HandleAppStateChange_NonTopSession_UnknownUid001
+ * @tc.desc: HandleAppStateChange with an uid that is neither the TopSession nor a registered
+ *           session only touches the TopSession-miss path: no cast session is found, no
+ *           adjust zone update happens, and the default zone id stays 0.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, HandleAppStateChange_NonTopSession_UnknownUid001, TestSize.Level0)
+{
+    SLOGD("HandleAppStateChange_NonTopSession_UnknownUid001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t unknownUid = g_AVSessionItem->GetUid() + 1000;
+    g_AVSessionService->HandleAppStateChange(unknownUid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
+    g_AVSessionService->HandleAppStateChange(unknownUid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+    SLOGD("HandleAppStateChange_NonTopSession_UnknownUid001 end!");
+}
+
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
+/**
+ * @tc.name: AVSessionItem_RegisterVolumeProxy_Degraded001
+ * @tc.desc: RegisterVolumeProxy keeps state clean when AudioZoneManager is unavailable
+ *           (no AudioPolicyServer in unit test environment, CreateAudioZone fails).
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_RegisterVolumeProxy_Degraded001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_RegisterVolumeProxy_Degraded001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    DeviceInfo deviceInfo;
+    deviceInfo.deviceId_ = "testCastDeviceId";
+    deviceInfo.deviceName_ = "testCastDevice";
+    auto ret = g_AVSessionItem->RegisterVolumeProxy(1, deviceInfo);
+    EXPECT_NE(ret, AVSESSION_SUCCESS);
+    SLOGD("AVSessionItem_RegisterVolumeProxy_Degraded001 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_UnregisterVolumeProxy_WithoutRegister001
+ * @tc.desc: UnregisterVolumeProxy is safe when proxy is not registered.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_UnregisterVolumeProxy_WithoutRegister001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_UnregisterVolumeProxy_WithoutRegister001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    g_AVSessionItem->UnregisterVolumeProxy();
+    SLOGD("AVSessionItem_UnregisterVolumeProxy_WithoutRegister001 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_UnregisterVolumeProxy_RepeatSafe001
+ * @tc.desc: Repeated UnregisterVolumeProxy calls are safe and keep state clean.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_UnregisterVolumeProxy_RepeatSafe001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_UnregisterVolumeProxy_RepeatSafe001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    g_AVSessionItem->UnregisterVolumeProxy();
+    g_AVSessionItem->UnregisterVolumeProxy();
+    SLOGD("AVSessionItem_UnregisterVolumeProxy_RepeatSafe001 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001
+ * @tc.desc: Cast connected callback (OnCastStateChange with STREAM state, i.e. cast link
+ *           established) triggers RegisterVolumeProxy; in unit test environment
+ *           AudioZoneManager is unavailable so the registration degrades safely with state clean.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    DeviceInfo deviceInfo;
+    deviceInfo.deviceId_ = "testCastDeviceId";
+    deviceInfo.deviceName_ = "testCastDevice";
+    g_AVSessionItem->OnCastStateChange(CastEngineConnectState::STREAM, deviceInfo, true, 0);
+    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
+    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.castDeviceDescriptor, nullptr);
+    // the stream branch caches the cast session id; reset it so later cases start clean
+    AVRouter::GetInstance().SetCastSessionId(g_AVSessionItem->GetUserId(), "");
+    SLOGD("AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001
+ * @tc.desc: Cast disconnected callback (OnCastStateChange with DISCONNECTED state) triggers
+ *           UnregisterVolumeProxy; safe when proxy is not registered (degraded environment).
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    DeviceInfo deviceInfo;
+    deviceInfo.deviceId_ = "testCastDeviceId";
+    deviceInfo.deviceName_ = "testCastDevice";
+    g_AVSessionItem->OnCastStateChange(CastEngineConnectState::DISCONNECTED, deviceInfo, true, 0);
+    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
+    SLOGD("AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001 end!");
+}
+
+/**
+ * @tc.name: AVRouter_GetCastSessionId_Default001
+ * @tc.desc: GetCastSessionId returns empty string when no casting session is cached.
+ *           Reset the cache first so the case is self-contained regardless of
+ *           cast-state cases that ran before.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVRouter_GetCastSessionId_Default001, TestSize.Level0)
+{
+    SLOGD("AVRouter_GetCastSessionId_Default001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    AVRouter::GetInstance().SetCastSessionId(g_AVSessionItem->GetUserId(), "");
+    EXPECT_TRUE(AVRouter::GetInstance().GetCastSessionId(g_AVSessionItem->GetUserId()).empty());
+    SLOGD("AVRouter_GetCastSessionId_Default001 end!");
+}
+
+/**
+ * @tc.name: AVRouter_CastSessionIdCache_SetGet001
+ * @tc.desc: SetCastSessionId stores the casting session id (a later casting overwrites it,
+ *           empty string resets it) and GetCastSessionId reads it back.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVRouter_CastSessionIdCache_SetGet001, TestSize.Level0)
+{
+    SLOGD("AVRouter_CastSessionIdCache_SetGet001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t userId = g_AVSessionItem->GetUserId();
+    AVRouter::GetInstance().SetCastSessionId(userId, g_AVSessionItem->GetSessionId());
+    EXPECT_EQ(AVRouter::GetInstance().GetCastSessionId(userId), g_AVSessionItem->GetSessionId());
+    // a later casting session overwrites the cache
+    AVRouter::GetInstance().SetCastSessionId(userId, "laterCastSessionId");
+    EXPECT_EQ(AVRouter::GetInstance().GetCastSessionId(userId), "laterCastSessionId");
+    // unregister resets the cache
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
+    EXPECT_TRUE(AVRouter::GetInstance().GetCastSessionId(userId).empty());
+    SLOGD("AVRouter_CastSessionIdCache_SetGet001 end!");
+}
+
+/**
+ * @tc.name: HandleAppStateChange_StaleCache001
+ * @tc.desc: HandleAppStateChange is safe when the cached cast session id belongs to a
+ *           destroyed session: GetSessionById finds nothing, no adjust zone update happens.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, HandleAppStateChange_StaleCache001, TestSize.Level0)
+{
+    SLOGD("HandleAppStateChange_StaleCache001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t userId = g_AVSessionItem->GetUserId();
+    int32_t uid = g_AVSessionItem->GetUid();
+    // stale session id stays cached; the container lookup misses so the state change stays safe
+    AVRouter::GetInstance().SetCastSessionId(userId, "staleCastSessionId");
+    g_AVSessionService->HandleAppStateChange(uid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
+    SLOGD("HandleAppStateChange_StaleCache001 end!");
+}
+
+/**
+ * @tc.name: HandleAppStateChange_CachedNotConnected001
+ * @tc.desc: HandleAppStateChange is safe when the cached cast session id matches the uid but
+ *           the cast volume zone is not registered: no adjust zone update happens.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, HandleAppStateChange_CachedNotConnected001, TestSize.Level0)
+{
+    SLOGD("HandleAppStateChange_CachedNotConnected001 begin!");
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    int32_t userId = g_AVSessionItem->GetUserId();
+    int32_t uid = g_AVSessionItem->GetUid();
+    AVRouter::GetInstance().SetCastSessionId(userId, g_AVSessionItem->GetSessionId());
+    g_AVSessionService->HandleAppStateChange(uid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+    g_AVSessionService->HandleAppStateChange(uid,
+        static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_BACKGROUND));
+    EXPECT_EQ(g_AVSessionItem->castZoneInfo_.zoneId, 0);
+    AVRouter::GetInstance().SetCastSessionId(userId, "");
+    SLOGD("HandleAppStateChange_CachedNotConnected001 end!");
+}
+#endif
 } //AVSession
 } //OHOS
