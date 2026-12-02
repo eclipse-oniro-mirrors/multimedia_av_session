@@ -262,10 +262,6 @@ public:
 
     int32_t GetUserId() const;
 
-    int32_t GetCastVolumeZoneId() const;
-
-    void UpdateAdjustVolumeZone(bool isForeground);
-
     void SetScreenUserId(int32_t screenUserId);
 
     int32_t GetScreenUserId() const;
@@ -443,6 +439,8 @@ public:
     void SetServiceCallbackForPcMode(const std::function<bool()>& callback);
 
     void SetSupportExtendedScreen(bool isSupport, bool isHotSwitch = false);
+
+    void UpdateAdjustVolumeZone(bool isForeground);
 #endif
 
 #ifdef ENABLE_AVSESSION_SYSEVENT_CONTROL
@@ -489,11 +487,6 @@ private:
     void ReportSetAVMetaDataInfo(const AVMetaData& meta);
     void ReportAVCastControllerInfo();
     void ReportOnPlayerError(int32_t errorCode, const std::string& errorMsg);
-    void InitAVCastControllerProxy();
-    struct CastVolumeZoneInfo;
-    int32_t BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo, CastVolumeZoneInfo& zoneInfo);
-    int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
-    void UnregisterVolumeProxy();
     bool CheckTitleChange(const AVMetaData& meta);
     void CheckUseAVMetaData(const AVMetaData& meta);
     void PublishAVCastHa(int32_t castState, DeviceInfo deviceInfo);
@@ -673,6 +666,10 @@ private:
     std::recursive_mutex launchAbilityLock_;
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
+    void InitAVCastControllerProxy();
+    int32_t BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo, CastVolumeZoneInfo& zoneInfo);
+    int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
+    void UnregisterVolumeProxy();
     std::recursive_mutex castLock_;
     int64_t castHandle_ = 0;
     std::string castHandleDeviceId_ = "-100";
@@ -686,9 +683,7 @@ private:
 
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
     std::shared_ptr<AVCastZoneVolumeProxy> volumeProxy_;
-    int32_t audioZoneId_ = 0;
-    std::string castNetworkId_;
-    std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
+    CastVolumeZoneInfo castZoneInfo_;
     std::recursive_mutex castControllersLock_;
     std::vector<std::shared_ptr<AVCastControllerItem>> castControllers_;
     std::shared_ptr<CssListener> cssListener_;

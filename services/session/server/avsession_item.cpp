@@ -2246,14 +2246,6 @@ int32_t AVSessionItem::SubStartCast(const OutputDeviceInfo& outputDeviceInfo)
     return ret;
 }
 
-struct AVSessionItem::CastVolumeZoneInfo {
-    int32_t zoneId = 0;
-    std::string networkId;
-    bool hasInitialCastState = false;
-    AVPlaybackState castPlaybackState;
-    std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor;
-};
-
 int32_t AVSessionItem::BindCastVolumeZone(int64_t castHandle, const DeviceInfo& deviceInfo,
     CastVolumeZoneInfo& zoneInfo)
 {
@@ -2305,8 +2297,8 @@ int32_t AVSessionItem::BindCastVolumeZone(int64_t castHandle, const DeviceInfo& 
 int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo)
 {
     std::lock_guard lockGuard(castLock_);
-    CHECK_AND_RETURN_RET_LOG(audioZoneId_ <= 0, AVSESSION_SUCCESS,
-        "volume proxy already registered zoneId=%{public}d, skip", audioZoneId_);
+    CHECK_AND_RETURN_RET_LOG(castZoneInfo_.zoneId <= 0, AVSESSION_SUCCESS,
+        "volume proxy already registered zoneId=%{public}d, skip", castZoneInfo_.zoneId);
     CastVolumeZoneInfo zoneInfo;
     CHECK_AND_RETURN_RET_LOG(BindCastVolumeZone(castHandle, deviceInfo, zoneInfo) == AVSESSION_SUCCESS,
         AVSESSION_ERROR, "BindCastVolumeZone failed");
@@ -2330,9 +2322,7 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
     }
 
     volumeProxy_ = volumeProxy;
-    audioZoneId_ = zoneInfo.zoneId;
-    castNetworkId_ = zoneInfo.networkId;
-    castDeviceDescriptor_ = zoneInfo.castDeviceDescriptor;
+    castZoneInfo_ = zoneInfo;
     AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(zoneInfo.castDeviceDescriptor, true);
     // One-shot initial sync with the cast volume and status read at registration
     if (zoneInfo.hasInitialCastState) {
@@ -2348,8 +2338,8 @@ int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo&
 void AVSessionItem::UpdateAdjustVolumeZone(bool isForeground)
 {
     std::lock_guard lockGuard(castLock_);
-    CHECK_AND_RETURN_LOG(audioZoneId_ > 0, "cast volume zone is not registered");
-    int32_t adjustZoneId = isForeground ? audioZoneId_ : 0;
+    CHECK_AND_RETURN_LOG(castZoneInfo_.zoneId > 0, "cast volume zone is not registered");
+    int32_t adjustZoneId = isForeground ? castZoneInfo_.zoneId : 0;
     int32_t ret = AudioAdapter::GetInstance().SetAdjustVolumeForZone(adjustZoneId);
     SLOGI("UpdateAdjustVolumeZone isForeground=%{public}d zoneId=%{public}d ret=%{public}d",
         isForeground, adjustZoneId, ret);
@@ -2358,26 +2348,24 @@ void AVSessionItem::UpdateAdjustVolumeZone(bool isForeground)
 void AVSessionItem::UnregisterVolumeProxy()
 {
     std::lock_guard lockGuard(castLock_);
-    if (audioZoneId_ <= 0) {
+    if (castZoneInfo_.zoneId <= 0) {
         return;
     }
-    SLOGI("UnregisterVolumeProxy zoneId=%{public}d", audioZoneId_);
-    AudioAdapter::GetInstance().UnRegisterSystemVolumeProxy(audioZoneId_, AudioStandard::DEVICE_TYPE_SPEAKER,
-        castNetworkId_);
-    AudioAdapter::GetInstance().RemoveUidFromAudioZone(audioZoneId_, descriptor_.uid_);
-    if (castDeviceDescriptor_ != nullptr) {
-        AudioDeviceDescriptors devices = { castDeviceDescriptor_ };
-        AudioAdapter::GetInstance().UnBindDeviceToAudioZone(audioZoneId_, devices);
+    SLOGI("UnregisterVolumeProxy zoneId=%{public}d", castZoneInfo_.zoneId);
+    AudioAdapter::GetInstance().UnRegisterSystemVolumeProxy(castZoneInfo_.zoneId,
+        AudioStandard::DEVICE_TYPE_SPEAKER, castZoneInfo_.networkId);
+    AudioAdapter::GetInstance().RemoveUidFromAudioZone(castZoneInfo_.zoneId, descriptor_.uid_);
+    if (castZoneInfo_.castDeviceDescriptor != nullptr) {
+        AudioDeviceDescriptors devices = { castZoneInfo_.castDeviceDescriptor };
+        AudioAdapter::GetInstance().UnBindDeviceToAudioZone(castZoneInfo_.zoneId, devices);
     }
-    AudioAdapter::GetInstance().ReleaseAudioZone(audioZoneId_);
+    AudioAdapter::GetInstance().ReleaseAudioZone(castZoneInfo_.zoneId);
     AudioAdapter::GetInstance().SetAdjustVolumeForZone(0);
     if (volumeProxy_ != nullptr) {
         volumeProxy_->UnbindCastController();
     }
     volumeProxy_ = nullptr;
-    castDeviceDescriptor_ = nullptr;
-    castNetworkId_.clear();
-    audioZoneId_ = 0;
+    castZoneInfo_ = {};
 }
 
 int32_t AVSessionItem::AddDevice(const int64_t castHandle, const OutputDeviceInfo& outputDeviceInfo, uint32_t spid)
@@ -3702,15 +3690,6 @@ pid_t AVSessionItem::GetPid() const
 pid_t AVSessionItem::GetUid() const
 {
     return descriptor_.uid_;
-}
-
-int32_t AVSessionItem::GetCastVolumeZoneId() const
-{
-#ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    return audioZoneId_;
-#else
-    return 0;
-#endif
 }
 
 int32_t AVSessionItem::GetUserId() const

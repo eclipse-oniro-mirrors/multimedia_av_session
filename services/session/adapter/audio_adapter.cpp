@@ -303,7 +303,7 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
     descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
-    SLOGI("CreateCastDeviceDescriptor deviceType=%{public}d initVolume=%{public}d",
+    SLOGI("CreateCastDeviceDescriptor dmDeviceType=%{public}d initVolume=%{public}d",
         remoteDeviceType, controlInitVolume);
     return descriptor;
 }
@@ -336,6 +336,8 @@ int32_t AudioAdapter::SetAudioZoneVolumeConfig(const std::string& zoneName, int3
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager :GetInstance nullptr");
+    // Media playback streams (MUSIC/MOVIE/AUDIOBOOK/GAME StreamUsage) are all merged into the
+    // MEDIA volume type (STREAM_MUSIC) on the volume-type layer, so one config covers them all.
     AudioStandard::AudioZoneVolumeConfig config;
     config.volumeType = AudioStandard::AudioVolumeType::STREAM_MUSIC;
     config.maxVolume = maxVolume;

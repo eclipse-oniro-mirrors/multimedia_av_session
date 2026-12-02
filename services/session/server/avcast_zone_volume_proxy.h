@@ -27,6 +27,18 @@ namespace OHOS::AVSession {
 class AVCastZoneVolumeProxy;
 
 /**
+ * @brief zone info collected while binding a cast volume zone; shared by
+ *        AVSessionItem (registration state) and AVCastZoneVolumeProxy (zone/device data).
+ */
+struct CastVolumeZoneInfo {
+    int32_t zoneId = 0;
+    std::string networkId;
+    bool hasInitialCastState = false;
+    AVPlaybackState castPlaybackState;
+    std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor;
+};
+
+/**
  * @brief forwards cast volume changes to AVCastZoneVolumeProxy for reverse sync.
  */
 class CastVolumeSyncListener : public IAVCastControllerProxyListener {
@@ -104,7 +116,7 @@ public:
     /**
      * @brief volume key entry from audio_framework, degree volume in 0~100 range.
      * @param { DeviceType } deviceType - The device type of the volume event.
-     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
+     * @param { AudioVolumeType } volumeType - The volume type of the volume event.
      * @param { int32_t } volumeDegree - The degree volume (0~100) applied by the volume key.
      */
     void SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,

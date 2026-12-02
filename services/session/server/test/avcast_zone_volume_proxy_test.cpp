@@ -138,27 +138,6 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_ForwardToCast001,
 }
 
 /**
- * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_NonMusicType_NoForward001
- * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_NonMusicType_NoForward001
- * @tc.desc  : Non-media volume types (ring/voice call/alarm) are NOT forwarded to the cast
- *             device; only media volume (STREAM_MUSIC) is forwarded.
- */
-static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_NonMusicType_NoForward001, TestSize.Level0)
-{
-    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
-    auto controller = std::make_shared<MockCastControllerProxy>();
-    proxy->SetCastController(controller);
-    ConsumePushGuard(proxy);
-    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_RING, 5);
-    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_VOICE_CALL, 8);
-    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_ALARM, 3);
-    EXPECT_EQ(controller->receivedCount_, 0);
-    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
-    EXPECT_EQ(controller->receivedCount_, 1);
-    EXPECT_EQ(controller->receivedVolume_, 50);
-}
-
-/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RangeCheck001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RangeCheck001
  * @tc.desc  : Degree values out of 0~100 range are rejected and never forwarded.
@@ -205,17 +184,21 @@ static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SilentSave001, TestSize
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a
  *             forward echo mapped by the cast curve: it is skipped, so the audio baseline
- *             keeps the degree audio_framework already applied.
+ *             keeps the degree audio_framework already applied. The reply arrives after
+ *             the call returns, like the real cast callback.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RemoteClamp001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
-    controller->replyVolume_ = 47;
+    controller->autoReply_ = false;
     proxy->SetCastController(controller);
     ConsumePushGuard(proxy);
     proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
     EXPECT_EQ(controller->receivedVolume_, 50);
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 47, 100);
+    proxy->SyncVolumeFromCastState(state);
     EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
 }
 
@@ -224,21 +207,27 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_RemoteClamp001, T
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_ForwardEchoKeepAudioLevel001
  * @tc.desc  : The cast curve maps the pushed degree to a different value (audio level 2
  *             degree 11 replied as cast 6): the reply is skipped so the audio baseline
- *             keeps degree 11 and later presses keep stepping up.
+ *             keeps degree 11 and later presses keep stepping up. Replies arrive after
+ *             the call returns, like the real cast callback.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SetSystemVolumeDegree_ForwardEchoKeepAudioLevel001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
-    controller->replyVolume_ = 6; // cast curve remaps degree 11 to 6
+    controller->autoReply_ = false; // the curve reply arrives after the call
     proxy->SetCastController(controller);
     ConsumePushGuard(proxy);
     proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 11);
     EXPECT_EQ(controller->receivedVolume_, 11);
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
     EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 11);
     // next press still steps from the audio baseline, not from the cast curve value
     proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 21);
     EXPECT_EQ(controller->receivedVolume_, 21);
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
     EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 21);
 }
 

@@ -36,9 +36,9 @@ void CastVolumeSyncListener::OnCastPlaybackStateChange(const AVPlaybackState& st
 void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerProxy> castController)
 {
     SLOGI("SetCastController");
+    CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr, sink volume sync inactive");
     CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
     UnbindCastController();
-    CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr, sink volume sync inactive");
     // commit members only after the listener registers, a failed bind stays unbound for retry
     auto listener = std::make_shared<CastVolumeSyncListener>(weak_from_this());
     auto ret = castController->RegisterControllerListener(listener);
@@ -50,11 +50,8 @@ void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerP
 void AVCastZoneVolumeProxy::SetSystemVolumeDegree(const AudioStandard::DeviceType deviceType,
     const AudioStandard::AudioVolumeType volumeType, const int32_t volumeDegree)
 {
-    if (volumeType != AudioStandard::STREAM_MUSIC) {
-        SLOGI("volumeType=%{public}d is not media volume, keep local, skip cast forwarding", volumeType);
-        return;
-    }
-    SLOGI("SetSystemVolumeDegree volumeDegree=%{public}d", volumeDegree);
+    SLOGI("SetSystemVolumeDegree volumeType=%{public}d volumeDegree=%{public}d",
+        static_cast<int32_t>(volumeType), volumeDegree);
     CHECK_AND_RETURN_LOG(volumeDegree >= 0 && volumeDegree <= maxVolumeDegree,
         "volumeDegree out of range");
     lastKnownDegree_.store(volumeDegree);
