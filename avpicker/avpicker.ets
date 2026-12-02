@@ -724,7 +724,7 @@ export struct AVCastPicker {
         Column() {
           this.GroupItemBuilder(item, index)
           if (index < this.homeMusicGroup.length - 1) {
-            this.DividerBuilder()
+            this.DividerBuilder(false)
           }
         }
         .width('100%')
@@ -853,18 +853,18 @@ export struct AVCastPicker {
   /**
    * 全屋音乐播放列表
    */
-  @Builder HomeMusicSystemRoomListBuilder() {
+  @Builder HomeMusicSystemRoomListBuilder(isSubPage: boolean) {
     Column() {
       ForEach(this.roomListService, (item: HomeMusicServices, index) => {
         Stack({alignContent: Alignment.Start}) {
           // 构建一行横向排列的全屋音乐 图标，房间名，音量条，勾选按钮
-          this.RoomItemBuilder(item, index)
+          this.RoomItemBuilder(item, index, isSubPage)
         }
         .constraintSize({ minHeight: 48 })
         .width('100%')
         if (index !== this.roomListService.length - 1) {
           // 构建行间分割线
-          this.DividerBuilder()
+          this.DividerBuilder(isSubPage)
         }
       })
     }
@@ -880,12 +880,14 @@ export struct AVCastPicker {
    * @param item
    * @param index
    */
-  @Builder RoomItemBuilder(item: HomeMusicServices, index: number) {
+  @Builder RoomItemBuilder(item: HomeMusicServices, index: number, isSubPage: boolean) {
     Column() {
       Flex({alignItems: ItemAlign.Center}) {
-        this.RoomHouseBuilder();
-        this.RoomNameAndVolumeBuilder(item, index);
-        this.RoomCheckBuilder(item, index);
+        if (!isSubPage) {
+          this.RoomHouseBuilder()
+        }
+        this.RoomNameAndVolumeBuilder(item, index)
+        this.RoomCheckBuilder(item, index)
       }
     }
     .opacity(item.data.faultCode === ZONE_ABNORMAL ? ZONE_ABNORMAL_OPACITY : 1)
@@ -1035,13 +1037,16 @@ export struct AVCastPicker {
    * - param prefix
    * - param index
    */
-  @Builder DividerBuilder() {
+  @Builder DividerBuilder(isSubPage: boolean) {
     Row() {
       Divider()
         .color($r('sys.color.comp_divider'))
         .opacity(0.5)
     }
-    .margin({ left: '24vp' })
+    .margin(isSubPage ? undefined : { 
+      left: this.isRTL ? '0vp' : '30vp',
+      right: this.isRTL ? '30vp' : '0vp',
+    })
     .zIndex(1)
   }
 
@@ -1057,7 +1062,7 @@ export struct AVCastPicker {
       } else if (this.roomListService.length > 0) {
         Column() {
           this.HomeMusicSystemTitleBuilder()
-          this.HomeMusicSystemRoomListBuilder()
+          this.HomeMusicSystemRoomListBuilder(false)
         }
         .margin({ top: 8 })
       }
@@ -1911,7 +1916,7 @@ export struct AVCastPicker {
   @Builder homeMusicSubMenu() {
     Column() {
       this.HomeMusicSystemTitleBuilder()
-      this.HomeMusicSystemRoomListBuilder()
+      this.HomeMusicSystemRoomListBuilder(true)
     }
     .width(this.isPc? 326 : 216)
     .borderRadius(this.isPc ? 8 : 20)

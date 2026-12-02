@@ -1766,7 +1766,7 @@ export class AVCastPicker extends ViewPU {
                     If.create();
                     if (index < this.homeMusicGroup.length - 1) {
                         this.ifElseBranchUpdateFunction(0, () => {
-                            this.DividerBuilder.bind(this)();
+                            this.DividerBuilder.bind(this)(false);
                         });
                     }
                     else {
@@ -1944,7 +1944,7 @@ export class AVCastPicker extends ViewPU {
         Column.pop();
     }
 
-    HomeMusicSystemRoomListBuilder(parent = null) {
+    HomeMusicSystemRoomListBuilder(isSubPage, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
             Column.padding({ top: '4vp', right: '16vp', bottom: '4vp', left: '16vp' });
@@ -1962,13 +1962,13 @@ export class AVCastPicker extends ViewPU {
                     Stack.constraintSize({ minHeight: 48 });
                     Stack.width('100%');
                 }, Stack);
-                this.RoomItemBuilder.bind(this)(item, index);
+                this.RoomItemBuilder.bind(this)(item, index, isSubPage);
                 Stack.pop();
                 this.observeComponentCreation2((elmtId, isInitialRender) => {
                     If.create();
                     if (index !== this.roomListService.length - 1) {
                         this.ifElseBranchUpdateFunction(0, () => {
-                            this.DividerBuilder.bind(this)();
+                            this.DividerBuilder.bind(this)(isSubPage);
                         });
                     }
                     else {
@@ -1984,7 +1984,7 @@ export class AVCastPicker extends ViewPU {
         Column.pop();
     }
 
-    RoomItemBuilder(item, index, parent = null) {
+    RoomItemBuilder(item, index, isSubPage, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
             Column.opacity(item.data.faultCode === ZONE_ABNORMAL ? ZONE_ABNORMAL_OPACITY : 1);
@@ -2019,7 +2019,18 @@ export class AVCastPicker extends ViewPU {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Flex.create({ alignItems: ItemAlign.Center });
         }, Flex);
-        this.RoomHouseBuilder.bind(this)();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (!isSubPage) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.RoomHouseBuilder.bind(this)();
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {});
+            }
+        }, If);
+        If.pop();
         this.RoomNameAndVolumeBuilder.bind(this)(item, index);
         this.RoomCheckBuilder.bind(this)(item, index);
         Flex.pop();
@@ -2156,10 +2167,13 @@ export class AVCastPicker extends ViewPU {
         If.pop();
     }
 
-    DividerBuilder(parent = null) {
+    DividerBuilder(isSubPage, parent = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Row.create();
-            Row.margin({ left: '24vp' });
+            Row.margin(isSubPage ? undefined : { 
+                left: this.isRTL ? '0vp' : '30vp',
+                right: this.isRTL ? '30vp' : '0vp',
+            });
             Row.zIndex(1);
         }, Row);
         this.observeComponentCreation2((elmtId, isInitialRender) => {
@@ -2198,7 +2212,7 @@ export class AVCastPicker extends ViewPU {
                         Column.margin({ top: 8 });
                     }, Column);
                     this.HomeMusicSystemTitleBuilder.bind(this)();
-                    this.HomeMusicSystemRoomListBuilder.bind(this)();
+                    this.HomeMusicSystemRoomListBuilder.bind(this)(false);
                     Column.pop();
                 });
             }
@@ -2878,7 +2892,7 @@ export class AVCastPicker extends ViewPU {
             Column.borderRadius(this.isPc ? 8 : 20);
         }, Column);
         this.HomeMusicSystemTitleBuilder.bind(this)();
-        this.HomeMusicSystemRoomListBuilder.bind(this)();
+        this.HomeMusicSystemRoomListBuilder.bind(this)(true);
         Column.pop();
     }
 
