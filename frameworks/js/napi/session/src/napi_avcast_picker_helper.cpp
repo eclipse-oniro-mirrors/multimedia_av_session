@@ -17,6 +17,7 @@
 #include "avsession_trace.h"
 #include "napi_avsession_manager.h"
 #include "napi_avcast_picker_helper.h"
+#include "permission_checker.h"
 #include "bool_wrapper.h"
 #include "int_wrapper.h"
 
@@ -315,7 +316,17 @@ napi_value NapiAVCastPickerHelper::CloseAllAVPicker(napi_env env, napi_callback_
 {
     struct CloseAllContext : public ContextBase {};
     auto context = std::make_shared<CloseAllContext>();
-    context->GetCbInfo(env, info);
+    auto input = [context](size_t argc, napi_value* argv) {
+        int32_t err = PermissionChecker::GetInstance().CheckPermission(
+            PermissionChecker::CHECK_SYSTEM_PERMISSION);
+        CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
+            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+    };
+    context->GetCbInfo(env, info, input);
+    if (context->status != napi_ok) {
+        NapiUtils::ThrowError(env, context->errMessage.c_str(), context->errCode);
+        return NapiUtils::GetUndefinedValue(env);
+    }
     context->taskId = NAPI_CAST_PICKER_HELPER_TASK_ID;
 
     auto executor = [context]() {
