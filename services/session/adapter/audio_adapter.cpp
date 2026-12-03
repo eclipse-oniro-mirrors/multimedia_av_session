@@ -45,14 +45,14 @@ void AudioAdapter::Init()
 {
     SLOGI("register audio renderer event listener");
     auto streamManager = AudioStandard::AudioStreamManager::GetInstance();
-    CHECK_AND_RETURN_LOG(streamManager != nullptr, "AudioStreamManager :GetInstance nullptr");
+    CHECK_AND_RETURN_LOG(streamManager != nullptr, "AudioStreamManager::GetInstance nullptr");
     auto ret = streamManager->RegisterAudioRendererEventListener(
         getpid(), shared_from_this());
     CHECK_AND_PRINT_LOG(ret == 0, "register audio renderer event listener failed!");
     AudioStandard::AudioRendererInfo rendererInfo = {};
     rendererInfo.streamUsage = AudioStandard::STREAM_USAGE_MUSIC;
     auto routingManager = AudioStandard::AudioRoutingManager::GetInstance();
-    CHECK_AND_RETURN_LOG(routingManager != nullptr, "AudioRoutingManager :GetInstance nullptr");
+    CHECK_AND_RETURN_LOG(routingManager != nullptr, "AudioRoutingManager::GetInstance nullptr");
     ret = routingManager->SetPreferredOutputDeviceChangeCallback(
         rendererInfo, shared_from_this());
     CHECK_AND_PRINT_LOG(ret == 0, "register audio device changed event listener failed!");
@@ -60,7 +60,7 @@ void AudioAdapter::Init()
 
     AudioStandard::AudioVolumeType streamType = AudioStandard::AudioVolumeType::STREAM_MUSIC;
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_LOG(systemManager != nullptr, "AudioSystemManager :GetInstance nullptr");
+    CHECK_AND_RETURN_LOG(systemManager != nullptr, "AudioSystemManager::GetInstance nullptr");
     volumeMax_ = systemManager->GetMaxVolume(streamType);
     volumeMin_ = systemManager->GetMinVolume(streamType);
 }
@@ -174,7 +174,7 @@ int32_t AudioAdapter::MuteAudioStream(int32_t uid, AudioStandard::StreamUsage us
         return AVSESSION_ERROR;
     }
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager :GetInstance nullptr");
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->UpdateStreamState(
         uid, AudioStandard::StreamSetState::STREAM_MUTE, usage);
     CHECK_AND_RETURN_RET_LOG(ret == 0, AVSESSION_ERROR, "mute uid=%{public}d failed!", uid);
@@ -184,7 +184,7 @@ int32_t AudioAdapter::MuteAudioStream(int32_t uid, AudioStandard::StreamUsage us
 int32_t AudioAdapter::PauseAudioStream(int32_t uid, AudioStandard::StreamUsage usage)
 {
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager :GetInstance nullptr");
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->UpdateStreamState(
         uid, AudioStandard::StreamSetState::STREAM_PAUSE, usage);
     CHECK_AND_RETURN_RET_LOG(ret == 0, AVSESSION_ERROR, "pause uid=%{public}d failed!", uid);
@@ -274,7 +274,7 @@ int32_t AudioAdapter::SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid,
         volumeDegree, uid, zoneId);
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
-        "AudioSystemManager :GetInstance nullptr");
+        "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->SaveVolumeDegree(AudioStandard::AudioVolumeType::STREAM_MUSIC,
         volumeDegree, uid, zoneId);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SaveVolumeDegree for zone failed");
@@ -286,7 +286,7 @@ int32_t AudioAdapter::SetAdjustVolumeForZone(int32_t zoneId)
     SLOGI("SetAdjustVolumeForZone zoneId=%{public}d", zoneId);
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
-        "AudioSystemManager :GetInstance nullptr");
+        "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->SetAdjustVolumeForZone(zoneId);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetAdjustVolumeForZone failed");
     return AVSESSION_SUCCESS;
@@ -312,9 +312,10 @@ int32_t AudioAdapter::SetStreamStatusForFakeDevice(const std::shared_ptr<AudioDe
     bool isActive)
 {
     SLOGI("SetStreamStatusForFakeDevice isActive=%{public}d", isActive);
+    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, AVSESSION_ERROR, "deviceDesc is nullptr");
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
-        "AudioSystemManager :GetInstance nullptr");
+        "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->SetStreamStatusForFakeDevice(deviceDesc, isActive);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetStreamStatusForFakeDevice failed");
     return AVSESSION_SUCCESS;
@@ -324,7 +325,7 @@ int32_t AudioAdapter::CreateAudioZone(const std::string& zoneName)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     AudioStandard::AudioZoneContext context;
     int32_t zoneId = zoneManager->CreateAudioZone(zoneName, context);
     SLOGI("CreateAudioZone zoneName=%{public}s zoneId=%{public}d", zoneName.c_str(), zoneId);
@@ -335,7 +336,7 @@ int32_t AudioAdapter::SetAudioZoneVolumeConfig(const std::string& zoneName, int3
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     // Media playback streams (MUSIC/MOVIE/AUDIOBOOK/GAME StreamUsage) are all merged into the
     // MEDIA volume type (STREAM_MUSIC) on the volume-type layer, so one config covers them all.
     AudioStandard::AudioZoneVolumeConfig config;
@@ -353,7 +354,7 @@ int32_t AudioAdapter::SetAudioZoneVolumeConfig(const std::string& zoneName, int3
 void AudioAdapter::ReleaseAudioZone(int32_t zoneId)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
-    CHECK_AND_RETURN_LOG(zoneManager != nullptr, "AudioZoneManager :GetInstance nullptr");
+    CHECK_AND_RETURN_LOG(zoneManager != nullptr, "AudioZoneManager::GetInstance nullptr");
     zoneManager->ReleaseAudioZone(zoneId);
 }
 
@@ -361,7 +362,7 @@ int32_t AudioAdapter::BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDes
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->BindDeviceToAudioZone(zoneId, devices);
 }
 
@@ -369,7 +370,7 @@ int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceD
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->UnBindDeviceToAudioZone(zoneId, devices);
 }
 
@@ -377,7 +378,7 @@ int32_t AudioAdapter::AddUidToAudioZone(int32_t zoneId, int32_t uid)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->AddUidToAudioZone(zoneId, uid);
 }
 
@@ -385,7 +386,7 @@ int32_t AudioAdapter::RemoveUidFromAudioZone(int32_t zoneId, int32_t uid)
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->RemoveUidFromAudioZone(zoneId, uid);
 }
 
@@ -394,7 +395,7 @@ int32_t AudioAdapter::RegisterSystemVolumeProxy(int32_t zoneId, AudioStandard::D
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->RegisterSystemVolumeProxy(zoneId, deviceType, proxy, networkId);
 }
 
@@ -403,7 +404,7 @@ int32_t AudioAdapter::UnRegisterSystemVolumeProxy(int32_t zoneId, AudioStandard:
 {
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
-        "AudioZoneManager :GetInstance nullptr");
+        "AudioZoneManager::GetInstance nullptr");
     return zoneManager->UnRegisterSystemVolumeProxy(zoneId, deviceType, networkId);
 }
 
@@ -472,7 +473,7 @@ AudioDeviceDescriptors AudioAdapter::GetDevices()
 {
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AudioDeviceDescriptors(),
-        "AudioSystemManager :GetInstance nullptr");
+        "AudioSystemManager::GetInstance nullptr");
     auto devices = systemManager->GetDevices(
         AudioStandard::DeviceFlag::OUTPUT_DEVICES_FLAG);
     for (auto& device : devices) {
@@ -485,7 +486,7 @@ AudioDeviceDescriptors AudioAdapter::GetDevices()
 int32_t AudioAdapter::SetDeviceChangeCallback()
 {
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager :GetInstance nullptr");
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->SetDeviceChangeCallback(
         AudioStandard::DeviceFlag::OUTPUT_DEVICES_FLAG, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetDeviceChangeCallback failed");
@@ -495,7 +496,7 @@ int32_t AudioAdapter::SetDeviceChangeCallback()
 int32_t AudioAdapter::UnsetDeviceChangeCallback()
 {
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
-    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager :GetInstance nullptr");
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR, "AudioSystemManager::GetInstance nullptr");
     auto ret = systemManager->UnsetDeviceChangeCallback(
         AudioStandard::DeviceFlag::OUTPUT_DEVICES_FLAG, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "UnsetDeviceChangeCallback failed");
@@ -509,7 +510,7 @@ AudioDeviceDescriptors AudioAdapter::GetPreferredOutputDeviceForRendererInfo()
     AudioDeviceDescriptors outDeviceDescriptors;
     auto routingManager = AudioStandard::AudioRoutingManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(routingManager != nullptr, AudioDeviceDescriptors(),
-        "AudioRoutingManager :GetInstance nullptr");
+        "AudioRoutingManager::GetInstance nullptr");
     auto ret = routingManager->GetPreferredOutputDeviceForRendererInfo(
         rendererInfo, outDeviceDescriptors);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, AudioDeviceDescriptors{},

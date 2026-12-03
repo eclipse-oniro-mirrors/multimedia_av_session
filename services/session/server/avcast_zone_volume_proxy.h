@@ -255,8 +255,8 @@ private:
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;
     std::string networkId_;
-    int32_t zoneId_ = AudioStandard::INVALID_ZONEID;
-    int32_t uid_ = 0;
+    std::atomic<int32_t> zoneId_ = AudioStandard::INVALID_ZONEID;
+    std::atomic<int32_t> uid_ { 0 };
     static constexpr const char *castVolumeZoneName = "AVCastVolumeZone";
 };
 } // namespace OHOS::AVSession

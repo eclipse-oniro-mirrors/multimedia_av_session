@@ -22,6 +22,7 @@
 #endif
 #include "avsession_errors.h"
 #include "avsession_log.h"
+#include "avsession_utils.h"
 #include "int_wrapper.h"
 #include "want_params.h"
 
@@ -58,7 +59,8 @@ int32_t AVCastZoneVolumeProxy::BindAudioZone(int64_t castHandle, const DeviceInf
     std::string networkId;
     CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteNetWorkId(castHandle, deviceInfo.deviceId_,
         networkId) == AVSESSION_SUCCESS && !networkId.empty(), AVSESSION_ERROR,
-        "GetRemoteNetWorkId failed deviceId=%{public}s", deviceInfo.deviceId_.c_str());
+        "GetRemoteNetWorkId failed deviceId=%{public}s",
+        AVSessionUtils::GetAnonyNetworkId(deviceInfo.deviceId_).c_str());
     uint16_t castRemoteDeviceType = 0;
     CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.deviceId_,
         castRemoteDeviceType) == AVSESSION_SUCCESS, AVSESSION_ERROR, "GetRemoteDeviceType failed");
@@ -102,8 +104,8 @@ int32_t AVCastZoneVolumeProxy::BindAudioZone(int64_t castHandle, const DeviceInf
 int32_t AVCastZoneVolumeProxy::Bind(int64_t castHandle, const DeviceInfo& deviceInfo,
     std::shared_ptr<IAVCastControllerProxy> castController, int32_t uid, int32_t pid)
 {
-    CHECK_AND_RETURN_RET_LOG(zoneId_ <= 0, AVSESSION_SUCCESS,
-        "volume proxy already registered zoneId=%{public}d, skip", zoneId_);
+    CHECK_AND_RETURN_RET_LOG(zoneId_.load() <= 0, AVSESSION_SUCCESS,
+        "volume proxy already registered zoneId=%{public}d, skip", zoneId_.load());
     CastVolumeZoneInfo zoneInfo;
     CHECK_AND_RETURN_RET_LOG(BindAudioZone(castHandle, deviceInfo, castController, uid, zoneInfo)
         == AVSESSION_SUCCESS, AVSESSION_ERROR, "BindAudioZone failed");
@@ -140,26 +142,26 @@ int32_t AVCastZoneVolumeProxy::Bind(int64_t castHandle, const DeviceInfo& device
 
 void AVCastZoneVolumeProxy::Unbind()
 {
-    if (zoneId_ <= 0) {
+    if (zoneId_.load() <= 0) {
         return;
     }
-    SLOGI("UnregisterVolumeProxy zoneId=%{public}d", zoneId_);
-    AudioAdapter::GetInstance().UnRegisterSystemVolumeProxy(zoneId_,
+    SLOGI("UnregisterVolumeProxy zoneId=%{public}d", zoneId_.load());
+    AudioAdapter::GetInstance().UnRegisterSystemVolumeProxy(zoneId_.load(),
         AudioStandard::DEVICE_TYPE_SPEAKER, networkId_);
-    AudioAdapter::GetInstance().RemoveUidFromAudioZone(zoneId_, uid_);
+    AudioAdapter::GetInstance().RemoveUidFromAudioZone(zoneId_.load(), uid_.load());
     if (castDeviceDescriptor_ != nullptr) {
         AudioDeviceDescriptors devices = { castDeviceDescriptor_ };
-        AudioAdapter::GetInstance().UnBindDeviceToAudioZone(zoneId_, devices);
+        AudioAdapter::GetInstance().UnBindDeviceToAudioZone(zoneId_.load(), devices);
     }
-    AudioAdapter::GetInstance().ReleaseAudioZone(zoneId_);
+    AudioAdapter::GetInstance().ReleaseAudioZone(zoneId_.load());
     AudioAdapter::GetInstance().SetAdjustVolumeForZone(0);
     UnbindCastController();
 }
 
 void AVCastZoneVolumeProxy::UpdateAdjustVolumeZone(bool isForeground)
 {
-    CHECK_AND_RETURN_LOG(zoneId_ > 0, "cast volume zone is not registered");
-    int32_t adjustZoneId = isForeground ? zoneId_ : 0;
+    CHECK_AND_RETURN_LOG(zoneId_.load() > 0, "cast volume zone is not registered");
+    int32_t adjustZoneId = isForeground ? zoneId_.load() : 0;
     int32_t ret = AudioAdapter::GetInstance().SetAdjustVolumeForZone(adjustZoneId);
     SLOGI("UpdateAdjustVolumeZone isForeground=%{public}d zoneId=%{public}d ret=%{public}d",
         isForeground, adjustZoneId, ret);
@@ -237,8 +239,8 @@ void AVCastZoneVolumeProxy::SyncVolumeFromCastState(const AVPlaybackState& state
 void AVCastZoneVolumeProxy::SetZoneInfo(int32_t zoneId, int32_t uid)
 {
     SLOGI("SetZoneInfo zoneId=%{public}d uid=%{public}d", zoneId, uid);
-    zoneId_ = zoneId;
-    uid_ = uid;
+    zoneId_.store(zoneId);
+    uid_.store(uid);
 }
 
 void AVCastZoneVolumeProxy::SetCastDeviceDescriptor(std::shared_ptr<AudioStandard::AudioDeviceDescriptor> deviceDesc)
@@ -272,9 +274,9 @@ void AVCastZoneVolumeProxy::UnbindCastController()
 void AVCastZoneVolumeProxy::SaveDegreeToAudio(int32_t volumeDegree)
 {
     // SaveVolumeDegree is silent: it never triggers the SetSystemVolumeDegree callback
-    int32_t ret = AudioAdapter::GetInstance().SaveVolumeDegreeForZone(volumeDegree, uid_, zoneId_);
+    int32_t ret = AudioAdapter::GetInstance().SaveVolumeDegreeForZone(volumeDegree, uid_.load(), zoneId_.load());
     CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS,
-        "SaveVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_);
+        "SaveVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_.load());
 }
 
 void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
