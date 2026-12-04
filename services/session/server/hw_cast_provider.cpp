@@ -397,6 +397,22 @@ bool HwCastProvider::GetRemoteDrmCapabilities(int32_t castId, std::string device
     return hwCastProviderSession->GetRemoteDrmCapabilities(deviceId, drmCapabilities);
 }
 
+bool HwCastProvider::GetRemoteDeviceType(int32_t castId, std::string deviceId, uint16_t &deviceType)
+{
+    SLOGI("enter GetRemoteDeviceType");
+    std::lock_guard lockGuard(mutexLock_);
+    if (hwCastProviderSessionMap_.find(castId) == hwCastProviderSessionMap_.end()) {
+        SLOGE("GetRemoteDeviceType failed for the castSession corresponding to castId is not exit");
+        return false;
+    }
+    auto hwCastProviderSession = hwCastProviderSessionMap_[castId];
+    if (hwCastProviderSession == nullptr) {
+        SLOGE("GetRemoteDeviceType failed for the hwCastProviderSession is nullptr");
+        return false;
+    }
+    return hwCastProviderSession->GetRemoteDeviceType(deviceId, deviceType);
+}
+
 int64_t HwCastProvider::GetMirrorCastHandle()
 {
     return mirrorCastHandle;

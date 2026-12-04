@@ -848,6 +848,69 @@ static HWTEST(HwCastSupplementTest, GetRemoteNetWorkId003, TestSize.Level0)
 }
 
 /**
+ * @tc.name: GetRemoteDeviceType001
+ * @tc.desc: test GetRemoteDeviceType with no session entry
+ * @tc.type: FUNC
+ */
+static HWTEST(HwCastSupplementTest, GetRemoteDeviceType001, TestSize.Level0)
+{
+    SLOGI("GetRemoteDeviceType001 begin!");
+    std::shared_ptr<HwCastProvider> hwCastProvider = std::make_shared<HwCastProvider>();
+    EXPECT_EQ(hwCastProvider != nullptr, true);
+    hwCastProvider->Init();
+
+    int castId = 0;
+    std::string deviceId;
+    uint16_t deviceType = 0;
+    bool ret = hwCastProvider->GetRemoteDeviceType(castId, deviceId, deviceType);
+    EXPECT_EQ(ret, false);
+    SLOGI("GetRemoteDeviceType001 end!");
+}
+
+/**
+ * @tc.name: GetRemoteDeviceType002
+ * @tc.desc: test GetRemoteDeviceType with null session
+ * @tc.type: FUNC
+ */
+static HWTEST(HwCastSupplementTest, GetRemoteDeviceType002, TestSize.Level0)
+{
+    SLOGI("GetRemoteDeviceType002 begin!");
+    std::shared_ptr<HwCastProvider> hwCastProvider = std::make_shared<HwCastProvider>();
+    EXPECT_EQ(hwCastProvider != nullptr, true);
+    hwCastProvider->Init();
+
+    int castId = 0;
+    std::string deviceId;
+    uint16_t deviceType = 0;
+    hwCastProvider->hwCastProviderSessionMap_[castId] = nullptr;
+    bool ret = hwCastProvider->GetRemoteDeviceType(castId, deviceId, deviceType);
+    EXPECT_EQ(ret, false);
+    SLOGI("GetRemoteDeviceType002 end!");
+}
+
+/**
+ * @tc.name: GetRemoteDeviceType003
+ * @tc.desc: test GetRemoteDeviceType with empty cast session
+ * @tc.type: FUNC
+ */
+static HWTEST(HwCastSupplementTest, GetRemoteDeviceType003, TestSize.Level0)
+{
+    SLOGI("GetRemoteDeviceType003 begin!");
+    std::shared_ptr<HwCastProvider> hwCastProvider = std::make_shared<HwCastProvider>();
+    EXPECT_EQ(hwCastProvider != nullptr, true);
+    hwCastProvider->Init();
+
+    int castId = 0;
+    std::string deviceId;
+    uint16_t deviceType = 0;
+    auto hwCastProviderSession = std::make_shared<HwCastProviderSession>(nullptr);
+    hwCastProvider->hwCastProviderSessionMap_[castId] = hwCastProviderSession;
+    bool ret = hwCastProvider->GetRemoteDeviceType(castId, deviceId, deviceType);
+    EXPECT_EQ(ret, false);
+    SLOGI("GetRemoteDeviceType003 end!");
+}
+
+/**
  * @tc.name: GetRemoteDrmCapabilities001
  * @tc.desc: test GetRemoteDrmCapabilities
  * @tc.type: FUNC

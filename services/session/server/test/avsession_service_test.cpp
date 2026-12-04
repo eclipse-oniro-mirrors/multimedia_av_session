@@ -453,7 +453,8 @@ static HWTEST_F(AVSessionServiceTest, GetSessionInnerCorrectElement001, TestSize
     otherElement.SetBundleName("com.test.notexist");
     otherElement.SetAbilityName(g_testAnotherAbilityName);
     OHOS::sptr<IRemoteObject> sessionObj2 = nullptr;
-    EXPECT_EQ(avservice_->GetSessionInner(otherElement, sessionTag, sessionObj2), ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(avservice_->GetSessionInner(otherElement, sessionTag, sessionObj2),
+        OHOS::AVSession::ERR_SESSION_NOT_EXIST);
 
     avservice_->HandleSessionRelease(avsessionHere_->GetSessionId());
     SLOGI("GetSessionInnerCorrectElement001 end!");
@@ -1863,7 +1864,7 @@ static HWTEST_F(AVSessionServiceTest, Dump002, TestSize.Level0)
     int32_t fd = -1;
     std::vector<std::u16string> argsList;
     int32_t ret = avservice_->Dump(fd, argsList);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGI("Dump002 end!");
 }
 
@@ -2124,7 +2125,7 @@ static HWTEST_F(AVSessionServiceTest, CreateSessionInner001, TestSize.Level0)
     elementName.SetAbilityName(g_testAnotherAbilityName);
     int32_t ret = avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO,
                     false, elementName, sessionItem);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGI("CreateSessionInner001 end!");
 }
 
@@ -2137,7 +2138,7 @@ static HWTEST_F(AVSessionServiceTest, CreateSessionInner002, TestSize.Level0)
     elementName.SetAbilityName("######");
     int32_t ret = avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO,
                     false, elementName, sessionItem);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGI("CreateSessionInner001 end!");
 }
 
@@ -2413,7 +2414,7 @@ static HWTEST_F(AVSessionServiceTest, CreateControllerInner001, TestSize.Level0)
     int32_t ret = avservice_->CreateControllerInner(sessionId, object);
     // startability may go with mediaintent, will return AVSESSION_ERROR
     EXPECT_EQ(ret == ERR_ABILITY_NOT_AVAILABLE || ret == AVSESSION_SUCCESS
-        || ret == AVSESSION_ERROR || ret == ERR_SESSION_NOT_EXIST, true);
+        || ret == AVSESSION_ERROR || ret == OHOS::AVSession::ERR_SESSION_NOT_EXIST, true);
     SLOGI("CreateControllerInner001 end!");
 }
 
@@ -2692,7 +2693,7 @@ static HWTEST_F(AVSessionServiceTest, SendSystemCommonCommand002, TestSize.Level
     OHOS::AAFwk::WantParams commandArgs;
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     auto result = avservice_->SendSystemCommonCommand(commonCommand, commandArgs);
-    EXPECT_EQ(result, ERR_SESSION_NOT_EXIST);
+    EXPECT_EQ(result, OHOS::AVSession::ERR_SESSION_NOT_EXIST);
 #endif
 
     SLOGD("SendSystemCommonCommand002 end!");
@@ -4434,7 +4435,7 @@ static HWTEST_F(AVSessionServiceTest, SetForwardTime001, TestSize.Level0)
     int64_t test = -1;
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int32_t ret = avcommand_->SetForwardTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGD("SetForwardTime001 end!");
 }
 
@@ -4444,7 +4445,7 @@ static HWTEST_F(AVSessionServiceTest, SetRewindTime001, TestSize.Level0)
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int64_t test = -1;
     int32_t ret = avcommand_->SetRewindTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGD("SetRewindTime001 end!");
 }
 
@@ -4454,7 +4455,7 @@ static HWTEST_F(AVSessionServiceTest, SetSeekTime001, TestSize.Level0)
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int64_t test = -1;
     int32_t ret = avcommand_->SetSeekTime(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGD("SetSeekTime001 end!");
 }
 
@@ -4464,7 +4465,7 @@ static HWTEST_F(AVSessionServiceTest, SetPlayWithAssetId001, TestSize.Level0)
     std::string test = "";
     auto avcommand_ = std::make_shared<AVControlCommand>();
     int32_t ret = avcommand_->SetPlayWithAssetId(test);
-    EXPECT_EQ(ret, ERR_INVALID_PARAM);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_INVALID_PARAM);
     SLOGD("SetPlayWithAssetId001 end!");
 }
 

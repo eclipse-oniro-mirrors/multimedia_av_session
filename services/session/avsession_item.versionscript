@@ -13,16 +13,12 @@
 
 1.0 {
   global:
-    *PluginLib*;
     *AVSessionItem*;
     *JsonUtils*;
     *AVControllerItem*;
     *RemoteSessionCommandProcess*;
     *AVControllerCallbackProxy*;
     *AVSessionCallbackProxy*;
-    *CommandSendLimit*;
-    *CollaborationManager*;
-    *BundleStatusAdapter*;
   local:
     *;
 };

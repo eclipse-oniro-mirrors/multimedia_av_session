@@ -65,6 +65,7 @@ public:
     bool GetRemoteNetWorkId(int32_t castId, std::string deviceId, std::string &networkId) override;
     bool GetRemoteDrmCapabilities(int32_t castId, std::string deviceId,
         std::vector<std::string> &drmCapabilities) override;
+    bool GetRemoteDeviceType(int32_t castId, std::string deviceId, uint16_t &deviceType) override;
     int32_t GetProtocolType(uint32_t castProtocolType) override;
 
     void SendCommandArgsToCast(int castId, const int32_t commandType, const std::string& params) override;

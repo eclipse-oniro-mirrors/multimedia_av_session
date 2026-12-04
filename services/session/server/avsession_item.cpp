@@ -29,7 +29,9 @@
 #include "remote_session_sink_proxy.h"
 #include "permission_checker.h"
 #include "session_xcollie.h"
+#include "audio_device_descriptor.h"
 #include "avsession_item.h"
+#include "session_stack.h"
 #include "avsession_radar.h"
 #include "avsession_event_handler.h"
 #include "bundle_status_adapter.h"
@@ -43,7 +45,10 @@
 #include "avmedia_center_control_type.h"
 #include "avsession_whitelist_config_manager.h"
 #include "stream_dfx_manager.h"
+#include "audio_adapter.h"
 #include "audio_errors.h"
+#include "audio_system_manager.h"
+#include "app_manager_adapter.h"
 #include <filesystem>
 
 #include <cinttypes>
@@ -132,6 +137,33 @@ void AVSessionItem::InitListener()
     InitCastEventHandlers();
 #endif
 }
+
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
+AVSessionItem::CssListener::CssListener(wptr<AVSessionItem> ptr)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    ptr_ = ptr;
+}
+
+void AVSessionItem::CssListener::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo,
+    bool isNeedRemove, int32_t reasonCode)
+{
+    std::unique_lock lock(mutex_);
+    sptr<AVSessionItem> sharedPtr = ptr_.promote();
+    lock.unlock();
+    CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastStateChange");
+    sharedPtr->OnCastStateChange(castState, deviceInfo, isNeedRemove, reasonCode);
+}
+
+void AVSessionItem::CssListener::OnCastEventRecv(int32_t errorCode, std::string& errorMsg)
+{
+    std::unique_lock lock(mutex_);
+    sptr<AVSessionItem> sharedPtr = ptr_.promote();
+    lock.unlock();
+    CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastEventRecv");
+    sharedPtr->OnCastEventRecv(errorCode, errorMsg);
+}
+#endif
 
 AVSessionItem::~AVSessionItem()
 {
@@ -1357,6 +1389,9 @@ void AVSessionItem::InitAVCastControllerProxy()
         {
             std::lock_guard lockGuard(castLock_);
             castControllerProxy_ = AVRouter::GetInstance().GetRemoteController(castHandle_);
+            if (volumeProxy_ != nullptr) {
+                volumeProxy_->SetCastController(castControllerProxy_);
+            }
         }
     }
 }
@@ -2211,6 +2246,38 @@ int32_t AVSessionItem::SubStartCast(const OutputDeviceInfo& outputDeviceInfo)
     return ret;
 }
 
+int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo)
+{
+    std::lock_guard lockGuard(castLock_);
+    CHECK_AND_RETURN_RET_LOG(volumeProxy_ == nullptr, AVSESSION_SUCCESS,
+        "volume proxy already registered, skip");
+    InitAVCastControllerProxy();
+    auto volumeProxy = std::make_shared<AVCastZoneVolumeProxy>();
+    int32_t ret = volumeProxy->Bind(castHandle, deviceInfo, castControllerProxy_,
+        descriptor_.uid_, descriptor_.pid_);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret,
+        "Bind volume proxy failed ret=%{public}d", ret);
+    volumeProxy_ = volumeProxy;
+    return AVSESSION_SUCCESS;
+}
+
+void AVSessionItem::UpdateAdjustVolumeZone(bool isForeground)
+{
+    std::lock_guard lockGuard(castLock_);
+    CHECK_AND_RETURN_LOG(volumeProxy_ != nullptr, "cast volume proxy is not registered");
+    volumeProxy_->UpdateAdjustVolumeZone(isForeground);
+}
+
+void AVSessionItem::UnregisterVolumeProxy()
+{
+    std::lock_guard lockGuard(castLock_);
+    if (volumeProxy_ == nullptr) {
+        return;
+    }
+    volumeProxy_->Unbind();
+    volumeProxy_ = nullptr;
+}
+
 int32_t AVSessionItem::AddDevice(const int64_t castHandle, const OutputDeviceInfo& outputDeviceInfo, uint32_t spid)
 {
     SLOGI("Add device process");
@@ -2402,6 +2469,21 @@ void AVSessionItem::BuildCollaborationPublishStateParam(int32_t castState, Devic
     }
 }
 
+OutputDeviceInfo AVSessionItem::GetCastOutputDeviceInfo(const DeviceInfo& deviceInfo)
+{
+    OutputDeviceInfo outputDeviceInfo;
+    {
+        std::lock_guard lockGuard(castDeviceInfoMapMutex_);
+        bool hasDevice = castDeviceInfoMap_.count(deviceInfo.deviceId_) > 0;
+        if (hasDevice && (static_cast<uint32_t>(castDeviceInfoMap_[deviceInfo.deviceId_].supportedProtocols_) &
+            ProtocolType::TYPE_CAST_PLUS_AUDIO)) {
+            castDeviceInfoMap_[deviceInfo.deviceId_].audioCapabilities_ = deviceInfo.audioCapabilities_;
+        }
+        outputDeviceInfo.deviceInfos_.emplace_back(hasDevice ? castDeviceInfoMap_[deviceInfo.deviceId_] : deviceInfo);
+    }
+    return outputDeviceInfo;
+}
+
 void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode)
 {
     SLOGI("OnCastStateChange in with BundleName:%{public}s|state:%{public}d|id:%{public}s", GetBundleName().c_str(),
@@ -2419,21 +2501,16 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
         SLOGI("OnCastStateChange add pull client: %{public}u", GetSpid());
     }
     ListenCollaborationOnStop();
-    OutputDeviceInfo outputDeviceInfo;
-    {
-        std::lock_guard lockGuard(castDeviceInfoMapMutex_);
-        bool hasDevice = castDeviceInfoMap_.count(deviceInfo.deviceId_) > 0;
-        if (hasDevice && (static_cast<uint32_t>(castDeviceInfoMap_[deviceInfo.deviceId_].supportedProtocols_) &
-            ProtocolType::TYPE_CAST_PLUS_AUDIO)) {
-            castDeviceInfoMap_[deviceInfo.deviceId_].audioCapabilities_ = deviceInfo.audioCapabilities_;
-        }
-        outputDeviceInfo.deviceInfos_.emplace_back(hasDevice ? castDeviceInfoMap_[deviceInfo.deviceId_] : deviceInfo);
-    }
+    OutputDeviceInfo outputDeviceInfo = GetCastOutputDeviceInfo(deviceInfo);
     PublishAVCastHa(castState, deviceInfo);
     if (castState == connectStateFromCast_) { // 6 is connected status (stream)
         castState = 1; // 1 is connected status (local)
         descriptor_.outputDeviceInfo_ = outputDeviceInfo;
         ReportConnectFinish("AVSessionItem::OnCastStateChange", deviceInfo);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), GetSessionId());
+        if (!IsSinkCastSession()) {
+            RegisterVolumeProxy(castHandle_, outputDeviceInfo.deviceInfos_[0]);
+        }
         if (callStartCallback_ && isNeedRemove && IsSinkCastSession()) {
             SLOGI("AVSessionItem send callStart event to service for connected");
             callStartCallback_(*this);
@@ -2447,6 +2524,8 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
             multiDeviceState_ != MultiDeviceState::CASTING_SWITCH_DEVICE) {
             serviceCallbackForPhotoCast_(GetSessionId(), false);
         }
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
+        UnregisterVolumeProxy();
         DealDisconnect(outputDeviceInfo.deviceInfos_[0], isNeedRemove);
         UnregisterCastControllerListeners(); // clear A app castcontroller callback when B cast preempt A
     }
@@ -2620,6 +2699,8 @@ void AVSessionItem::StopCastSession()
     DoContinuousTaskUnregister();
     if (ret != AVSESSION_ERROR) {
         std::lock_guard lockGuard(castLock_);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
+        UnregisterVolumeProxy();
         SetCastHandle(-1);
         castHandleDeviceId_ = "-100";
     } else {

@@ -241,6 +241,17 @@ public:
         std::vector<std::string> &drmCapabilities) = 0;
 
     /**
+     * @brief get remote device type (dm device type id).
+     *
+     * @param { int32_t } castId const - The ID corresponding to the castprovider.
+     * @param { string } cast deviceId - The deviceId give cast+ to get remote device type.
+     * @param { uint16_t } cast deviceType - The dm device type id to transmit remote device type.
+     * @return { bool } Whether the operation was successful.
+     * @since 26
+    */
+    virtual bool GetRemoteDeviceType(int32_t castId, std::string deviceId, uint16_t &deviceType) = 0;
+
+    /**
      * @brief get protocol type.
      *
      * @param { uint32_t } cast protocol type - The type of cast protocol.

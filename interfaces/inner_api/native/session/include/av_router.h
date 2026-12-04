@@ -324,6 +324,35 @@ public:
         std::vector<std::string> &drmCapabilities) = 0;
 
     /**
+     * @brief get remote device type (dm device type id).
+     *
+     * @param { int64_t } castHandle const - The ID corresponding to the castprovider.
+     * @param { string } cast deviceId - The deviceId give cast+ to get remote device type.
+     * @param { uint16_t } cast deviceType - The dm device type id to transmit remote device type.
+     * @return { int32_t } Whether the operation was successful.
+     * @since 26
+    */
+    virtual int32_t GetRemoteDeviceType(int64_t castHandle, std::string deviceId, uint16_t &deviceType) = 0;
+
+    /**
+     * @brief cache the casting session id of the user for cross-library access.
+     *
+     * @param { int32_t } userId - User id for multi-user support.
+     * @param { string } sessionId - The casting session id, empty string clears the cache.
+     * @since 26
+     */
+    virtual void SetCastSessionId(int32_t userId, const std::string& sessionId) = 0;
+
+    /**
+     * @brief get the cached casting session id of the user.
+     *
+     * @param { int32_t } userId - User id for multi-user support.
+     * @return { string } The cached casting session id, empty string if none.
+     * @since 26
+     */
+    virtual std::string GetCastSessionId(int32_t userId) = 0;
+
+    /**
      * @brief get mirror castHandle.
      *
      * @return { int64_t } mirror castHandle.

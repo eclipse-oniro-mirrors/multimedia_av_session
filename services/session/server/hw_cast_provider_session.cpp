@@ -218,6 +218,19 @@ bool HwCastProviderSession::GetRemoteNetWorkId(std::string deviceId, std::string
     return true;
 }
 
+bool HwCastProviderSession::GetRemoteDeviceType(std::string deviceId, uint16_t &deviceType)
+{
+    SLOGI("enter GetRemoteDeviceType");
+    if (!castSession_) {
+        SLOGE("castSession_ is not exist");
+        return false;
+    }
+    CastRemoteDevice castRemoteDevice = {};
+    castSession_->GetRemoteDeviceInfo(deviceId, castRemoteDevice);
+    deviceType = static_cast<uint16_t>(castRemoteDevice.rawDeviceType);
+    return true;
+}
+
 bool HwCastProviderSession::SetStreamState(DeviceInfo deviceInfo)
 {
     std::vector<std::shared_ptr<IAVCastSessionStateListener>> tempListenerList;

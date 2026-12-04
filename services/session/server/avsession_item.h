@@ -35,12 +35,14 @@
 #include "avsession_item_extension.h"
 #include "avsession_info.h"
 
+namespace OHOS::AudioStandard { class AudioDeviceDescriptor; }
+
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #include <condition_variable>
 #include <chrono>
-
 #include "i_avcast_controller_proxy.h"
 #include "avcast_controller_item.h"
+#include "avcast_zone_volume_proxy.h"
 #include "hw_cast_display_listener.h"
 #endif
 
@@ -55,29 +57,11 @@ class AVSessionItem : public AVSessionStub {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 class CssListener : public IAVRouterListener {
 public:
-    explicit CssListener(wptr<AVSessionItem> ptr)
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        ptr_ = ptr;
-    }
+    explicit CssListener(wptr<AVSessionItem> ptr);
 
-    void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode)
-    {
-        std::unique_lock lock(mutex_);
-        sptr<AVSessionItem> sharedPtr = ptr_.promote();
-        lock.unlock();
-        CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastStateChange");
-        sharedPtr->OnCastStateChange(castState, deviceInfo, isNeedRemove, reasonCode);
-    }
+    void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode);
 
-    void OnCastEventRecv(int32_t errorCode, std::string& errorMsg)
-    {
-        std::unique_lock lock(mutex_);
-        sptr<AVSessionItem> sharedPtr = ptr_.promote();
-        lock.unlock();
-        CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastEventRecv");
-        sharedPtr->OnCastEventRecv(errorCode, errorMsg);
-    }
+    void OnCastEventRecv(int32_t errorCode, std::string& errorMsg);
 
     std::mutex mutex_;
     wptr<AVSessionItem> ptr_;
@@ -99,6 +83,8 @@ public:
     void DealLocalState(const int32_t castState, const OutputDeviceInfo& outputDeviceInfo);
     
     void BuildCollaborationPublishStateParam(int32_t castState, DeviceInfo deviceInfo);
+
+    OutputDeviceInfo GetCastOutputDeviceInfo(const DeviceInfo& deviceInfo);
 
     void OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode);
 
@@ -453,6 +439,8 @@ public:
     void SetServiceCallbackForPcMode(const std::function<bool()>& callback);
 
     void SetSupportExtendedScreen(bool isSupport, bool isHotSwitch = false);
+
+    void UpdateAdjustVolumeZone(bool isForeground);
 #endif
 
 #ifdef ENABLE_AVSESSION_SYSEVENT_CONTROL
@@ -499,7 +487,6 @@ private:
     void ReportSetAVMetaDataInfo(const AVMetaData& meta);
     void ReportAVCastControllerInfo();
     void ReportOnPlayerError(int32_t errorCode, const std::string& errorMsg);
-    void InitAVCastControllerProxy();
     bool CheckTitleChange(const AVMetaData& meta);
     void CheckUseAVMetaData(const AVMetaData& meta);
     void PublishAVCastHa(int32_t castState, DeviceInfo deviceInfo);
@@ -678,6 +665,9 @@ private:
     std::recursive_mutex launchAbilityLock_;
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
+    void InitAVCastControllerProxy();
+    int32_t RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo);
+    void UnregisterVolumeProxy();
     std::recursive_mutex castLock_;
     int64_t castHandle_ = 0;
     std::string castHandleDeviceId_ = "-100";
@@ -690,6 +680,7 @@ private:
     std::string collaborationNeedNetworkId_;
 
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
+    std::shared_ptr<AVCastZoneVolumeProxy> volumeProxy_;
     std::recursive_mutex castControllersLock_;
     std::vector<std::shared_ptr<AVCastControllerItem>> castControllers_;
     std::shared_ptr<CssListener> cssListener_;

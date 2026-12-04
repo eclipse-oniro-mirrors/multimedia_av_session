@@ -14,6 +14,7 @@
  */
 
 #include "audio_device_manager.h"
+#include "av_router.h"
 #include "avsession_service.h"
 #include "migrate_avsession_manager.h"
 #include "parameters.h"
@@ -309,6 +310,18 @@ void AVSessionService::HandleAppStateChange(int uid, int state)
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     SLOGD("uid = %{public}d, state = %{public}d", uid, state);
     int32_t userId = GetUserIdFromCallingUid(uid);
+    std::string castSessionId = AVRouter::GetInstance().GetCastSessionId(userId);
+    if (!castSessionId.empty()) {
+#ifdef CAR_FEATURE_ENABLE
+        sptr<AVSessionItem> castSession = GetUsersManager().GetContainerFromAll().GetSessionById(castSessionId);
+#else
+        sptr<AVSessionItem> castSession = GetContainer().GetSessionById(castSessionId);
+#endif
+        if (castSession != nullptr && castSession->GetUid() == uid) {
+            castSession->UpdateAdjustVolumeZone(
+                state == static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+        }
+    }
     sptr<AVSessionItem> curTopSession = GetUsersManager().GetTopSession(userId);
     if (curTopSession != nullptr && curTopSession->GetUid() == uid) {
         if (state == appState) {
