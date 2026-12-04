@@ -1301,8 +1301,6 @@ export class AVCastPicker extends ViewPU {
                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' } :
                 { 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' }));
-            Text.textOverflow({ overflow: TextOverflow.Ellipsis });
-            Text.maxLines(2);
             Text.wordBreak(WordBreak.BREAK_WORD);
             Text.maxFontScale(this.maxFontSizeScale);
             Text.direction(this.isRTL ? Direction.Rtl : Direction.Ltr);
@@ -1450,9 +1448,9 @@ export class AVCastPicker extends ViewPU {
                     Flex.width(this.isPc ? 254 : 144);
                     Flex.padding({
                         left: 8,
-                        top: this.isPc ? 11 : (x8.isHiPlay ? 7 : 17),
+                        top: this.isPc ? 11 : (x8.isHiPlay ? 7 : 12),
                         right: 8,
-                        bottom: this.isPc ? 11 : (x8.isHiPlay ? 7 : 17),
+                        bottom: this.isPc ? 11 : (x8.isHiPlay ? 7 : 12),
                     });
                 }, Flex);
                 this.textBuilder.bind(this)(x8);
