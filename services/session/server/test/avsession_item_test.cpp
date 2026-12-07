@@ -2111,10 +2111,11 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_FreezeClear_001, TestSize.Level0)
     EXPECT_NE(g_AVSessionItem->freezeStartTimestamp_, 0);
     EXPECT_EQ(callback->playbackStateChangeCount_, 1);
 
-    /* a successful SetAVPlaybackState clears A (both clocks) and F, and resets
-     * the stored freeze projection to (0, 0) */
+    /* a successful SetAVPlaybackState carrying position clears A (both clocks)
+     * and F, and resets the stored freeze projection to (0, 0) */
     AVPlaybackState state;
     state.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    state.SetPosition({ 1000, 1000 });
     g_AVSessionItem->SetAVPlaybackState(state);
     EXPECT_EQ(g_AVSessionItem->accumulatedFrozenTime_, 0);
     EXPECT_EQ(g_AVSessionItem->freezeStartTimestamp_, 0);
@@ -2171,6 +2172,7 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_FreezeClear_002, TestSize.Level0)
 
     AVPlaybackState stateWithExtras;
     stateWithExtras.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    stateWithExtras.SetPosition({ 2000, 2000 });
     auto appExtras = std::make_shared<AAFwk::WantParams>();
     appExtras->SetParam("appKey", AAFwk::Integer::Box(7));
     stateWithExtras.SetExtras(appExtras);
@@ -2181,12 +2183,57 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_FreezeClear_002, TestSize.Level0)
     ASSERT_NE(appValue, nullptr);
     EXPECT_EQ(AAFwk::Integer::Unbox(appValue), 7);
     EXPECT_EQ(ReadExtrasLongParam(storedState.GetExtras(), "freezeTimestamp"), 0);
-    EXPECT_GE(ReadExtrasLongParam(storedState.GetExtras(), "freezeDuration"), 0);
 
     g_AVSessionItem->freezeStartTimestamp_ = 0;
     g_AVSessionItem->freezeStartWallTimestamp_ = 0;
     g_AVSessionItem->accumulatedFrozenTime_ = 0;
     SLOGD("AVSessionItem_FreezeClear_002 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_FreezeKeepNoPosition_001
+ * @tc.desc: A SetAVPlaybackState without the position property keeps the freeze
+ *           accounting intact, both in the push and in the stored playback state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_FreezeKeepNoPosition_001, TestSize.Level0)
+{
+    SLOGD("AVSessionItem_FreezeKeepNoPosition_001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    ASSERT_NE(g_AVControllerItem, nullptr);
+    g_AVSessionItem->isDestroyed_ = false;
+    g_AVSessionItem->accumulatedFrozenTime_ = 0;
+    g_AVSessionItem->freezeStartTimestamp_ = 0;
+    g_AVSessionItem->freezeStartWallTimestamp_ = 0;
+
+    auto callback = std::make_shared<AVControllerCallbackCapture>();
+    ASSERT_NE(callback, nullptr);
+    g_AVControllerItem->RegisterAVControllerCallback(callback);
+    AVPlaybackState::PlaybackStateMaskType extrasFilter;
+    extrasFilter.set(AVPlaybackState::PLAYBACK_KEY_EXTRAS);
+    g_AVControllerItem->SetPlaybackFilter(extrasFilter);
+    g_AVSessionItem->AddController(g_AVControllerItem->GetPid(), g_AVControllerItem);
+
+    g_AVSessionItem->accumulatedFrozenTime_ = 50;
+    g_AVSessionItem->freezeStartTimestamp_ = BootNowMs() - 100;
+    g_AVSessionItem->freezeStartWallTimestamp_ = 1700000000000;
+    AVPlaybackState state;
+    state.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    EXPECT_EQ(g_AVSessionItem->SetAVPlaybackState(state), AVSESSION_SUCCESS);
+    EXPECT_EQ(g_AVSessionItem->accumulatedFrozenTime_, 50);
+    EXPECT_NE(g_AVSessionItem->freezeStartTimestamp_, 0);
+    EXPECT_EQ(g_AVSessionItem->freezeStartWallTimestamp_, 1700000000000);
+    EXPECT_EQ(ReadFreezeParam(callback, "freezeTimestamp"), 1700000000000);
+    EXPECT_EQ(ReadFreezeParam(callback, "freezeDuration"), 50);
+    AVPlaybackState storedState;
+    EXPECT_EQ(g_AVSessionItem->GetAVPlaybackState(storedState), AVSESSION_SUCCESS);
+    EXPECT_EQ(ReadExtrasLongParam(storedState.GetExtras(), "freezeTimestamp"), 1700000000000);
+    EXPECT_EQ(ReadExtrasLongParam(storedState.GetExtras(), "freezeDuration"), 50);
+
+    g_AVSessionItem->freezeStartTimestamp_ = 0;
+    g_AVSessionItem->freezeStartWallTimestamp_ = 0;
+    g_AVSessionItem->accumulatedFrozenTime_ = 0;
+    SLOGD("AVSessionItem_FreezeKeepNoPosition_001 end!");
 }
 
 /**
