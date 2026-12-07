@@ -3370,6 +3370,50 @@ static HWTEST_F(AVSessionServiceTest, CheckSessionHandleKeyEvent002, TestSize.Le
 }
 
 /**
+ * @tc.name: CheckSessionHandleKeyEventPauseLoopback001
+ * @tc.desc: close loopback when pause key event is dispatched, adapter result depends
+ *           on audio policy service availability and does not affect dispatch.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+static HWTEST_F(AVSessionServiceTest, CheckSessionHandleKeyEventPauseLoopback001, TestSize.Level1)
+{
+    SLOGD("CheckSessionHandleKeyEventPauseLoopback001 begin!");
+    ASSERT_TRUE(avservice_ != nullptr);
+    OHOS::AppExecFwk::ElementName elementName;
+    elementName.SetBundleName(g_testAnotherBundleName);
+    elementName.SetAbilityName(g_testAnotherAbilityName);
+    OHOS::sptr<AVSessionItem> avsessionHere_ =
+        avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO, false, elementName);
+    ASSERT_NE(avsessionHere_, nullptr);
+
+    auto keyEvent = OHOS::MMI::KeyEvent::Create();
+    ASSERT_NE(keyEvent, nullptr);
+    // pause command dispatch
+    AVControlCommand cmd;
+    cmd.SetCommand(AVControlCommand::SESSION_CMD_PAUSE);
+    auto ret = avservice_->CheckSessionHandleKeyEvent(true, cmd, *keyEvent, avsessionHere_);
+    EXPECT_EQ(ret, true);
+    // play command dispatch
+    cmd.SetCommand(AVControlCommand::SESSION_CMD_PLAY);
+    ret = avservice_->CheckSessionHandleKeyEvent(true, cmd, *keyEvent, avsessionHere_);
+    EXPECT_EQ(ret, true);
+    // pause key event dispatch
+    keyEvent->SetKeyCode(OHOS::MMI::KeyEvent::KEYCODE_MEDIA_PAUSE);
+    keyEvent->SetKeyAction(OHOS::MMI::KeyEvent::KEY_ACTION_DOWN);
+    ret = avservice_->CheckSessionHandleKeyEvent(false, cmd, *keyEvent, avsessionHere_);
+    EXPECT_EQ(ret, true);
+    // repeat pause command dispatch without crash
+    cmd.SetCommand(AVControlCommand::SESSION_CMD_PAUSE);
+    ret = avservice_->CheckSessionHandleKeyEvent(true, cmd, *keyEvent, avsessionHere_);
+    EXPECT_EQ(ret, true);
+
+    avservice_->HandleSessionRelease(avsessionHere_->GetSessionId());
+    avsessionHere_->Destroy();
+    SLOGD("CheckSessionHandleKeyEventPauseLoopback001 end!");
+}
+
+/**
  * @tc.name: UpdateSessionTimestamp001
  * @tc.desc: update timestamp for session item.
  * @tc.type: FUNC

@@ -3593,6 +3593,9 @@ bool AVSessionService::CheckSessionHandleKeyEvent(bool procCmd, AVControlCommand
         default:
             break;
     };
+    if (keyEvent.GetKeyCode() == MMI::KeyEvent::KEYCODE_MEDIA_PAUSE) {
+        AudioAdapter::GetInstance().NotifyLoopbackClose(procSession->GetUid());
+    }
     cmdInfo.SetCallerDeviceId(deviceId);
 
     if (procCmd) {

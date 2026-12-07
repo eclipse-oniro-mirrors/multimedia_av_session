@@ -755,6 +755,24 @@ static HWTEST(AudioAdapterTest, PauseAudioStream001, TestSize.Level0)
 }
 
 /**
+* @tc.name: NotifyLoopbackClose001
+* @tc.desc: Test NotifyLoopbackClose, result depends on audio policy service availability
+* @tc.type: FUNC
+* @tc.require: AR000H31KJ
+*/
+static HWTEST(AudioAdapterTest, NotifyLoopbackClose001, TestSize.Level0)
+{
+    SLOGI("NotifyLoopbackClose001 begin!");
+    AudioAdapter::GetInstance().Init();
+    int32_t uid = 10001;
+    int32_t ret = AudioAdapter::GetInstance().NotifyLoopbackClose(uid);
+    EXPECT_NE(ret, AVSESSION_ERROR_BASE);
+    ret = AudioAdapter::GetInstance().NotifyLoopbackClose(uid);
+    EXPECT_NE(ret, AVSESSION_ERROR_BASE);
+    SLOGI("NotifyLoopbackClose001 end!");
+}
+
+/**
  * @tc.name: OnPreferredOutputDeviceUpdated001
  * @tc.desc: Notify registered listeners when the preferred audio output device is updated.
  *           This method iterates through all registered listeners and calls their callback functions
