@@ -969,10 +969,13 @@ static int64_t GetWallTimeMillis()
 
 AVPlaybackState AVSessionItem::ResetFreezeAccounting(const AVPlaybackState& state)
 {
-    freezeStartTimestamp_ = 0;
-    freezeStartWallTimestamp_ = 0;
-    accumulatedFrozenTime_ = 0;
-    playbackState_.SetExtras(MergeFreezeExtras(playbackState_.GetExtras(), 0, 0));
+    if (state.GetMask().test(AVPlaybackState::PLAYBACK_KEY_POSITION)) {
+        freezeStartTimestamp_ = 0;
+        freezeStartWallTimestamp_ = 0;
+        accumulatedFrozenTime_ = 0;
+    }
+    playbackState_.SetExtras(MergeFreezeExtras(playbackState_.GetExtras(),
+        freezeStartWallTimestamp_, accumulatedFrozenTime_));
     AVPlaybackState pushState = state;
     pushState.SetExtras(playbackState_.GetExtras());
     return pushState;
