@@ -197,6 +197,7 @@ private:
     Rosen::IInputEventRecipientInfo recipientInfo_;
 
     static std::mutex lock_;
+    static std::mutex setMetadataSecondCallMutex_;
     static std::recursive_mutex currentNapiSessionMutex_;
     static std::shared_ptr<NapiAVSession> currentNapiSession_;
     static std::shared_ptr<NapiAVSession> napiAVSession_;
