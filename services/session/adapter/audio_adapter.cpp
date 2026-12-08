@@ -14,6 +14,7 @@
  */
 #include "audio_adapter.h"
 #include "audio_system_manager.h"
+#include "audio_system_client_policy_manager.h"
 #include "audio_zone_manager.h"
 #include "avsession_log.h"
 #include "avsession_errors.h"
@@ -188,6 +189,14 @@ int32_t AudioAdapter::PauseAudioStream(int32_t uid, AudioStandard::StreamUsage u
     auto ret = systemManager->UpdateStreamState(
         uid, AudioStandard::StreamSetState::STREAM_PAUSE, usage);
     CHECK_AND_RETURN_RET_LOG(ret == 0, AVSESSION_ERROR, "pause uid=%{public}d failed!", uid);
+    return AVSESSION_SUCCESS;
+}
+
+int32_t AudioAdapter::NotifyLoopbackClose(int32_t uid)
+{
+    auto ret = AudioStandard::AudioSystemClientPolicyManager::GetInstance().NotifyLoopbackClose(uid);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, AVSESSION_ERROR,
+        "NotifyLoopbackClose uid:%{public}d failed!", uid);
     return AVSESSION_SUCCESS;
 }
 

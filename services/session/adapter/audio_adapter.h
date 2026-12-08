@@ -73,6 +73,8 @@ public:
 
     int32_t PauseAudioStream(int32_t uid, AudioStandard::StreamUsage usage);
 
+    int32_t NotifyLoopbackClose(int32_t uid);
+
     void OnRendererStateChange(const AudioRendererChangeInfos& infos) override;
 
     void OnDeviceChange(const DeviceChangeAction& deviceChangeAction) override;

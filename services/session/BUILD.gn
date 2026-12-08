@@ -521,6 +521,7 @@ av_session_ohos_library("avsession_adapter") {
     "audio_framework:audio_common",
     "audio_framework:audio_foundation",
     "audio_framework:audio_policy_client",
+    "audio_framework:audio_policy_manager",
     "bundle_framework:appexecfwk_base",
     "bundle_framework:appexecfwk_core",
     "c_utils:utils",
