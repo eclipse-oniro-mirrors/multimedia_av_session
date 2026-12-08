@@ -31,6 +31,7 @@ namespace ANI::AVSession {
 
 static const std::string ABILITY_WANT_PARAMS_UIEXTENSIONTARGETTYPE = "ability.want.params.uiExtensionType";
 static const std::string ABILITY_WANT_ELEMENT_NAME = "com.ohos.mediacontroller";
+static const std::string CLOSE_BY_PICKER_API_PARAM = "closeByPickerApi";
 
 std::map<std::string, std::pair<AVCastPickerHelperInnerImpl::OnEventHandlerType,
     AVCastPickerHelperInnerImpl::OffEventHandlerType>> AVCastPickerHelperInnerImpl::eventHandlers_ = {
@@ -121,6 +122,41 @@ static int32_t GetTaiheAVCastPickerOptions(const AVCastPickerOptions &in, TaiheA
     return OHOS::AVSession::AVSESSION_SUCCESS;
 }
 
+void AVCastPickerHelperInnerImpl::BuildPickerRequest(const TaiheAVCastPickerOptions& options,
+    OHOS::AAFwk::Want& request)
+{
+    std::string targetType = "sysPicker/mediaControl";
+    request.SetParam(ABILITY_WANT_PARAMS_UIEXTENSIONTARGETTYPE, targetType);
+    request.SetParam("isAVCastPickerHelper", true);
+    request.SetParam("AVCastPickerOptionsType", options.sessionType);
+    request.SetParam("AVCastPickerOptionsStyle", options.pickerStyle);
+    request.SetParam("AVCastPickerOptionsPositionX", options.menuPosition.x);
+    request.SetParam("AVCastPickerOptionsPositionY", options.menuPosition.y);
+    request.SetParam("AVCastPickerOptionsPositionW", options.menuPosition.width);
+    request.SetParam("AVCastPickerOptionsPositionH", options.menuPosition.height);
+    request.SetElementName(ABILITY_WANT_ELEMENT_NAME, "UIExtAbility");
+}
+
+int32_t AVCastPickerHelperInnerImpl::CreatePickerInternal(const TaiheAVCastPickerOptions& options)
+{
+    OHOS::AAFwk::Want request;
+    BuildPickerRequest(options, request);
+
+    PickerCallBack pickerCallBack;
+    auto callback = std::make_shared<ModalUICallback>(uiContent_, pickerCallBack);
+    if (callback == nullptr || uiContent_ == nullptr) {
+        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+            "native picker ui content is nullptr");
+        return -1;
+    }
+    OHOS::Ace::ModalUIExtensionCallbacks extensionCallback = CreateExtensionCallback(callback, this);
+    OHOS::Ace::ModalUIExtensionConfig config;
+    config.isProhibitBack = true;
+    int32_t sessionId = uiContent_->CreateModalUIExtension(request, extensionCallback, config);
+    callback->SetSessionId(sessionId);
+    return sessionId;
+}
+
 void AVCastPickerHelperInnerImpl::SelectSync(optional_view<AVCastPickerOptions> options)
 {
     TaiheAVCastPickerOptions taiheAVCastPickerOptions;
@@ -134,31 +170,7 @@ void AVCastPickerHelperInnerImpl::SelectSync(optional_view<AVCastPickerOptions> 
     } else {
         SLOGI("TaiheAVCastPickerOptions use default options");
     }
-
-    OHOS::AAFwk::Want request;
-    std::string targetType = "sysPicker/mediaControl";
-    request.SetParam(ABILITY_WANT_PARAMS_UIEXTENSIONTARGETTYPE, targetType);
-    request.SetParam("isAVCastPickerHelper", true);
-    request.SetParam("AVCastPickerOptionsType", taiheAVCastPickerOptions.sessionType);
-    request.SetParam("AVCastPickerOptionsStyle", taiheAVCastPickerOptions.pickerStyle);
-    request.SetParam("AVCastPickerOptionsPositionX", taiheAVCastPickerOptions.menuPosition.x);
-    request.SetParam("AVCastPickerOptionsPositionY", taiheAVCastPickerOptions.menuPosition.y);
-    request.SetParam("AVCastPickerOptionsPositionW", taiheAVCastPickerOptions.menuPosition.width);
-    request.SetParam("AVCastPickerOptionsPositionH", taiheAVCastPickerOptions.menuPosition.height);
-    request.SetElementName(ABILITY_WANT_ELEMENT_NAME, "UIExtAbility");
-
-    PickerCallBack pickerCallBack;
-    auto callback = std::make_shared<ModalUICallback>(uiContent_, pickerCallBack);
-    if (callback == nullptr || uiContent_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
-            "native picker ui content is nullptr");
-        return;
-    }
-    OHOS::Ace::ModalUIExtensionCallbacks extensionCallback = CreateExtensionCallback(callback, this);
-    OHOS::Ace::ModalUIExtensionConfig config;
-    config.isProhibitBack = true;
-    int32_t sessionId = uiContent_->CreateModalUIExtension(request, extensionCallback, config);
-    callback->SetSessionId(sessionId);
+    CreatePickerInternal(taiheAVCastPickerOptions);
 }
 
 int32_t AVCastPickerHelperInnerImpl::SelectForIdSync(optional_view<AVCastPickerOptions> options)
@@ -174,32 +186,7 @@ int32_t AVCastPickerHelperInnerImpl::SelectForIdSync(optional_view<AVCastPickerO
     } else {
         SLOGI("TaiheAVCastPickerOptions use default options");
     }
-
-    OHOS::AAFwk::Want request;
-    std::string targetType = "sysPicker/mediaControl";
-    request.SetParam(ABILITY_WANT_PARAMS_UIEXTENSIONTARGETTYPE, targetType);
-    request.SetParam("isAVCastPickerHelper", true);
-    request.SetParam("AVCastPickerOptionsType", taiheAVCastPickerOptions.sessionType);
-    request.SetParam("AVCastPickerOptionsStyle", taiheAVCastPickerOptions.pickerStyle);
-    request.SetParam("AVCastPickerOptionsPositionX", taiheAVCastPickerOptions.menuPosition.x);
-    request.SetParam("AVCastPickerOptionsPositionY", taiheAVCastPickerOptions.menuPosition.y);
-    request.SetParam("AVCastPickerOptionsPositionW", taiheAVCastPickerOptions.menuPosition.width);
-    request.SetParam("AVCastPickerOptionsPositionH", taiheAVCastPickerOptions.menuPosition.height);
-    request.SetElementName(ABILITY_WANT_ELEMENT_NAME, "UIExtAbility");
-
-    PickerCallBack pickerCallBack;
-    auto callback = std::make_shared<ModalUICallback>(uiContent_, pickerCallBack);
-    if (callback == nullptr || uiContent_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
-            "native picker ui content is nullptr");
-        return -1;
-    }
-    OHOS::Ace::ModalUIExtensionCallbacks extensionCallback = CreateExtensionCallback(callback, this);
-    OHOS::Ace::ModalUIExtensionConfig config;
-    config.isProhibitBack = true;
-    int32_t sessionId = uiContent_->CreateModalUIExtension(request, extensionCallback, config);
-    callback->SetSessionId(sessionId);
-    return sessionId;
+    return CreatePickerInternal(taiheAVCastPickerOptions);
 }
 
 void AVCastPickerHelperInnerImpl::CloseSync(optional_view<int32_t> pickerId)
@@ -217,28 +204,33 @@ void AVCastPickerHelperInnerImpl::CloseSync(optional_view<int32_t> pickerId)
 OHOS::Ace::ModalUIExtensionCallbacks AVCastPickerHelperInnerImpl::CreateExtensionCallback(
     const std::shared_ptr<ModalUICallback>& callback, AVCastPickerHelperInnerImpl* taihePicker)
 {
+    auto isValid = taihePicker->isValid_;
     return {
-        .onRelease = ([callback, taihePicker](auto arg) {
+        .onRelease = ([callback, taihePicker, isValid](auto arg) {
             callback->OnRelease(arg);
+            CHECK_AND_RETURN_LOG(isValid && *isValid, "AVCastPickerHelperInnerImpl is destroyed");
             taihePicker->RemoveProxy(callback->GetSessionId());
         }),
         .onResult = ([callback](auto arg1, auto arg2) { callback->OnResult(arg1, arg2); }),
-        .onReceive = ([callback, taihePicker](auto arg) {
+        .onReceive = ([callback, taihePicker, isValid](auto arg) {
             callback->OnReceive(arg);
+            CHECK_AND_RETURN_LOG(isValid && *isValid, "AVCastPickerHelperInnerImpl is destroyed");
             taihePicker->HandleEvent(EVENT_PICPKER_STATE_CHANGE, STATE_DISAPPEARING);
-            taihePicker->HandleEventForId(EVENT_PICKER_STATE_CHANGE_FOR_ID,
+            taihePicker->HandleEventForId(
                 callback->GetSessionId(), STATE_DISAPPEARING);
         }),
         .onError = ([callback](auto arg1, auto arg2, auto arg3) { callback->OnError(arg1, arg2, arg3); }),
-        .onRemoteReady = ([callback, taihePicker](auto arg) {
+        .onRemoteReady = ([callback, taihePicker, isValid](auto arg) {
             callback->OnRemoteReady(arg);
+            CHECK_AND_RETURN_LOG(isValid && *isValid, "AVCastPickerHelperInnerImpl is destroyed");
             taihePicker->StoreProxy(callback->GetSessionId(), arg);
             taihePicker->HandleEvent(EVENT_PICPKER_STATE_CHANGE, STATE_APPEARING);
-            taihePicker->HandleEventForId(EVENT_PICKER_STATE_CHANGE_FOR_ID,
+            taihePicker->HandleEventForId(
                 callback->GetSessionId(), STATE_APPEARING);
         }),
-        .onDestroy = ([callback, taihePicker]() {
+        .onDestroy = ([callback, taihePicker, isValid]() {
             callback->OnDestroy();
+            CHECK_AND_RETURN_LOG(isValid && *isValid, "AVCastPickerHelperInnerImpl is destroyed");
             taihePicker->RemoveProxy(callback->GetSessionId());
         }),
     };
@@ -274,9 +266,7 @@ int32_t AVCastPickerHelperInnerImpl::SendCloseData(int32_t pickerId)
         }
         proxy = it->second;
     }
-    OHOS::AAFwk::WantParams params;
-    params.SetParam("closeByPickerApi", OHOS::AAFwk::Boolean::Box(true));
-    proxy->SendData(params);
+    SendCloseDataToProxies({proxy});
     SLOGI("SendCloseData pickerId=%{public}d", pickerId);
     return OHOS::AVSession::AVSESSION_SUCCESS;
 }
@@ -316,7 +306,7 @@ void AVCastPickerHelperInnerImpl::SendCloseDataToProxies(
 {
     for (auto& proxy : proxies) {
         OHOS::AAFwk::WantParams params;
-        params.SetParam("closeByPickerApi", OHOS::AAFwk::Boolean::Box(true));
+        params.SetParam(CLOSE_BY_PICKER_API_PARAM, OHOS::AAFwk::Boolean::Box(true));
         proxy->SendData(params);
     }
 }
@@ -449,11 +439,9 @@ void AVCastPickerHelperInnerImpl::HandleEvent(int32_t event, uint32_t state)
 {
     SLOGI("HandleEvent called with event: %{public}d, state: %{public}u", event, state);
     AVCastPickerState stateTaihe = AVCastPickerState::key_t::STATE_DISAPPEARING;
-    if (state == STATE_DISAPPEARING) {
-        stateTaihe = AVCastPickerState::key_t::STATE_DISAPPEARING;
-    } else if (state == STATE_APPEARING) {
+    if (state == STATE_APPEARING) {
         stateTaihe = AVCastPickerState::key_t::STATE_APPEARING;
-    } else {
+    } else if (state != STATE_DISAPPEARING) {
         SLOGE("Invalid state: %{public}u", state);
         return;
     }
@@ -495,16 +483,13 @@ void AVCastPickerHelperInnerImpl::HandleEvent(int32_t event, TaiheFuncExecute ex
     }
 }
 
-void AVCastPickerHelperInnerImpl::HandleEventForId(int32_t event, int32_t pickerId, uint32_t state)
+void AVCastPickerHelperInnerImpl::HandleEventForId(int32_t pickerId, uint32_t state)
 {
-    CHECK_RETURN_VOID(event == EVENT_PICKER_STATE_CHANGE_FOR_ID, "invalid event for HandleEventForId");
-    SLOGI("HandleEventForId event=%{public}d pickerId=%{public}d, state=%{public}u", event, pickerId, state);
+    SLOGI("HandleEventForId pickerId=%{public}d, state=%{public}u", pickerId, state);
     AVCastPickerState stateTaihe = AVCastPickerState::key_t::STATE_DISAPPEARING;
-    if (state == STATE_DISAPPEARING) {
-        stateTaihe = AVCastPickerState::key_t::STATE_DISAPPEARING;
-    } else if (state == STATE_APPEARING) {
+    if (state == STATE_APPEARING) {
         stateTaihe = AVCastPickerState::key_t::STATE_APPEARING;
-    } else {
+    } else if (state != STATE_DISAPPEARING) {
         SLOGE("Invalid state: %{public}u", state);
         return;
     }
@@ -518,7 +503,7 @@ void AVCastPickerHelperInnerImpl::HandleEventForId(int32_t event, int32_t picker
         CHECK_RETURN_VOID(cacheCallback != nullptr, "cacheCallback is nullptr");
         (*cacheCallback)(data);
     };
-    HandleEvent(event, execute);
+    HandleEvent(EVENT_PICKER_STATE_CHANGE_FOR_ID, execute);
 }
 
 int32_t AVCastPickerHelperInnerImpl::AddCallback(int32_t event, std::shared_ptr<uintptr_t> &callback)
