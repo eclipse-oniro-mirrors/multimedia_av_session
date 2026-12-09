@@ -1413,15 +1413,32 @@ int32_t AVSessionService::ProcessSuperLauncherDisconnect(std::string deviceId, s
     CHECK_AND_RETURN_RET_LOG(!networkId.empty(), AVSESSION_ERROR, "get networkId empty");
     MigrateAVSessionManager::GetInstance().ReleaseRemoteSessionProxy(networkId,
         MigrateAVSessionManager::migrateSceneSuperLauncher);
-    std::lock_guard lockGuard(migrateProxyMapLock_);
-    SLOGI("ProcessSuperLauncherDisconnect networkId:%{public}s|%{public}d.",
-        AVSessionUtils::GetAnonySessionId(networkId).c_str(), static_cast<int>(migrateAVSessionProxyMap_.size()));
-    if (migrateAVSessionProxyMap_.find(networkId) != migrateAVSessionProxyMap_.end()) {
-        migrateAVSessionProxyMap_.erase(networkId);
-        PublishEvent(remoteMediaNone);
-    } else {
-        SLOGE("ProcessSuperLauncherDisconnect find networkId not exist");
+#ifdef CAR_FEATURE_ENABLE
+    int32_t proxyUserId = -1;
+#endif
+    {
+        std::lock_guard lockGuard(migrateProxyMapLock_);
+        SLOGI("ProcessSuperLauncherDisconnect networkId:%{public}s|%{public}d.",
+            AVSessionUtils::GetAnonySessionId(networkId).c_str(), static_cast<int>(migrateAVSessionProxyMap_.size()));
+        if (migrateAVSessionProxyMap_.find(networkId) != migrateAVSessionProxyMap_.end()) {
+#ifdef CAR_FEATURE_ENABLE
+            auto migrateAVSessionProxy =
+                std::static_pointer_cast<MigrateAVSessionProxy>(migrateAVSessionProxyMap_[networkId]);
+            if (migrateAVSessionProxy != nullptr) {
+                proxyUserId = migrateAVSessionProxy->GetUserId();
+            }
+#endif
+            migrateAVSessionProxyMap_.erase(networkId);
+            PublishEvent(remoteMediaNone);
+        } else {
+            SLOGE("ProcessSuperLauncherDisconnect find networkId not exist");
+        }
     }
+#ifdef CAR_FEATURE_ENABLE
+    if (proxyUserId > 0) {
+        GetUsersManager().UpdateSessionStackForAudioZone(proxyUserId);
+    }
+#endif
     return AVSESSION_SUCCESS;
 }
 

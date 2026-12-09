@@ -507,6 +507,7 @@ void AVSessionUsersManager::UpdateZoneToUseridMap(int32_t userId)
 {
     int32_t zoneId = GetZoneIdForUser(userId);
     SLOGI("UpdateZoneToUseridMap zoneId=%{public}d userId=%{public}d", zoneId, userId);
+    std::lock_guard lockGuard(audioZoneLock_);
     CleanupZoneToUseridMap(userId);
     if (zoneId > 0 || zoneId == DEFAULT_ZONE_ID) {
         auto& userIdList = zoneToUserid_[zoneId];
@@ -520,6 +521,7 @@ void AVSessionUsersManager::UpdateZoneToUseridMap(int32_t userId)
 
 void AVSessionUsersManager::CleanupZoneToUseridMap(int32_t userId)
 {
+    std::lock_guard lockGuard(audioZoneLock_);
     SLOGI("CleanupZoneToUseridMap userId=%{public}d", userId);
     for (auto zoneIter = zoneToUserid_.begin(); zoneIter != zoneToUserid_.end();) {
         zoneIter->second.erase(
@@ -541,6 +543,7 @@ std::vector<int32_t> AVSessionUsersManager::GetUsersInSameAudioZone(int32_t user
         return {};
     }
     SLOGI("GetUsersInSameAudioZone zoneId=%{public}d userId=%{public}d", zoneId, userId);
+    std::lock_guard lockGuard(audioZoneLock_);
     std::vector<int32_t> result;
     auto zoneIter = zoneToUserid_.find(zoneId);
     if (zoneIter != zoneToUserid_.end()) {
@@ -558,7 +561,7 @@ void AVSessionUsersManager::UpdateSessionStackForAudioZone(int32_t userId)
     }
     SLOGI("UpdateSessionStackForAudioZone zoneId=%{public}d userId=%{public}d", zoneId, userId);
     std::vector<std::pair<sptr<AVSessionItem>, int64_t>> sessionWithTime;
-    
+
     CollectLocalSessionsForAudioZone(zoneId, sessionWithTime);
     SLOGI("CollectLocalSessionsForAudioZone size=%{public}d", static_cast<int32_t>(sessionWithTime.size()));
     CollectDistributedSessionsForAudioZone(zoneId, sessionWithTime);
@@ -569,7 +572,6 @@ void AVSessionUsersManager::UpdateSessionStackForAudioZone(int32_t userId)
 
 void AVSessionUsersManager::HandleScreenMove(int32_t uid, int32_t srcUserId, int32_t dstUserId)
 {
-    std::lock_guard lockGuard(userLock_);
     SLOGI("HandleScreenMove uid=%{public}d srcUserId=%{public}d dstUserId=%{public}d", uid, srcUserId, dstUserId);
     if (srcUserId == dstUserId) {
         SLOGI("HandleScreenMove skip: srcUserId==dstUserId=%{public}d", srcUserId);
@@ -587,7 +589,7 @@ void AVSessionUsersManager::HandleScreenMove(int32_t uid, int32_t srcUserId, int
     }
     session->SetScreenUserId(dstUserId);
     SLOGI("HandleScreenMove done uid=%{public}d %{public}d->%{public}d zoneId=%{public}d",
-        uid, actualSrcUserId, dstUserId, GetZoneIdForUser(dstUserId));
+        uid, actualSrcUserId, dstUserId, dstZoneId);
     UpdateSessionStackForAudioZone(actualSrcUserId);
     UpdateSessionStackForAudioZone(dstUserId);
 }
@@ -602,7 +604,6 @@ void AVSessionUsersManager::AddSessionToVector(const sptr<AVSessionItem>& sessio
 void AVSessionUsersManager::CollectLocalSessionsForAudioZone(int32_t zoneId,
     std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime)
 {
-    std::lock_guard lockGuard(userLock_);
     auto allSessions = GetContainerFromAll().GetAllSessions();
     for (auto& session : allSessions) {
         if (session == nullptr) {
@@ -652,7 +653,7 @@ void AVSessionUsersManager::CollectDistributedSessionsForAudioZone(int32_t zoneI
         SLOGI("No migrate-in distributed sessions");
         return;
     }
-    std::lock_guard lockGuard(userLock_);
+    std::lock_guard lockGuard(audioZoneLock_);
     auto zoneIter = zoneToUserid_.find(zoneId);
     if (zoneIter == zoneToUserid_.end()) {
         return;
@@ -683,6 +684,7 @@ void AVSessionUsersManager::SortAndCacheSessionStack(int32_t zoneId,
         sessions.push_back(item.first);
     }
 
+    std::lock_guard lockGuard(audioZoneLock_);
     sessionStackMapForAudioZone_[zoneId] = sessions;
 }
 
@@ -694,6 +696,7 @@ std::vector<sptr<AVSessionItem>> AVSessionUsersManager::GetSessionStackForAudioZ
         return {};
     }
 
+    std::lock_guard lockGuard(audioZoneLock_);
     auto iter = sessionStackMapForAudioZone_.find(zoneId);
     if (iter != sessionStackMapForAudioZone_.end()) {
         SLOGI("GetSessionStackForAudioZone found zoneId=%{public}d with size=%{public}d",

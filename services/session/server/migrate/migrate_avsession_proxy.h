@@ -40,6 +40,7 @@ public:
     ~MigrateAVSessionProxy();
 
     void SetUserId(int32_t userId);
+    int32_t GetUserId() const;
     void OnConnectServer(const std::string &deviceId) override;
     void OnDisconnectServer(const std::string &deviceId) override;
     int32_t GetCharacteristic() override;

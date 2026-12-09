@@ -163,6 +163,7 @@ private:
     std::map<int32_t, std::map<pid_t, sptr<ISessionListener>>> sessionListenersMapByUserIdForAudioZone_;
     std::map<int32_t, std::vector<int32_t>> zoneToUserid_;
     std::map<int32_t, std::vector<sptr<AVSessionItem>>> sessionStackMapForAudioZone_;
+    std::recursive_mutex audioZoneLock_;
     static constexpr int32_t DEFAULT_ZONE_ID = -1;
 #endif
 
