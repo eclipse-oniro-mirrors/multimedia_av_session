@@ -1147,8 +1147,6 @@ export struct AVCastPicker {
         (!this.brandColor ? $r('sys.color.font_emphasize') : this.brandColor) : $r('sys.color.font_primary')) :
         (this.configurationColorMode !== ConfigurationColorMode.COLOR_MODE_DARK ?
         $r('sys.color.font_primary') : $r('sys.color.font_secondary')))
-      .textOverflow({ overflow: TextOverflow.Ellipsis })
-      .maxLines(2)
       .wordBreak(WordBreak.BREAK_WORD)
       .maxFontScale(this.maxFontSizeScale)
       .direction(this.isRTL ? Direction.Rtl : Direction.Ltr)
@@ -1329,9 +1327,9 @@ export struct AVCastPicker {
               .width(this.isPc ? 254 : 144)
               .padding({
                 left: 8,
-                top: this.isPc ? 11 : (item.isHiPlay ? 7 : 17),
+                top: this.isPc ? 11 : (item.isHiPlay ? 7 : 12),
                 right: 8,
-                bottom: this.isPc ? 11 : (item.isHiPlay ? 7 : 17),
+                bottom: this.isPc ? 11 : (item.isHiPlay ? 7 : 12),
               })
             }
             .alignItems(VerticalAlign.Center)
