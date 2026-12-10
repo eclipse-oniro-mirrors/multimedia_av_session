@@ -78,6 +78,11 @@ void MigrateAVSessionProxy::SetUserId(int32_t userId)
     userId_ = userId;
 }
 
+int32_t MigrateAVSessionProxy::GetUserId() const
+{
+    return userId_;
+}
+
 bool MigrateAVSessionProxy::UseSendMessageForConnect() const
 {
     return isDualFrameMode_;

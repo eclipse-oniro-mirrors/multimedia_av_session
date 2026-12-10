@@ -259,7 +259,7 @@ public:
 
     void HandleSessionRelease(std::string sessionId, bool continuePlay = false);
 
-    void HandleSessionReleaseInner();
+    void HandleSessionReleaseInner(int32_t userId);
 
     void RemoveControllersNoLock(const std::list<sptr<AVControllerItem>>& controllers);
 
@@ -984,11 +984,6 @@ private:
 
     std::map<int32_t, int32_t> desktopLyricAbilityStateMap_;
     std::mutex desktopLyricAbilityStateMutex_;
-
-#ifdef CAR_FEATURE_ENABLE
-    std::map<int32_t, int32_t> displayIdToUserIdCache_;
-    std::mutex displayIdToUserIdMutex_;
-#endif
 
     const int32_t ONE_CLICK = 1;
     const int32_t DOUBLE_CLICK = 2;

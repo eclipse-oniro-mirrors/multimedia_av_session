@@ -2035,37 +2035,16 @@ static HWTEST_F(AVSessionServiceTestExt, GetUserIdByDisplayId001, TestSize.Level
 
 /**
  * @tc.name: GetUserIdByDisplayId002
- * @tc.desc: Test GetUserIdByDisplayId with valid displayId (0), should return userId and cache it
+ * @tc.desc: Test GetUserIdByDisplayId with valid displayId (0), should return userId
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */
 static HWTEST_F(AVSessionServiceTestExt, GetUserIdByDisplayId002, TestSize.Level1)
 {
     CHECK_AND_RETURN(g_AVSessionService != nullptr);
-    g_AVSessionService->displayIdToUserIdCache_.clear();
     int32_t displayId = 0;
     int32_t userId = g_AVSessionService->GetUserIdByDisplayId(displayId);
     EXPECT_GT(userId, 0);
-    auto it = g_AVSessionService->displayIdToUserIdCache_.find(displayId);
-    EXPECT_TRUE(it != g_AVSessionService->displayIdToUserIdCache_.end());
-    EXPECT_EQ(it->second, userId);
-}
-
-/**
- * @tc.name: GetUserIdByDisplayId003
- * @tc.desc: Test GetUserIdByDisplayId cache hit, second call should return cached value
- * @tc.type: FUNC
- * @tc.require: #I5Y4MZ
- */
-static HWTEST_F(AVSessionServiceTestExt, GetUserIdByDisplayId003, TestSize.Level1)
-{
-    CHECK_AND_RETURN(g_AVSessionService != nullptr);
-    g_AVSessionService->displayIdToUserIdCache_.clear();
-    int32_t displayId = 1;
-    int32_t cachedUserId = 200;
-    g_AVSessionService->displayIdToUserIdCache_[displayId] = cachedUserId;
-    int32_t userId = g_AVSessionService->GetUserIdByDisplayId(displayId);
-    EXPECT_EQ(userId, cachedUserId);
 }
 #endif
 

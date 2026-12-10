@@ -1091,8 +1091,7 @@ void AVSessionService::RefreshFocusSessionSort(sptr<AVSessionItem> &session)
 {
     std::lock_guard sortFileLockGuard(sessionFileLock_);
     std::string oldSortContent;
-    if (!LoadStringFromFileEx(GetAVSortDirWithUserId(
-        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
+    if (!LoadStringFromFileEx(GetAVSortDirWithUserId(session->GetUserId()),
         oldSortContent)) {
         SLOGE("LoadStringFromFileEx failed when refresh focus session sort!");
         return;
@@ -1127,8 +1126,7 @@ void AVSessionService::RefreshFocusSessionSort(sptr<AVSessionItem> &session)
         InsertSessionItemToCJSON(session, valuesArray);
     }
     std::string newSortContentStr = DoCJSONArrayTransformToString(valuesArray);
-    if (!SaveStringToFileEx(GetAVSortDirWithUserId(
-        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
+    if (!SaveStringToFileEx(GetAVSortDirWithUserId(session->GetUserId()),
         newSortContentStr)) {
         SLOGE("SaveStringToFileEx failed when refresh focus session sort!");
     }
@@ -1551,13 +1549,16 @@ void AVSessionService::NotifySessionCreate(const AVSessionDescriptor& descriptor
         }
     }
 #ifdef CAR_FEATURE_ENABLE
-    auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
-    auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
-    CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
-        "NotifySessionCreate no listeners for user:%{public}d", descriptor.userId_);
-    for (const auto& [pid, listener] : listenersForUserIt->second) {
-        if (listener != nullptr) {
-            listener->OnSessionCreate(descriptor);
+    {
+        std::lock_guard sessionListenersLockGuard(sessionListenersLock_);
+        auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
+        auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
+        CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
+            "NotifySessionCreate no listeners for user:%{public}d", descriptor.userId_);
+        for (const auto& [pid, listener] : listenersForUserIt->second) {
+            if (listener != nullptr) {
+                listener->OnSessionCreate(descriptor);
+            }
         }
     }
 #endif
@@ -1600,12 +1601,15 @@ void AVSessionService::NotifySessionRelease(const AVSessionDescriptor& descripto
         }
     }
 #ifdef CAR_FEATURE_ENABLE
-    auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
-    auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
-    CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
-        "NotifySessionRelease no listeners for user:%{public}d", descriptor.userId_);
-    for (const auto& [pid, listener] : listenersForUserIt->second) {
-        if (listener != nullptr) listener->OnSessionRelease(descriptor);
+    {
+        std::lock_guard sessionListenersLockGuard(sessionListenersLock_);
+        auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
+        auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
+        CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
+            "NotifySessionRelease no listeners for user:%{public}d", descriptor.userId_);
+        for (const auto& [pid, listener] : listenersForUserIt->second) {
+            if (listener != nullptr) listener->OnSessionRelease(descriptor);
+        }
     }
 #endif
 }
@@ -1641,13 +1645,16 @@ void AVSessionService::NotifyTopSessionChanged(const AVSessionDescriptor& descri
         }
     }
 #ifdef CAR_FEATURE_ENABLE
-    auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
-    auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
-    CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
-        "NotifyTopSessionChange no listeners for user:%{public}d", descriptor.userId_);
-    for (const auto& [pid, listener] : listenersForUserIt->second) {
-        if (listener != nullptr) {
-            listener->OnTopSessionChange(descriptor);
+    {
+        std::lock_guard sessionListenersLockGuard(sessionListenersLock_);
+        auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
+        auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(descriptor.userId_);
+        CHECK_AND_RETURN_LOG(listenersForUserIt != listenersMapByUserIdForAudioZone.end(),
+            "NotifyTopSessionChange no listeners for user:%{public}d", descriptor.userId_);
+        for (const auto& [pid, listener] : listenersForUserIt->second) {
+            if (listener != nullptr) {
+                listener->OnTopSessionChange(descriptor);
+            }
         }
     }
 #endif
@@ -2474,8 +2481,9 @@ bool AVSessionService::InsertSessionItemToCJSONAndPrint(const std::string& tag, 
         return false;
     }
     std::string newSortContentStr = DoCJSONArrayTransformToString(valuesArray);
-    if (!SaveStringToFileEx(GetAVSortDirWithUserId(
-        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
+    int32_t sortUserId = (session != nullptr) ? session->GetUserId() :
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
+    if (!SaveStringToFileEx(GetAVSortDirWithUserId(sortUserId),
         newSortContentStr)) {
         SLOGE("SaveStringToFileEx failed when refresh focus session sort!");
     }
@@ -2507,8 +2515,14 @@ void AVSessionService::SaveSessionInfoInFile(const std::string& tag, const std::
     SLOGI("refresh sort when session created, bundleName=%{public}s", (elementName.GetBundleName()).c_str());
     std::string oldSortContent;
 
-    if (LoadStringFromFileEx(GetAVSortDirWithUserId(
-        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()))),
+#ifdef CAR_FEATURE_ENABLE
+    sptr<AVSessionItem> session = GetUsersManager().GetContainerFromAll().GetSessionById(sessionId);
+#else
+    sptr<AVSessionItem> session = GetContainer().GetSessionById(sessionId);
+#endif
+    int32_t sortUserId = (session != nullptr) ? session->GetUserId() :
+        GetUserIdFromCallingUid(static_cast<int32_t>(IPCSkeleton::GetCallingAppUid()));
+    if (LoadStringFromFileEx(GetAVSortDirWithUserId(sortUserId),
         oldSortContent)) {
         cJSON* valuesArray = cJSON_Parse(oldSortContent.c_str());
         CHECK_AND_RETURN_LOG(valuesArray != nullptr, "parse json get nullptr");
@@ -2519,11 +2533,6 @@ void AVSessionService::SaveSessionInfoInFile(const std::string& tag, const std::
             CHECK_AND_RETURN_LOG(valuesArray != nullptr, "create array json fail");
         }
         std::string bundleName = elementName.GetBundleName();
-#ifdef CAR_FEATURE_ENABLE
-        sptr<AVSessionItem> session = GetUsersManager().GetContainerFromAll().GetSessionById(sessionId);
-#else
-        sptr<AVSessionItem> session = GetContainer().GetSessionById(sessionId);
-#endif
         if ((session != nullptr) && (session->GetAppIndex() != 0)) {
             bundleName = bundleName + "_" + std::to_string(session->GetAppIndex());
         }
@@ -3674,28 +3683,12 @@ int32_t AVSessionService::SendSystemAVKeyEvent(const MMI::KeyEvent& keyEvent, co
 #ifdef CAR_FEATURE_ENABLE
 int32_t AVSessionService::GetUserIdByDisplayId(int32_t displayId)
 {
-    if (displayId < 0) {
-        SLOGI("GetUserIdByDisplayId invalid displayId, use default userId=%{public}d", defaultUserId);
-        return defaultUserId;
-    }
-    {
-        std::lock_guard<std::mutex> lockGuard(displayIdToUserIdMutex_);
-        auto it = displayIdToUserIdCache_.find(displayId);
-        if (it != displayIdToUserIdCache_.end()) {
-            SLOGI("GetUserIdByDisplayId cache hit displayId=%{public}d userId=%{public}d", displayId, it->second);
-            return it->second;
-        }
-    }
     int32_t userId = defaultUserId;
     auto ret = OHOS::AccountSA::OsAccountManager::GetForegroundOsAccountLocalId(displayId, userId);
     if (ret != 0 || userId <= 0) {
         SLOGW("GetForegroundOsAccountLocalId failed displayId=%{public}d ret=%{public}d userId=%{public}d",
             displayId, static_cast<int32_t>(ret), userId);
-        userId = defaultUserId;
-    }
-    {
-        std::lock_guard<std::mutex> lockGuard(displayIdToUserIdMutex_);
-        displayIdToUserIdCache_[displayId] = userId;
+        return defaultUserId;
     }
     SLOGI("GetUserIdByDisplayId displayId=%{public}d userId=%{public}d", displayId, userId);
     return userId;
@@ -3711,7 +3704,6 @@ sptr<AVSessionItem> AVSessionService::GetTopSessionForUser(int32_t userId)
 #ifdef CAR_FEATURE_ENABLE
     std::vector<sptr<AVSessionItem>> sessions;
     if (userId > 0) {
-        std::lock_guard frontLockGuard(sessionFrontLock_);
         GetUsersManager().UpdateSessionStackForAudioZone(userId);
         sessions = GetUsersManager().GetSessionStackForAudioZone(userId);
     }
@@ -4224,13 +4216,13 @@ void AVSessionService::HandleTopSessionRelease(int32_t userId, sptr<AVSessionIte
 void AVSessionService::HandleSessionRelease(std::string sessionId, bool continuePlay)
 {
     std::list<sptr<AVControllerItem>> controllersToDestroy;
+    int32_t userId = GetUsersManager().GetCurrentUserId();
     {
         std::lock_guard lockGuard(sessionServiceLock_);
         std::lock_guard frontLockGuard(sessionFrontLock_);
         sptr<AVSessionItem> sessionItem = GetUsersManager().GetContainerFromAll().GetSessionById(sessionId);
         CHECK_AND_RETURN_LOG(sessionItem != nullptr, "Session item is nullptr");
-        int32_t userId = sessionItem->GetUserId() <= 0 ? GetUsersManager().GetCurrentUserId() :
-            sessionItem->GetUserId();
+        userId = sessionItem->GetUserId() <= 0 ? userId : sessionItem->GetUserId();
         HILOG_COMM_INFO("HandleSessionRelease, sessionId=%{public}s, bundleName=%{public}s",
             AVSessionUtils::GetAnonySessionId(sessionId).c_str(), sessionItem->GetBundleName().c_str());
 #ifdef ENABLE_AVSESSION_SYSEVENT_CONTROL
@@ -4272,7 +4264,7 @@ void AVSessionService::HandleSessionRelease(std::string sessionId, bool continue
         SetCriticalWhenRelease(sessionItem);
         RemoveControllersNoLock(controllersToDestroy);
     }
-    HandleSessionReleaseInner();
+    HandleSessionReleaseInner(userId);
 }
 
 void AVSessionService::SetCriticalWhenRelease(sptr<AVSessionItem> sessionItem)
@@ -4290,8 +4282,11 @@ void AVSessionService::SetCriticalWhenRelease(sptr<AVSessionItem> sessionItem)
     }
 }
 
-void AVSessionService::HandleSessionReleaseInner()
+void AVSessionService::HandleSessionReleaseInner(int32_t userId)
 {
+#ifdef CAR_FEATURE_ENABLE
+    GetUsersManager().UpdateSessionStackForAudioZone(userId);
+#endif
 #ifdef START_STOP_ON_DEMAND_ENABLE
     if (GetUsersManager().GetContainerFromAll().GetAllSessions().size() == 0) {
         PublishEvent(mediaPlayStateFalse);
@@ -5474,9 +5469,6 @@ void AVSessionService::NotifyRemoteDistributedSessionControllersChanged(
     }
     SLOGI("NotifyRemoteDistributedSessionControllersChanged size: %{public}zu|%{public}zu",
           sessionControllers.size(), allUserList.size());
-#ifdef CAR_FEATURE_ENABLE
-    auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
-#endif
     for (const auto& [userId, listenerMap] : userListenerMaps) {
         for (const auto& [pid, listener] : listenerMap) {
             CHECK_AND_CONTINUE(listener != nullptr);
@@ -5484,12 +5476,16 @@ void AVSessionService::NotifyRemoteDistributedSessionControllersChanged(
             listener->OnRemoteDistributedSessionChange(sessionControllers);
         }
 #ifdef CAR_FEATURE_ENABLE
-        auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(userId);
-        CHECK_AND_CONTINUE(listenersForUserIt != listenersMapByUserIdForAudioZone.end());
-        for (const auto& [pid, listener] : listenersForUserIt->second) {
-            CHECK_AND_CONTINUE(listener != nullptr);
-            AVSESSION_TRACE_SYNC_START("AVSessionService::OnRemoteDistributedSessionChange");
-            listener->OnRemoteDistributedSessionChange(sessionControllers);
+        {
+            std::lock_guard sessionListenersLockGuard(sessionListenersLock_);
+            auto& listenersMapByUserIdForAudioZone = GetUsersManager().GetSessionListenersMapForAudioZone();
+            auto listenersForUserIt = listenersMapByUserIdForAudioZone.find(userId);
+            CHECK_AND_CONTINUE(listenersForUserIt != listenersMapByUserIdForAudioZone.end());
+            for (const auto& [pid, listener] : listenersForUserIt->second) {
+                CHECK_AND_CONTINUE(listener != nullptr);
+                AVSESSION_TRACE_SYNC_START("AVSessionService::OnRemoteDistributedSessionChange");
+                listener->OnRemoteDistributedSessionChange(sessionControllers);
+            }
         }
 #endif
     }
@@ -5773,8 +5769,7 @@ int32_t AVSessionService::GetSessionDescriptorsForAudioZone(int32_t userId,
 {
     CHECK_AND_RETURN_RET_LOG(userId > 0, AVSESSION_ERROR,
         "GetSessionDescriptorsForAudioZone invalid userId=%{public}d", userId);
-    
-    std::lock_guard frontLockGuard(sessionFrontLock_);
+
     GetUsersManager().UpdateSessionStackForAudioZone(userId);
     std::vector<AVSessionDescriptor> zoneDescriptors = GetUsersManager().GetSessionDescriptorForAudioZone(userId);
     for (const auto& desc : zoneDescriptors) {
