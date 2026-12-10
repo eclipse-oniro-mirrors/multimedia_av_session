@@ -246,6 +246,7 @@ int32_t AVSessionUsersManager::UpdateSessionForUserChange(int32_t oldUserId, int
 
     GetContainerFromUser(oldUserId).RemoveSession(sessionId);
     GetContainerFromAll().RemoveSession(sessionId);
+
 #ifdef CAR_FEATURE_ENABLE
     int32_t oldScreenUserId = item->GetScreenUserId();
 #endif
