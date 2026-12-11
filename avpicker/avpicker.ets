@@ -387,6 +387,7 @@ export struct AVCastPicker {
   @State deviceModelType: string = '';
   @State isHdsThin: boolean = false;
   @State isIndependent: boolean = true;
+  @State loadingColor: string = '';
   private static currentPickerCount: number = 0;
 
   aboutToAppear(): void {
@@ -1705,6 +1706,11 @@ export struct AVCastPicker {
             console.info(TAG, `isHdsThin : ${JSON.stringify(data['isHdsThin'])}`);
             this.isHdsThin = data['isHdsThin'] as boolean;
           }
+
+          if (data['loadingColor'] !== undefined) {
+            console.info(TAG, `loadingColor : ${JSON.stringify(data['loadingColor'])}`);
+            this.loadingColor = data['loadingColor'] as string;
+          }
         })
         .size({ width: '100%', height: '100%' })
         .bindMenu(
@@ -1864,12 +1870,12 @@ export struct AVCastPicker {
   }
 
   private getLoadingColor() {
-    console.info(TAG, `loading activeColor: ${this.activeColor}`);
-    if (this.activeColor === 'activeLightColor') {
-      return '#99FFFFFF';
+    if (this.activeColor === 'liveCardLoadingColor' || this.isHdsThin) {
+      return '#FFFFFFFF';
     }
-    if (this.activeColor === 'activeDarkColor') {
-      return '#99000000';
+    console.info(TAG, `customer loading color: ${this.loadingColor}`);
+    if (this.loadingColor) {
+      return this.loadingColor;
     }
     return $r('sys.color.icon_secondary');
   }
@@ -1880,7 +1886,7 @@ export struct AVCastPicker {
       Column() {
         if (this.isShowLoadingProgress) {
           LoadingProgress()
-            .color(this.activeColor === 'liveCardLoadingColor' || this.isHdsThin ? '#FFFFFFFF' : $r('sys.color.icon_secondary'))
+            .color(this.getLoadingColor())
             .width('20vp')
             .height('20vp')
         } else {

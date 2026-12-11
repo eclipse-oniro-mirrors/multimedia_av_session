@@ -221,6 +221,7 @@ export class AVCastPicker extends ViewPU {
         this.__hasReceivedDeviceList = new ObservedPropertySimplePU(false, this, 'hasReceivedDeviceList');
         this.__deviceModelType = new ObservedPropertySimplePU('', this, 'deviceModelType');
         this.__isHdsThin = new ObservedPropertySimplePU(false, this, 'isHdsThin');
+        this.__loadingColor = new ObservedPropertySimplePU('', this, 'loadingColor');
         this.__isIndependent = new ObservedPropertySimplePU(true, this, 'isIndependent');
         this.setInitiallyProvidedValue(e11);
         this.declareWatch('isMenuShow', this.MenuStateChange);
@@ -403,6 +404,9 @@ export class AVCastPicker extends ViewPU {
         if (c11.isHdsThin !== undefined) {
             this.isHdsThin = c11.isHdsThin;
         }
+        if (c11.loadingColor !== undefined) {
+            this.loadingColor = c11.loadingColor;
+        }
         if (c11.isIndependent !== undefined) {
             this.isIndependent = c11.isIndependent;
         }
@@ -460,6 +464,11 @@ export class AVCastPicker extends ViewPU {
         this.__hasReceivedDeviceList.purgeDependencyOnElmtId(a11);
         this.__deviceModelType.purgeDependencyOnElmtId(a11);
         this.__isHdsThin.purgeDependencyOnElmtId(a11);
+        this.dependencyExtend(a11);
+    }
+
+    dependencyExtend(a11) {
+        this.__loadingColor.purgeDependencyOnElmtId(a11);
         this.__isIndependent.purgeDependencyOnElmtId(a11);
     }
 
@@ -512,6 +521,7 @@ export class AVCastPicker extends ViewPU {
         this.__hasReceivedDeviceList.aboutToBeDeleted();
         this.__deviceModelType.aboutToBeDeleted();
         this.__isHdsThin.aboutToBeDeleted();
+        this.__loadingColor.aboutToBeDeleted();
         this.__isIndependent.aboutToBeDeleted();
         SubscriberManager.Get().delete(this.id__());
         this.aboutToBeDeletedInternal();
@@ -897,6 +907,14 @@ export class AVCastPicker extends ViewPU {
 
     set isHdsThin(h1) {
         this.__isHdsThin.set(h1);
+    }
+    
+    get loadingColor() {
+        return this.__loadingColor.get();
+    }
+
+    set loadingColor(h1) {
+        this.__loadingColor.set(h1);
     }
 
     get isIndependent() {
@@ -2721,6 +2739,10 @@ export class AVCastPicker extends ViewPU {
                     console.info(TAG, `isHdsThin : ${l8.isHdsThin}`);
                     this.isHdsThin = l8.isHdsThin;
                 }
+                if (l8.loadingColor !== undefined) {
+                    console.info(TAG, `loadingColor : ${l8.loadingColor}`);
+                    this.loadingColor = l8.loadingColor;
+                }
             });
             UIExtensionComponent.size({ width: '100%', height: '100%' });
             UIExtensionComponent.bindMenu(this.isMenuShow && this.hasReceivedDeviceList, { builder: () => {
@@ -2809,12 +2831,12 @@ export class AVCastPicker extends ViewPU {
     }
 
     getLoadingColor() {
-        console.info(TAG, `loading activeColor: ${this.activeColor}`);
-        if (this.activeColor === 'activeLightColor') {
-            return '#99FFFFFF';
+        if (this.activeColor === 'liveCardLoadingColor' || this.isHdsThin) {
+            return '#FFFFFFFF';
         }
-        if (this.activeColor === 'activeDarkColor') {
-            return '#99000000';
+        console.info(TAG, `customer loading color: ${this.loadingColor}`);
+        if (this.loadingColor) {
+            return this.loadingColor;
         }
         return {'id': -1, 'type': 10001, params: ['sys.color.icon_secondary'],
             'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'};
@@ -2838,10 +2860,7 @@ export class AVCastPicker extends ViewPU {
                 this.ifElseBranchUpdateFunction(0, () => {
                     this.observeComponentCreation2((c7, s7) => {
                         LoadingProgress.create();
-                        LoadingProgress.color(this.activeColor === 'liveCardLoadingColor' || this.isHdsThin
-                            ? '#FFFFFFFF'
-                            : {'id': -1, 'type': 10001, params: ['sys.color.icon_secondary'],
-                            'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'});
+                        LoadingProgress.color(this.getLoadingColor());
                         LoadingProgress.width('20vp');
                         LoadingProgress.height('20vp');
                     }, LoadingProgress);
