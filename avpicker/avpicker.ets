@@ -1918,6 +1918,9 @@ export struct AVCastPicker {
     }
     .width(this.isPc? 326 : 216)
     .borderRadius(this.isPc ? 8 : 20)
+    .onTouch((event?: TouchEvent) => {
+      event?.stopPropagation();
+    })
   }
 }
 

@@ -2888,6 +2888,9 @@ export class AVCastPicker extends ViewPU {
             Column.create();
             Column.width(this.isPc ? 326 : 216);
             Column.borderRadius(this.isPc ? 8 : 20);
+            Column.onTouch((event) => {
+                event?.stopPropagation();
+            });
         }, Column);
         this.HomeMusicSystemTitleBuilder.bind(this)();
         this.HomeMusicSystemRoomListBuilder.bind(this)(true);
