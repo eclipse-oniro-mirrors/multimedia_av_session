@@ -819,6 +819,7 @@ static HWTEST_F(PcmCastSessionTest, PcmCastSessionHandleTimerByCastState002, Tes
     pcmCastSession->scheduleTask_ = nullptr;
     pcmCastSession->HandleTimerByCastState(static_cast<int32_t>(CastEngine::DeviceState::CONNECTED));
     EXPECT_NE(pcmCastSession->scheduleTask_, nullptr);
+    pcmCastSession->scheduleTask_->timerInfo_->OnTrigger();
     pcmCastSession->HandleTimerByCastStateForScreen(static_cast<int32_t>(CastEngine::DeviceState::STREAM));
     EXPECT_NE(pcmCastSession->scheduleTask_, nullptr);
     pcmCastSession->HandleTimerByCastStateForScreen(static_cast<int32_t>(CastEngine::DeviceState::PLAYING));
