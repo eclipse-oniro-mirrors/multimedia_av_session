@@ -128,7 +128,7 @@ int32_t AVCastZoneVolumeProxy::Bind(int64_t castHandle, const DeviceInfo& device
         return AVSESSION_ERROR;
     }
 
-    AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(zoneInfo.castDeviceDescriptor, true);
+    AudioAdapter::GetInstance().SetAudioZonePlayState(zoneInfo.zoneId, true);
     // One-shot initial sync with the cast volume and status read at registration
     if (zoneInfo.hasInitialCastState) {
         SyncVolumeFromCastState(zoneInfo.castPlaybackState);
@@ -252,14 +252,14 @@ void AVCastZoneVolumeProxy::SetCastDeviceDescriptor(std::shared_ptr<AudioStandar
 void AVCastZoneVolumeProxy::SyncStreamStatusFromCastState(const AVPlaybackState& state)
 {
     int32_t castState = state.GetState();
-    bool isActive = castState == AVPlaybackState::PLAYBACK_STATE_PLAY;
-    if (!isActive && castState != AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+    bool isPlaying = castState == AVPlaybackState::PLAYBACK_STATE_PLAY;
+    if (!isPlaying && castState != AVPlaybackState::PLAYBACK_STATE_PAUSE) {
         SLOGD("not a play/pause broadcast state=%{public}d", castState);
         return;
     }
-    CHECK_AND_RETURN_LOG(castDeviceDescriptor_ != nullptr, "no cast device descriptor, skip stream status sync");
-    int32_t ret = AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(castDeviceDescriptor_, isActive);
-    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "SetStreamStatusForFakeDevice failed ret=%{public}d", ret);
+    CHECK_AND_RETURN_LOG(zoneId_.load() > 0, "cast volume zone is not registered, skip play state sync");
+    int32_t ret = AudioAdapter::GetInstance().SetAudioZonePlayState(zoneId_.load(), isPlaying);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "SetAudioZonePlayState failed ret=%{public}d", ret);
 }
 
 void AVCastZoneVolumeProxy::UnbindCastController()

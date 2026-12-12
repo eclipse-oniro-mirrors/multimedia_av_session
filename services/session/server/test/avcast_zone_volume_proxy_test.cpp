@@ -588,16 +588,16 @@ static HWTEST(AVCastZoneVolumeProxyTest, GetMaxCastVolume003, TestSize.Level0)
 /**
  * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
  * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
- * @tc.desc  : Play/pause state broadcasts (no maxCastVolume extras) reach the stream status
- *             sync without touching the volume path: no cast command is sent and the last
- *             known degree stays untouched.
+ * @tc.desc  : Play/pause state broadcasts (no maxCastVolume extras) with a registered zone reach
+ *             the play state sync without touching the volume path: no cast command is sent and
+ *             the last known degree stays untouched.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_PlayPauseCallback001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
     controller->autoReply_ = false;
-    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetZoneInfo(1, 100);
     proxy->SetCastController(controller);
     ASSERT_NE(controller->registeredListener_, nullptr);
     AVPlaybackState state;
@@ -610,12 +610,12 @@ static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_PlayPauseCallback001, 
 }
 
 /**
- * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
- * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
- * @tc.desc  : State broadcasts before the cast device descriptor is set are skipped without
+ * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_NoZone_Skip001
+ * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_NoZone_Skip001
+ * @tc.desc  : State broadcasts before the cast audio zone is registered are skipped without
  *             side effects on the volume path.
  */
-static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_NoDescriptor_Skip001, TestSize.Level0)
+static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_NoZone_Skip001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
@@ -640,7 +640,7 @@ static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_ProgressBroadcast_Filt
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
     controller->autoReply_ = false;
-    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetZoneInfo(1, 100);
     proxy->SetCastController(controller);
     ASSERT_NE(controller->registeredListener_, nullptr);
     AVPlaybackState state; // per-second progress broadcast: state stays INITIAL, duration only

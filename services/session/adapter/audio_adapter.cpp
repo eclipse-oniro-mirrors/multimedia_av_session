@@ -312,21 +312,20 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
     descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
+    descriptor->volumeBehavior_.isVolumeControlDisabled = true;
     SLOGI("CreateCastDeviceDescriptor dmDeviceType=%{public}d initVolume=%{public}d",
         remoteDeviceType, controlInitVolume);
     return descriptor;
 }
 
-int32_t AudioAdapter::SetStreamStatusForFakeDevice(const std::shared_ptr<AudioDeviceDescriptor>& deviceDesc,
-    bool isActive)
+int32_t AudioAdapter::SetAudioZonePlayState(int32_t zoneId, bool isPlaying)
 {
-    SLOGI("SetStreamStatusForFakeDevice isActive=%{public}d", isActive);
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, AVSESSION_ERROR, "deviceDesc is nullptr");
+    SLOGI("SetAudioZonePlayState zoneId=%{public}d isPlaying=%{public}d", zoneId, isPlaying);
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
         "AudioSystemManager::GetInstance nullptr");
-    auto ret = systemManager->SetStreamStatusForFakeDevice(deviceDesc, isActive);
-    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetStreamStatusForFakeDevice failed");
+    auto ret = systemManager->SetAudioZonePlayState(zoneId, isPlaying);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetAudioZonePlayState failed");
     return AVSESSION_SUCCESS;
 }
 

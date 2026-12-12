@@ -212,17 +212,18 @@ public:
     void SetZoneInfo(int32_t zoneId, int32_t uid);
 
     /**
-     * @brief keeps the cast virtual device used to report stream status to audio_framework,
-     *        set before the cast controller is bound so callbacks never see a missing device.
+     * @brief keeps the cast virtual device used to unbind the device from the audio zone,
+     *        set before the cast controller is bound so Unbind never sees a missing device.
      * @param { shared_ptr<AudioDeviceDescriptor> } deviceDesc - The cast virtual device descriptor.
      */
     void SetCastDeviceDescriptor(std::shared_ptr<AudioStandard::AudioDeviceDescriptor> deviceDesc);
 
     /**
-     * @brief reports the cast playing status to audio_framework through SetStreamStatusForFakeDevice,
-     *        shared by the sink listener callback and the registration-time initial sync; only real
-     *        play/pause broadcasts drive the sync, per-second progress broadcasts carry the default
-     *        INITIAL state and are filtered.
+     * @brief reports the cast playing status to audio_framework through SetAudioZonePlayState with
+     *        the registered zone id, shared by the sink listener callback and the registration-time
+     *        initial sync; only real play/pause broadcasts drive the sync, per-second progress
+     *        broadcasts carry the default INITIAL state and are filtered; broadcasts before the
+     *        zone is registered are skipped.
      * @param { AVPlaybackState } state - The cast playback state.
      */
     void SyncStreamStatusFromCastState(const AVPlaybackState& state);
