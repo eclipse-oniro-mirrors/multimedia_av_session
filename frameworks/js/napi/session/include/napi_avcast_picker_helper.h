@@ -127,7 +127,9 @@ private:
 
     template<typename T>
     void HandleEvent(int32_t event, std::string callBackName, const T& param);
-    void HandleEventForId(int32_t event, int32_t pickerId, std::string callBackName, uint32_t state);
+    void HandleEventForId(int32_t pickerId, std::string callBackName, uint32_t state);
+    template<typename ParamSetter>
+    void HandleEventInner(int32_t event, std::string callBackName, ParamSetter&& paramSetter);
     
     std::mutex lock_;
     std::shared_ptr<NapiAsyncCallback> asyncCallback_;

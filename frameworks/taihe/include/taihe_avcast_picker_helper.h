@@ -114,6 +114,8 @@ private:
 
     static OHOS::Ace::ModalUIExtensionCallbacks CreateExtensionCallback(
         const std::shared_ptr<ModalUICallback>& callback, AVCastPickerHelperInnerImpl* taihePicker);
+    static void BuildPickerRequest(const TaiheAVCastPickerOptions& options, OHOS::AAFwk::Want& request);
+    int32_t CreatePickerInternal(const TaiheAVCastPickerOptions& options);
 
     void StoreProxy(int32_t sessionId, const std::shared_ptr<OHOS::Ace::ModalUIExtensionProxy>& proxy);
     void RemoveProxy(int32_t sessionId);
@@ -127,7 +129,7 @@ private:
     using TaiheFuncExecute = std::function<void(std::shared_ptr<uintptr_t> method)>;
     void HandleEvent(int32_t event, TaiheFuncExecute callback);
     void HandleEvent(int32_t event, uint32_t state);
-    void HandleEventForId(int32_t event, int32_t pickerId, uint32_t state);
+    void HandleEventForId(int32_t pickerId, uint32_t state);
 
     ani_env *env_ = nullptr;
     std::mutex lock_;

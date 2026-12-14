@@ -25,6 +25,7 @@ namespace OHOS::AVSession {
 
 static const std::string ABILITY_WANT_PARAMS_UIEXTENSIONTARGETTYPE = "ability.want.params.uiExtensionType";
 static const std::string ABILITY_WANT_ELEMENT_NAME = "com.ohos.mediacontroller";
+static const std::string CLOSE_BY_PICKER_API_PARAM = "closeByPickerApi";
 
 static __thread napi_ref AVCastPickerHelperConstructorRef = nullptr;
 std::map<std::string, std::pair<NapiAVCastPickerHelper::OnEventHandlerType,
@@ -288,7 +289,7 @@ napi_value NapiAVCastPickerHelper::CloseAVPicker(napi_env env, napi_callback_inf
         if (argc == ARGC_ONE) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->pickerId);
             CHECK_STATUS_RETURN_VOID(context, "get pickerId failed",
-                NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
             context->hasPickerId = true;
         }
     };
@@ -385,9 +386,7 @@ int32_t NapiAVCastPickerHelper::SendCloseData(int32_t pickerId)
         }
         proxy = it->second;
     }
-    AAFwk::WantParams params;
-    params.SetParam("closeByPickerApi", AAFwk::Boolean::Box(true));
-    proxy->SendData(params);
+    SendCloseDataToProxies({proxy});
     SLOGI("SendCloseData pickerId=%{public}d", pickerId);
     return AVSESSION_SUCCESS;
 }
@@ -427,7 +426,7 @@ void NapiAVCastPickerHelper::SendCloseDataToProxies(
 {
     for (auto& proxy : proxies) {
         AAFwk::WantParams params;
-        params.SetParam("closeByPickerApi", AAFwk::Boolean::Box(true));
+        params.SetParam(CLOSE_BY_PICKER_API_PARAM, AAFwk::Boolean::Box(true));
         proxy->SendData(params);
     }
 }
@@ -528,7 +527,7 @@ Ace::ModalUIExtensionCallbacks NapiAVCastPickerHelper::CreateExtensionCallback(
             callback->OnReceive(arg);
             CHECK_AND_RETURN_LOG(isValid && *isValid, "NapiAVCastPickerHelper is destroyed");
             napiAVCastPickerHelper->HandleEvent(EVENT_PICPKER_STATE_CHANGE, callBackName, STATE_DISAPPEARING);
-            napiAVCastPickerHelper->HandleEventForId(EVENT_PICKER_STATE_CHANGE_FOR_ID,
+            napiAVCastPickerHelper->HandleEventForId(
                 callback->GetSessionId(), callBackName, STATE_DISAPPEARING);
         }),
         .onError = ([callback](auto arg1, auto arg2, auto arg3) { callback->OnError(arg1, arg2, arg3); }),
@@ -537,7 +536,7 @@ Ace::ModalUIExtensionCallbacks NapiAVCastPickerHelper::CreateExtensionCallback(
             CHECK_AND_RETURN_LOG(isValid && *isValid, "NapiAVCastPickerHelper is destroyed");
             napiAVCastPickerHelper->StoreProxy(callback->GetSessionId(), arg);
             napiAVCastPickerHelper->HandleEvent(EVENT_PICPKER_STATE_CHANGE, callBackName, STATE_APPEARING);
-            napiAVCastPickerHelper->HandleEventForId(EVENT_PICKER_STATE_CHANGE_FOR_ID,
+            napiAVCastPickerHelper->HandleEventForId(
                 callback->GetSessionId(), callBackName, STATE_APPEARING);
         }),
         .onDestroy = ([callback, napiAVCastPickerHelper, isValid]() {
@@ -592,8 +591,9 @@ napi_status NapiAVCastPickerHelper::OffPickerStateChange(napi_env env, NapiAVCas
     return napiAVCastPickerHelper->RemoveCallback(env, EVENT_PICPKER_STATE_CHANGE, callback);
 }
 
-template<typename T>
-void NapiAVCastPickerHelper::HandleEvent(int32_t event, std::string callBackName, const T& param)
+template<typename ParamSetter>
+void NapiAVCastPickerHelper::HandleEventInner(int32_t event, std::string callBackName,
+    ParamSetter&& paramSetter)
 {
     std::lock_guard<std::mutex> lockGuard(lock_);
     if (callbacks_[event].empty()) {
@@ -616,49 +616,32 @@ void NapiAVCastPickerHelper::HandleEvent(int32_t event, std::string callBackName
                     SLOGE("checkCallbackValid res false for event=%{public}d", event);
                 }
                 return hasFunc;
-            }, callBackName,
-            [param](napi_env env, int& argc, napi_value* argv) {
-                argc = NapiUtils::ARGC_ONE;
-                NapiUtils::SetValue(env, param, *argv);
-            });
+            }, callBackName, std::forward<ParamSetter>(paramSetter));
     }
 }
 
-void NapiAVCastPickerHelper::HandleEventForId(int32_t event, int32_t pickerId,
-    std::string callBackName, uint32_t state)
+template<typename T>
+void NapiAVCastPickerHelper::HandleEvent(int32_t event, std::string callBackName, const T& param)
 {
-    CHECK_AND_RETURN_LOG(event == EVENT_PICKER_STATE_CHANGE_FOR_ID,
-        "invalid event for HandleEventForId %{public}d", event);
-    std::lock_guard<std::mutex> lockGuard(lock_);
-    if (callbacks_[event].empty()) {
-        SLOGE("pickerNotRegister:%{public}d", event);
-        return;
-    }
-    for (auto ref = callbacks_[event].begin(); ref != callbacks_[event].end(); ++ref) {
-        asyncCallback_->CallWithFunc(*ref, isValid_,
-            [this, ref, event]() {
-                std::lock_guard<std::mutex> lockGuard(lock_);
-                if (callbacks_[event].empty()) {
-                    SLOGE("checkCallbackValid with empty list for event=%{public}d", event);
-                    return false;
-                }
-                bool hasFunc = false;
-                for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
-                    hasFunc = (ref == it ? true : hasFunc);
-                }
-                return hasFunc;
-            }, callBackName,
-            [pickerId, state](napi_env env, int& argc, napi_value* argv) {
-                argc = NapiUtils::ARGC_ONE;
-                napi_status status = napi_create_object(env, argv);
-                CHECK_RETURN_VOID((status == napi_ok) && (argv != nullptr), "create object failed");
-                napi_value property = nullptr;
-                NapiUtils::SetValue(env, pickerId, property);
-                napi_set_named_property(env, *argv, "id", property);
-                NapiUtils::SetValue(env, static_cast<int32_t>(state), property);
-                napi_set_named_property(env, *argv, "state", property);
-            });
-    }
+    HandleEventInner(event, callBackName, [param](napi_env env, int& argc, napi_value* argv) {
+        argc = NapiUtils::ARGC_ONE;
+        NapiUtils::SetValue(env, param, *argv);
+    });
+}
+
+void NapiAVCastPickerHelper::HandleEventForId(int32_t pickerId, std::string callBackName, uint32_t state)
+{
+    HandleEventInner(EVENT_PICKER_STATE_CHANGE_FOR_ID, callBackName,
+        [pickerId, state](napi_env env, int& argc, napi_value* argv) {
+            argc = NapiUtils::ARGC_ONE;
+            napi_status status = napi_create_object(env, argv);
+            CHECK_RETURN_VOID((status == napi_ok) && (argv != nullptr), "create object failed");
+            napi_value property = nullptr;
+            NapiUtils::SetValue(env, pickerId, property);
+            napi_set_named_property(env, *argv, "id", property);
+            NapiUtils::SetValue(env, static_cast<int32_t>(state), property);
+            napi_set_named_property(env, *argv, "state", property);
+        });
 }
 
 napi_status NapiAVCastPickerHelper::AddCallback(napi_env env, int32_t event, napi_value callback)
