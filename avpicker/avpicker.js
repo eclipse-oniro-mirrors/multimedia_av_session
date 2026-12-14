@@ -133,6 +133,12 @@ export let HiPlayCastMode;
     w11[w11.APP_LEVEL = 2] = 'APP_LEVEL';
 })(HiPlayCastMode || (HiPlayCastMode = {}));
 
+export let SupportSplitDeviceCastMode;
+(function(s11) {
+    s11[s11.DEVICE_LEVEL = 1] = 'DEVICE_LEVEL';
+    s11[s11.APP_LEVEL = 2] = 'APP_LEVEL';
+})(SupportSplitDeviceCastMode || (SupportSplitDeviceCastMode = {}));
+
 export let KeyInputCode;
 (function (i3) {
     i3[i3.KEYCODE_VOLUME_UP = 16] = 'KEYCODE_VOLUME_UP';
@@ -217,6 +223,9 @@ export class AVCastPicker extends ViewPU {
         this.__isDisabledByPickerLimit = new ObservedPropertySimplePU(false, this, 'isDisabledByPickerLimit');
         this.__isDeviceLevel = new ObservedPropertySimplePU(true, this, 'isDeviceLevel');
         this.__isSubMenuExpanded = new ObservedPropertySimplePU(false, this, 'isSubMenuExpanded');
+        this.__isSplitDeviceLevel = new ObservedPropertySimplePU(true, this, 'isSplitDeviceLevel');
+        this.__isSplitSubMenuExpanded = new ObservedPropertySimplePU(false, this, 'isSplitSubMenuExpanded');
+        this.currentSplitDeviceId = '';
         this.subMenuType = SubMenuType.HI_PLAY;
         this.__hasReceivedDeviceList = new ObservedPropertySimplePU(false, this, 'hasReceivedDeviceList');
         this.__deviceModelType = new ObservedPropertySimplePU('', this, 'deviceModelType');
@@ -225,6 +234,7 @@ export class AVCastPicker extends ViewPU {
         this.setInitiallyProvidedValue(e11);
         this.declareWatch('isMenuShow', this.MenuStateChange);
         this.declareWatch('isSubMenuExpanded', this.MenuStateChange);
+        this.declareWatch('isSplitSubMenuExpanded', this.MenuStateChange);
         this.declareWatch('roomListService', this.roomListChange);
         this.declareWatch('homeMusicGroup', this.homeMusicGroupChange);
         this.declareWatch('curMusicGroupId', this.refreshRoomList);
@@ -394,6 +404,12 @@ export class AVCastPicker extends ViewPU {
         if (c11.isSubMenuExpanded !== undefined) {
             this.isSubMenuExpanded = c11.isSubMenuExpanded;
         }
+        if (c11.isSplitDeviceLevel !== undefined) {
+            this.isSplitDeviceLevel = c11.isSplitDeviceLevel;
+        }
+        if (c11.isSplitSubMenuExpanded !== undefined) {
+            this.isSplitSubMenuExpanded = c11.isSplitSubMenuExpanded;
+        }
         if (c11.hasReceivedDeviceList !== undefined) {
             this.hasReceivedDeviceList = c11.hasReceivedDeviceList;
         }
@@ -457,6 +473,8 @@ export class AVCastPicker extends ViewPU {
         this.__isDisabledByPickerLimit.purgeDependencyOnElmtId(a11);
         this.__isDeviceLevel.purgeDependencyOnElmtId(a11);
         this.__isSubMenuExpanded.purgeDependencyOnElmtId(a11);
+        this.__isSplitDeviceLevel.purgeDependencyOnElmtId(a11);
+        this.__isSplitSubMenuExpanded.purgeDependencyOnElmtId(a11);
         this.__hasReceivedDeviceList.purgeDependencyOnElmtId(a11);
         this.__deviceModelType.purgeDependencyOnElmtId(a11);
         this.__isHdsThin.purgeDependencyOnElmtId(a11);
@@ -509,6 +527,8 @@ export class AVCastPicker extends ViewPU {
         this.__isDisabledByPickerLimit.aboutToBeDeleted();
         this.__isDeviceLevel.aboutToBeDeleted();
         this.__isSubMenuExpanded.aboutToBeDeleted();
+        this.__isSplitDeviceLevel.aboutToBeDeleted();
+        this.__isSplitSubMenuExpanded.aboutToBeDeleted();
         this.__hasReceivedDeviceList.aboutToBeDeleted();
         this.__deviceModelType.aboutToBeDeleted();
         this.__isHdsThin.aboutToBeDeleted();
@@ -875,6 +895,20 @@ export class AVCastPicker extends ViewPU {
         this.__isSubMenuExpanded.set(i1);
     }
 
+    get isSplitDeviceLevel() {
+        return this.__isSplitDeviceLevel.get();
+    }
+    set isSplitDeviceLevel(s1) {
+        this.__isSplitDeviceLevel.set(s1);
+    }
+ 
+    get isSplitSubMenuExpanded() {
+        return this.__isSplitSubMenuExpanded.get();
+    }
+    set isSplitSubMenuExpanded(s2) {
+        this.__isSplitSubMenuExpanded.set(s2);
+    }
+
     get hasReceivedDeviceList() {
         return this.__hasReceivedDeviceList.get();
     }
@@ -925,10 +959,39 @@ export class AVCastPicker extends ViewPU {
         this.isAllCancel = false;
     }
 
+    getSplitCaseMode(item) {
+        return item.splitCastMode ?? SupportSplitDeviceCastMode.DEVICE_LEVEL;
+    }
+    
+    showSplitMode(item) {
+        if (!item.supportAudioSplit) {
+            return false;
+        }
+        if (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.APP_LEVEL) {
+            return true;
+        }
+        if (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+            return item.deviceState === DeviceState.WORKING;
+        }
+        return false;
+    }
+    
+    handleSplitCastModeChange(mode) {
+        console.info(TAG, 'handleSplitCastModeChange mode: ${mode}');
+        this.isSplitDeviceLevel = (mode === SupportSplitDeviceCastMode.DEVICE_LEVEL);
+        if (this.extensionProxy !== null) {
+            this.extensionProxy.send({
+                'splitCastDeviceId': this.currentSplitDeviceId,
+                'splitCastMode': mode
+            });
+        }
+    }
+
     MenuStateChange() {
         if (this.extensionProxy != null) {
             this.extensionProxy.send({ 'isMenuShow': this.isMenuShow });
             this.extensionProxy.send({ 'isSubMenuExpanded': this.isSubMenuExpanded });
+            this.extensionProxy.send({ 'isSplitSubMenuExpanded': this.isSplitSubMenuExpanded });
             let d3 = (this.isMenuShow && this.houseMusicIsSelect);
             this.extensionProxy.send({ 'isSelectHomeMusicSys': d3 });
         }
@@ -1661,8 +1724,138 @@ export class AVCastPicker extends ViewPU {
                             If.pop();
                         });
                     }
-                    else {
+                    else if (this.showSplitMode(x8)) {
                         this.ifElseBranchUpdateFunction(2, () => {
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Flex.create({
+                                    direction: FlexDirection.Row,
+                                    alignItems: ItemAlign.Center
+                                });
+                                Flex.onClick(() => {
+                                    if (x8.deviceState !== DeviceState.WORKING) {
+                                        return;
+                                    }
+                                    this.isSplitDeviceLevel = (this.getSplitCaseMode(x8) === SupportSplitDeviceCastMode.DEVICE_LEVEL);
+                                    this.currentSplitDeviceId = x8.deviceId;
+                                    if (!this.isSplitSubMenuExpanded) {
+                                        this.isMenuShow = false;
+                                        this.isSplitSubMenuExpanded = true;
+                                    }
+                                });
+                                Flex.accessibilityLevel('yes');
+                                Flex.accessibilityText(`${this.textParams?.accessCastMode}` + 
+                                    `${this.getSplitCaseMode(x8) === SupportSplitDeviceCastMode.DEVICE_LEVEL
+                                        ? this.textParams?.allAudio
+                                        : this.textParams?.currentAppMedia}` + 
+                                        `${this.textParams?. accessNewPoint}`);
+                                Flex.padding({ top: 2.5, botton: 2.5 });
+                                Flex.margin({ top: 4 });
+                                Flex.width('audio');    
+                            }, Flex);
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Row.create();
+                                Row.margin({
+                                    right: this.isRTL ? 0 : 4,
+                                    left: this.isRTL ? 4 : 0,
+                                });
+                                Row.direction(Direction.Ltr);
+                            }, Row);
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                If.create();
+                                if (this.getSplitCaseMode(x8) === SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+                                    this.ifElseBranchUpdateFunction(0, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.speaker_wave_2'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'});
+                                            SymbolGlyph.fontSize('14vp');
+                                            SymbolGlyph.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+                                        }, SymbolGlyph);
+                                    });
+                                }
+                                else {
+                                    this.ifElseBranchUpdateFunction(1, () => {
+                                        this.SmallPicIcon.bind(this)(x8.bundleInfo?.pixelData);
+                                    });
+                                }
+                            }, If);
+                            If.pop();
+                            Row.pop();
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                Row.create();
+                                row.direction(Direction.Ltr);
+                            }, Row);
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                If.create();
+                                if (this.getSplitCaseMode === SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+                                    this.ifElseBranchUpdateFunction(0, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            Text.create(this.textParams?.allAudio);
+                                            Text.fontWeight('sys.string.ohos_id_text_font_family_regular');
+                                            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.ohos_id_text_size_body2'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'});
+                                            Text.lineHeight(19);
+                                            Text.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+                                            Text.textOverflow({overflow: TextOverflow.Ellipsis });
+                                            Text.maxFontScale(this.maxFontScale);
+                                            Text.wordBreak(WordBreak.BREAK_ALL);
+                                            Text.maxLines(1);
+                                        }, Text);
+                                        Text.pop();
+                                    });
+                                }
+                                else {
+                                    this.ifElseBranchUpdateFunction(1, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            Text.create(this.textParams?.playingNow);
+                                            Text.fontWeight('sys.string.ohos_id_text_font_family_regular');
+                                            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.ohos_id_text_size_body2'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'});
+                                            Text.lineHeight(19);
+                                            Text.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+                                            Text.textOverflow({overflow: TextOverflow.Ellipsis });
+                                            Text.maxFontScale(this.maxFontScale);
+                                            Text.wordBreak(WordBreak.BREAK_ALL);
+                                            Text.maxLines(1);
+                                        }, Text);
+                                        Text.pop();
+                                    });
+                                }
+                            }, If);
+                            If.pop();
+                            Row.pop();
+                            this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                If.create();
+                                if (x8.deviceState === DeviceState.WORKING) {
+                                    this.ifElseBranchUpdateFunction(0, () => {
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            Row.create();
+                                            Row.margin({ left: 8, right: 8 })
+                                            Row.direction(Direction.Ltr);
+                                        }, Row);
+                                        this.observeComponentCreation2((elmtId, isInitialRender) => {
+                                            SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.arrowtriangle_down_fill'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'});
+                                            SymbolGlyph.fontSize('16vp');
+                                            SymbolGlyph.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_secondary'],
+                                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+                                        }, SymbolGlyph);
+                                        Row.pop();
+                                    });
+                                }
+                                else {
+                                    this.ifElseBranchUpdateFunction(1, () => {
+                                    });
+                                }
+                            }, If);
+                            If.pop();
+                            Flex.pop();
+                        });
+                    }
+                    else {
+                        this.ifElseBranchUpdateFunction(3, () => {
                         });
                     }
                 }, If);
@@ -2425,6 +2618,162 @@ export class AVCastPicker extends ViewPU {
         Column.pop();
     }
 
+    splitCastModeMenu(q8) {
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Column.create();
+            Column.padding({ top: 4, bottom: 4 });
+        }, Column);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(224);
+            Row.constraintSize({ minHeight: 48 });
+            Row.onClick(() => {
+                this.handleSplitCastModeChange(SupportSplitDeviceCastMode.DEVICE_LEVEL);
+                if (!this.isMenuShow) {
+                    this.isSplitSubMenuExpanded = false;
+                    this.isMenuShow = true;
+                }
+            });
+            Row.accessibilityLevel('yes');
+            Row.accessibilitySelected(this.isSplitDeviceLevel ? true : false);
+            Row.accessibilityRole(AccessibilityRoleType.MENU_ITEM);
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Flex.create({ alignItems: ItemAlign.Center });
+            Flex.margin({ left: 16, right: 16 });
+        }, Flex);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Flex.create({ direction: FlexDirection.Column, justifyContent: FlexAlign.Center });
+        }, Flex);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(this.textParams?.allAudio);
+            Text.fontWeight('sys.string.ohos_id_text_font_family_medium');
+            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.ohos_id_text_size_body1'],
+                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.lineHeight(21);
+            Text.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_primary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+            Text.width('100%');
+            Text.maxFontScale(this.maxFontSizeScale);
+            Text.wordBreak(WordBreak.BREAK_ALL);
+        }, Text);
+        Text.pop();
+        Flex.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(48);
+            Row.constraintSize({ minHeight: 48 });
+            Row.justifyContent(FlexAlign.End);
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (this.isSplitDeviceLevel) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.checkmark'],
+                             'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+                        SymbolGlyph.fontSize('24vp');
+                        SymbolGlyph.fontColor((this.configurationColorMode !==
+                            ConfigurationColorMode.COLOR_MODE_DARK) ?
+                            (!this.brandcolor ? [{
+                                'id': -1, 'type': 10001, params: ['sys.color.comp_background_emphasize'],
+                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'
+                            }] : [this.brandcolor]) :
+                            [{
+                                'id': -1, 'type': 10001, params: ['sys.color.icon_primary'],
+                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'
+                            }]);
+                    }, SymbolGlyph);
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {
+                });
+            }
+        }, If);
+        If.pop();
+        Row.pop();
+        Flex.pop();
+        Row.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Divider.create();
+            Divider.width(192);
+        }, Divider);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(224);
+            Row.constraintSize({ minHeight: 48 });
+            Row.onClick(() => {
+                this.handleSplitCastModeChange(SupportSplitDeviceCastMode.APP_LEVEL);
+                if (!this.isMenuShow) {
+                    this.isSplitSubMenuExpanded = false;
+                    this.isMenuShow = true;
+                }
+            });
+            Row.accessibilityLevel('yes');
+            Row.accessibilitySelected(!this.isSplitDeviceLevel ? true : false);
+            Row.accessibilityRole(AccessibilityRoleType.MENU_ITEM);
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Flex.create({ alignItems: ItemAlign.Center });
+            Flex.margin({ left: 16, right: 16 });
+        }, Flex);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Flex.create({ direction: FlexDirection.Column, justifyContent: FlexAlign.Center });
+        }, Flex);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Text.create(this.textParams?.currentAppMedia);
+            Text.fontWeight('sys.string.ohos_id_text_font_family_medium');
+            Text.fontSize({ 'id': -1, 'type': 10002, params: ['sys.float.ohos_id_text_size_body1'],
+                 'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+            Text.lineHeight(21);
+            Text.fontColor([{ 'id': -1, 'type': 10001, params: ['sys.color.font_primary'],
+                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'}]);
+            Text.width('100%');
+            Text.maxFontScale(this.maxFontSizeScale);
+            Text.wordBreak(WordBreak.BREAK_ALL);
+        }, Text);
+        Text.pop();
+        Flex.pop();
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            Row.create();
+            Row.width(48);
+            Row.constraintSize({ minHeight: 48 });
+            Row.justifyContent(FlexAlign.End);
+        }, Row);
+        this.observeComponentCreation2((elmtId, isInitialRender) => {
+            If.create();
+            if (!this.isSplitDeviceLevel) {
+                this.ifElseBranchUpdateFunction(0, () => {
+                    this.observeComponentCreation2((elmtId, isInitialRender) => {
+                        SymbolGlyph.create({ 'id': -1, 'type': 40000, params: ['sys.symbol.checkmark'],
+                             'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__' });
+                        SymbolGlyph.fontSize('24vp');
+                        SymbolGlyph.fontColor((this.configurationColorMode !==
+                            ConfigurationColorMode.COLOR_MODE_DARK) ?
+                            (!this.brandcolor ? [{
+                                'id': -1, 'type': 10001, params: ['sys.color.comp_background_emphasize'],
+                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'
+                            }] : [this.brandcolor]) :
+                            [{
+                                'id': -1, 'type': 10001, params: ['sys.color.icon_primary'],
+                                'bundleName': '__harDefaultBundleName__', 'moduleName': '__harDefaultModuleName__'
+                            }]);
+                    }, SymbolGlyph);
+                });
+            }
+            else {
+                this.ifElseBranchUpdateFunction(1, () => {
+                });
+            }
+        }, If);
+        If.pop();
+        Row.pop();
+        Flex.pop();
+        Row.pop();
+        Column.pop();
+    }
+
     SmallPicIcon(q8, u8 = null) {
         this.observeComponentCreation2((elmtId, isInitialRender) => {
             Column.create();
@@ -2508,6 +2857,24 @@ export class AVCastPicker extends ViewPU {
                     this.restartUECMessage += 1;
                 }
             });
+            Button.bindMenu(this.isSplitSubMenuExpanded, { builder: () => {
+                this.splitCastModeMenu.call(this);
+            } }, {
+                placement: Placement.bottomRight,
+                showInSubWindow: false,
+                enableHoverMode: true,
+                onDisappear: () => {
+                    this.isSplitSubMenuExpanded = false;
+                    this.touchMenuItemIndex = -1;
+                },
+                onAppear: () => {
+                    if (this.extensionProxy !== null && this.pickerClickTime !== -1) {
+                        this.extensionProxy.send({ 'timeCost': new Date().getTime() - this.pickerClickTime });
+                        this.pickerClickTime = -1;
+                    }
+                },
+                systemMaterial: materialUtil.getMaterialStroke(),
+            });
         }, Button);
         this.observeComponentCreation2((f8, g8) => {
             Column.create();
@@ -2566,6 +2933,10 @@ export class AVCastPicker extends ViewPU {
                 if (l8.deviceList !== undefined) {
                     console.info(TAG, `picker device list : ${JSON.stringify(l8.deviceList)}`);
                     this.deviceList = JSON.parse(JSON.stringify(l8.deviceList));
+                    let splitDevice = this.deviceList.find((d) => this.showSplitMode(d));
+                    if (splitDevice) {
+                        this.isSplitDeviceLevel = (this.getSplitCaseMode(splitDevice) === SupportSplitDeviceCastMode.DEVICE_LEVEL);
+                    }
                     if (this.isMenuShow && !this.hasReceivedDeviceList) {
                         this.hasReceivedDeviceList = true;
                     }
@@ -2620,6 +2991,14 @@ export class AVCastPicker extends ViewPU {
                     console.info(TAG, `isSubMenuExpanded : ${l8.isSubMenuExpanded}`);
                     this.isSubMenuExpanded = l8.isSubMenuExpanded;
                     if (!this.isSubMenuExpanded) {
+                        this.touchMenuItemIndex = -1;
+                    }
+                }
+
+                if (l8.isSplitSubMenuExpanded !== undefined) {
+                    console.info(TAG, `isSplitSubMenuExpanded : ${l8.isSplitSubMenuExpanded}`);
+                    this.isSplitSubMenuExpanded = l8.isSplitSubMenuExpanded;
+                    if (!this.isSplitSubMenuExpanded) {
                         this.touchMenuItemIndex = -1;
                     }
                 }
