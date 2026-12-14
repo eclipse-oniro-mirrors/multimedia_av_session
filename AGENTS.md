@@ -55,10 +55,13 @@
 | 修改 IPC、系统能力、IDL、代理或 Stub | [架构与构建说明.md](docs/架构与构建说明.md)、[安全与隐私.md](docs/Security-Privacy/安全与隐私.md)、`services/session/ipc/` |
 | 修改 NAPI、C 接口、CJ、Taihe 或 OHAVSession 绑定 | [架构与构建说明.md](docs/架构与构建说明.md)、`frameworks/`、`interfaces/kits/c/` |
 | 修改构建、功能开关、配置或系统能力注册 | [架构与构建说明.md](docs/架构与构建说明.md)、`bundle.json`、`config.gni`、`sa_profile/` |
-| 修改测试、故障诊断、日志、Trace 或 Dump | [测试与故障诊断.md](docs/Testing/测试与故障诊断.md)、`services/session/server/test/`、`hisysevent.yaml` |
+| 修改测试、故障诊断、日志、Trace 或 Dump | [测试与故障诊断.md](docs/Testing/测试与故障诊断.md)、[DFX.md](docs/DFX/DFX.md)、`services/session/server/test/`、`hisysevent.yaml` |
 | 修改权限校验、身份验证或信任边界 | [安全与隐私.md](docs/Security-Privacy/安全与隐私.md)、`services/session/adapter/`、`utils/` |
+| 修改 IPC 接口码、序列化顺序或兼容性契约 | [接口码枚举.md](docs/Interface-Codes/接口码枚举.md)、`services/session/ipc/base/` |
+| 修改性能、内存、并发配额或按需启停 | [性能和内存.md](docs/Performance-Memory/性能和内存.md)、`services/etc/on_demand/` |
+| 修改 UI 组件（AVCastPicker/AVInputCastPicker/AVVolumePanel） | [UI组件.md](docs/UI-Components/UI组件.md)、`avpicker/`、`avinputcastpicker/`、`avvolumepanel/` |
 
-当任务描述、日志或代码出现 `AVSession`、`AVSessionController`、`AVRouter`、`castHandle`、`HwCastProvider`、`PcmCastSession`、`RemoteSessionSource`、`RemoteSessionSink`、`SoftbusSession`、`MigrateAVSession`、`FocusSessionStrategy`、`BackgroundAudioController`、`SessionStack`、`topSession`、`IPC`、`IDL`、`SAID=3010`、`分布式`、`软总线`、`迁移`、`SuperLauncher`、`MigrateWithNext`、`HiPlay`、`PCM 投播`、`投播路由` 或 `功能开关` 时，必须先打开知识库中的对应主题文档，再定位实现。
+当任务描述、日志或代码出现 `AVSession`、`AVSessionController`、`AVRouter`、`castHandle`、`HwCastProvider`、`PcmCastSession`、`RemoteSessionSource`、`RemoteSessionSink`、`SoftbusSession`、`MigrateAVSession`、`FocusSessionStrategy`、`BackgroundAudioController`、`SessionStack`、`topSession`、`IPC`、`IDL`、`SAID=3010`、`AvsessionSeviceInterfaceCode`、`DFX`、`HiSysEvent`、`HiTrace`、`AVCastPicker`、`AVVolumePanel`、`分布式`、`软总线`、`迁移`、`SuperLauncher`、`MigrateWithNext`、`HiPlay`、`PCM 投播`、`投播路由`、`接口码`、`功能开关` 或 `按需启停` 时，必须先打开知识库中的对应主题文档，再定位实现。
 
 编辑前必须先说明：任务类别、已阅读的文档、涉及的公共契约或源码路径、发现的状态/权限/兼容性约束，以及计划执行的验证项。没有完成这一步，不应直接修改文件。
 
@@ -123,6 +126,8 @@
 | COMMAND_INVALID | 6600105 | 命令无效 |
 | SESSION_INACTIVE | 6600106 | 会话未激活 |
 | MESSAGE_OVERLOAD | 6600107 | 消息过载 |
+
+完整错误码对照表（含投播控制错误码、内部错误码）见 [安全与隐私.md](docs/Security-Privacy/安全与隐私.md)。
 
 ## 构建与静态检查
 
