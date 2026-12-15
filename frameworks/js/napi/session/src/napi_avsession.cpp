@@ -1281,10 +1281,14 @@ napi_value NapiAVSession::OffOccupiedLost(napi_env env, napi_callback_info info)
     }
 
     napi_value callback = nullptr;
-    auto input = [&context, &callback](size_t argc, napi_value *argv) {
+    auto input = [&context, env, &callback](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE,
                                "invalid argument number", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
         if (argc == ARGC_ONE) {
+            napi_valuetype type = napi_undefined;
+            context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
+            CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
+                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
             callback = argv[ARGV_FIRST];
         }
     };
