@@ -114,6 +114,7 @@ std::map<std::string, int32_t> convertEventType_ = {
 
 std::mutex NapiAVSession::downloadAVQImgMutex_;
 std::mutex NapiAVSession::lock_;
+std::mutex NapiAVSession::setMetadataSecondCallMutex_;
 std::recursive_mutex registerEventLock_;
 std::shared_ptr<NapiAVSession> NapiAVSession::napiAVSession_ = nullptr;
 std::recursive_mutex NapiAVSession::napiAVSessionLock_;
@@ -1507,6 +1508,7 @@ void NapiAVSession::DoLastMetaDataRefresh(NapiAVSession* napiAVSession)
 
 bool NapiAVSession::CheckMetaOutOfDate(NapiAVSession* napiAVSession, OHOS::AVSession::AVMetaData& curMeta)
 {
+    std::lock_guard<std::mutex> lockGuard(lock_);
     CHECK_AND_RETURN_RET_LOG(napiAVSession != nullptr, true, "context nullptr!");
     return (curMeta.GetAssetId() != napiAVSession->latestMetadataAssetId_) ||
         (!napiAVSession->latestMetadataUri_.empty() &&
@@ -1518,7 +1520,10 @@ bool NapiAVSession::CheckMetaOutOfDate(NapiAVSession* napiAVSession, OHOS::AVSes
 napi_value NapiAVSession::SetAVMetaData(napi_env env, napi_callback_info info)
 {
     AVSESSION_TRACE_SYNC_START("NapiAVSession::SetAVMetadata");
-    struct ConcreteContext : public ContextBase { AVMetaData metaData; };
+    struct ConcreteContext : public ContextBase {
+        AVMetaData metaData;
+        std::shared_ptr<AVSession> sessionHolder_;
+    };
     auto context = std::make_shared<ConcreteContext>();
     CHECK_AND_RETURN_RET_LOG(context != nullptr, NapiUtils::GetUndefinedValue(env), "SetAVMetaData failed: no memory");
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
@@ -1538,13 +1543,9 @@ napi_value NapiAVSession::SetAVMetaData(napi_env env, napi_callback_info info)
     napiAvSession->metaData_ = context->metaData;
     context->taskId = NAPI_SET_AV_META_DATA_TASK_ID;
     DoLastMetaDataRefresh(napiAvSession);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
-    std::shared_ptr<AVSession> sessionCopy;
-    {
-        std::lock_guard<std::mutex> lockGuard(lock_);
-        sessionCopy = napiAvSession->session_;
-    }
-    std::thread([sessionWeak = std::weak_ptr<AVSession>(sessionCopy),
+    std::thread([sessionWeak = std::weak_ptr<AVSession>(context->sessionHolder_),
         avQueueId = napiAvSession->latestDownloadedAVQueueId_, metaData = context->metaData]() {
         AVQueueImgDownloadSyncExecutor(sessionWeak, avQueueId, metaData);
     }).detach();
@@ -1552,23 +1553,22 @@ napi_value NapiAVSession::SetAVMetaData(napi_env env, napi_callback_info info)
     auto executor = [context]() {
         auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
         CHECK_AND_RETURN_LOG(napiSession != nullptr, "SetAVMetaData executor without napiSession");
-        std::shared_ptr<AVSession> sessionHolder;
         bool isRepeatDownload;
         {
             std::lock_guard<std::mutex> lockGuard(lock_);
             isRepeatDownload = napiSession->latestDownloadedAssetId_ == napiSession->latestMetadataAssetId_ &&
                 napiSession->latestDownloadedUri_ == napiSession->latestMetadataUri_;
-            sessionHolder = napiSession->session_;
         }
-        bool res = doMetaDataSetNapi(context, sessionHolder, context->metaData, isRepeatDownload);
+        bool res = doMetaDataSetNapi(context, context->sessionHolder_, context->metaData, isRepeatDownload);
         {
-            std::lock_guard<std::mutex> lockGuard(lock_);
+            std::lock_guard<std::mutex> secondCallGuard(setMetadataSecondCallMutex_);
             bool isOutOfDate = CheckMetaOutOfDate(napiSession, context->metaData);
             SLOGI("doMetaDataSet res:%{public}d|%{public}d", static_cast<int>(res), !isOutOfDate);
-            if (res && !isOutOfDate && napiSession->session_ != nullptr) {
+            if (res && !isOutOfDate && context->sessionHolder_ != nullptr &&
+                context->sessionHolder_->SetAVMetaData(context->metaData) == AVSESSION_SUCCESS) {
+                std::lock_guard<std::mutex> lockGuard(lock_);
                 napiSession->latestDownloadedUri_ = context->metaData.GetMediaImageUri();
                 napiSession->latestDownloadedAssetId_ = context->metaData.GetAssetId();
-                napiSession->session_->SetAVMetaData(context->metaData);
             }
         }
         context->metaData.Reset();
