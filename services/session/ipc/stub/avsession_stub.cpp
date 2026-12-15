@@ -566,7 +566,7 @@ int32_t AVSessionStub::HandleGetAllCastDisplays(MessageParcel& data, MessageParc
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(castDisplay.height), ERR_NONE, "Write height failed");
     }
     return ERR_NONE;
-#endif 
+#endif
 }
 #endif
 } // namespace OHOS::AVSession
