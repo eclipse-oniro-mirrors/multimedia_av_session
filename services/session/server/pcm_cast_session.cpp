@@ -32,7 +32,7 @@
 #include <cstdint>
 
 namespace OHOS::AVSession {
-const int32_t HIPLAY_TIMEOUT_MS = 29 * 60 * 1000;   // 29 minutes
+const int32_t HIPLAY_TIMEOUT_MS = 30 * 60 * 1000;   // 30 minutes
 
 void PcmCastSession::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode)
 {
@@ -369,7 +369,7 @@ int32_t PcmCastSession::StartCast(const OutputDeviceInfo& outputDeviceInfo,
     if (castHandle_ > 0 && !isPcmScreen) {
         return HandleAliveCast(enrichedInfo, serviceNameStatePair, sessionToken);
     }
-    castScence_ = isPcmScreen ? SPEAKER_CAST : SCREEN_CAST;
+    castScence_ = isPcmScreen ? SCREEN_CAST : SPEAKER_CAST;
 
     int sourceAllConnectResult = CollaborationManagerHiPlay::GetInstance().CastAddToCollaboration(
         enrichedInfo.deviceInfos_[0]);
