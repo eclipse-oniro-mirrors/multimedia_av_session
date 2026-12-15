@@ -259,7 +259,7 @@ public:
 
     void HandleSessionRelease(std::string sessionId, bool continuePlay = false);
 
-    void HandleSessionReleaseInner();
+    void HandleSessionReleaseInner(int32_t userId);
 
     void RemoveControllersNoLock(const std::list<sptr<AVControllerItem>>& controllers);
 
@@ -278,6 +278,8 @@ public:
     {
         return NotifyAudioSessionCheck(uid);
     }
+
+    void NotifyAudioSessionStateChange(const AVSessionDescriptor& descriptor, bool isActive);
 
     void NotifyBackgroundReportCheck(const int32_t uid, const int32_t pid,
         AudioStandard::StreamUsage streamUsage, AudioStandard::RendererState rendererState);
@@ -422,6 +424,10 @@ private:
     friend class SuspendStateObserverImpl;
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     void UpdatePcmCastSession(const AVSessionDescriptor& descriptor);
+    bool IsPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo);
+
+    int32_t StartPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo,
+        const AAFwk::WantParams& commandArgs);
 #endif
     void NotifyProcessStatus(bool isStart);
 
@@ -978,11 +984,6 @@ private:
 
     std::map<int32_t, int32_t> desktopLyricAbilityStateMap_;
     std::mutex desktopLyricAbilityStateMutex_;
-
-#ifdef CAR_FEATURE_ENABLE
-    std::map<int32_t, int32_t> displayIdToUserIdCache_;
-    std::mutex displayIdToUserIdMutex_;
-#endif
 
     const int32_t ONE_CLICK = 1;
     const int32_t DOUBLE_CLICK = 2;

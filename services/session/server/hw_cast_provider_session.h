@@ -33,6 +33,7 @@ public:
         BYPASS_COMMAND_NUM = 1,
         QUERY_COMMAND_NUM = 2,
         CONTROL_COMMAND_NUM = 3,
+        CONTINUE_CONNECT_COMMAND = 5,
     };
 
     enum {
@@ -61,6 +62,7 @@ public:
     bool SetStreamState(DeviceInfo deviceInfo);
     bool GetRemoteNetWorkId(std::string deviceId, std::string &networkId);
     bool GetRemoteDrmCapabilities(std::string deviceId, std::vector<std::string> &drmCapabilities);
+    bool GetRemoteDeviceType(std::string deviceId, uint16_t &deviceType);
     void SetProtocolType(CastEngine::ProtocolType);
     void OnDeviceStateChange(const CastEngine::DeviceStateInfo &stateInfo);
     void SendCommandArgsToCast(const int32_t commandType, const std::string& params);
@@ -84,7 +86,6 @@ private:
 
     const int32_t deviceStateConnection = 6;
     const int32_t noReasonCode = 0;
-    const int32_t noScreenId = -1;
     const int32_t eventIdStart = 2000;
     const int32_t eventIdEnd = 2999;
     const int32_t hiplayEventIdStart = 4200;

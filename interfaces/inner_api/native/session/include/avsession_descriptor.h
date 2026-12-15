@@ -44,6 +44,8 @@ enum HiPlayCastMode {
     APP_LEVEL = 2,
 };
 
+constexpr int32_t INVALID_SCREEN_ID = -1; // 无屏幕 id（非单框架车机场景）
+
 class DeviceInfo : public Parcelable {
 public:
     DeviceInfo() = default;
@@ -76,7 +78,7 @@ public:
     std::string uuid_;
     HiPlayDeviceInfo hiPlayDeviceInfo_ {};
     std::string realDeviceId_; // castRemoteDevice.deviceId
-    int32_t screenId_ = -1; // car is serviceInfo.screenId, other is -1
+    int32_t screenId_ = INVALID_SCREEN_ID; // car is serviceInfo.screenId, other is INVALID_SCREEN_ID
 };
 
 class OutputDeviceInfo : public Parcelable {

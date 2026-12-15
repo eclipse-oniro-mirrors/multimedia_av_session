@@ -121,6 +121,7 @@ private:
     static void AVQueueImgDownloadSyncExecutor(std::weak_ptr<AVSession> sessionWeak,
         std::shared_ptr<std::string> latestDownloadedAVQueueId, OHOS::AVSession::AVMetaData metaData);
 
+    static bool GetSessionHolder(void* native, std::shared_ptr<AVSession>& out);
     static void BuildErrorContext(std::shared_ptr<ContextBase> context, int32_t ret);
     static void TryReuseCallback(NapiAVSession* napiSession, const AAFwk::WantParams& extras);
     static napi_status OnPlay(napi_env env, NapiAVSession* napiSession, napi_value callback);
@@ -196,6 +197,7 @@ private:
     Rosen::IInputEventRecipientInfo recipientInfo_;
 
     static std::mutex lock_;
+    static std::mutex setMetadataSecondCallMutex_;
     static std::recursive_mutex currentNapiSessionMutex_;
     static std::shared_ptr<NapiAVSession> currentNapiSession_;
     static std::shared_ptr<NapiAVSession> napiAVSession_;

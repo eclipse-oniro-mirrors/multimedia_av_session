@@ -170,10 +170,8 @@ private:
         AAFwk::WantParams commandArgs_;
     };
 
-    static void ProcessStartCastCommandArgs(napi_env env, std::shared_ptr<StartCastContext> context,
+    static void ProcessStartCastParams(napi_env env, std::shared_ptr<StartCastContext> context,
         size_t argc, napi_value* argv);
-    
-    static int32_t StartCastWithArgs(std::shared_ptr<StartCastContext> context);
 };
 } // namespace OHOS::AVSession
 #endif // OHOS_NAPI_AVSESSION_MANAGER_H

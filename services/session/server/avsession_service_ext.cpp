@@ -14,6 +14,7 @@
  */
 
 #include "audio_device_manager.h"
+#include "av_router.h"
 #include "avsession_service.h"
 #include "migrate_avsession_manager.h"
 #include "parameters.h"
@@ -228,13 +229,13 @@ void AVSessionService::NotifySupportExtendedScreen(bool isSupport)
 
 void AVSessionService::AddInnerSessionListener(SessionListener *listener)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
+    std::lock_guard lockGuard(migrateListenersLock_);
     innerSessionListeners_.push_back(listener);
 }
 
 void AVSessionService::RemoveInnerSessionListener(SessionListener *listener)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
+    std::lock_guard lockGuard(migrateListenersLock_);
     for (auto it = innerSessionListeners_.begin(); it != innerSessionListeners_.end();) {
         if (*it == listener) {
             SLOGI("RemoveInnerSessionListener");
@@ -289,8 +290,11 @@ void AVSessionService::NotifySessionChange(std::shared_ptr<std::list<sptr<AVSess
 
 void AVSessionService::NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify active session change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::NotifyActiveSessionChange");
@@ -306,6 +310,18 @@ void AVSessionService::HandleAppStateChange(int uid, int state)
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     SLOGD("uid = %{public}d, state = %{public}d", uid, state);
     int32_t userId = GetUserIdFromCallingUid(uid);
+    std::string castSessionId = AVRouter::GetInstance().GetCastSessionId(userId);
+    if (!castSessionId.empty()) {
+#ifdef CAR_FEATURE_ENABLE
+        sptr<AVSessionItem> castSession = GetUsersManager().GetContainerFromAll().GetSessionById(castSessionId);
+#else
+        sptr<AVSessionItem> castSession = GetContainer().GetSessionById(castSessionId);
+#endif
+        if (castSession != nullptr && castSession->GetUid() == uid) {
+            castSession->UpdateAdjustVolumeZone(
+                state == static_cast<int>(AppExecFwk::ApplicationState::APP_STATE_FOREGROUND));
+        }
+    }
     sptr<AVSessionItem> curTopSession = GetUsersManager().GetTopSession(userId);
     if (curTopSession != nullptr && curTopSession->GetUid() == uid) {
         if (state == appState) {
@@ -343,7 +359,7 @@ int32_t AVSessionService::checkEnableCast(bool enable)
     SLOGI("checkEnableCast enable:%{public}d, isInCast:%{public}d, calling pid:%{public}d",
         enable, isInCast_.load(), GetCallingPid());
     enable ? (void)cacheEnableCastPids_.insert(GetCallingPid()) : (void)cacheEnableCastPids_.erase(GetCallingPid());
-    GetCallingUid() == avSessionUid ? (void)cacheEnableCastPids_.erase(GetCallingPid()) : (void)0;
+    IPCSkeleton::GetCallingAppUid() == avSessionUid ? (void)cacheEnableCastPids_.erase(GetCallingPid()) : (void)0;
     if (enable && !cancelCastRelease_) {
         cancelCastRelease_ = true;
         enableCastCond_.notify_all();
@@ -484,22 +500,29 @@ void AVSessionService::NotifyDeviceAvailable(const OutputDeviceInfo& castOutputD
             session->UpdateCastDeviceMap(deviceInfo);
         }
     }
-    std::lock_guard lockGuard(sessionListenersLock_);
-    for (const auto& listener : innerSessionListeners_) {
-        CHECK_AND_CONTINUE(listener != nullptr);
-        listener->OnDeviceAvailable(outputDeviceInfo);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceAvailable");
         listener->OnDeviceAvailable(outputDeviceInfo);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceAvailable");
         listener->OnDeviceAvailable(outputDeviceInfo);
+    }
+    {
+        std::lock_guard lockGuard(migrateListenersLock_);
+        for (const auto& listener : innerSessionListeners_) {
+            CHECK_AND_CONTINUE(listener != nullptr);
+            listener->OnDeviceAvailable(outputDeviceInfo);
+        }
     }
 }
 // LCOV_EXCL_STOP
@@ -566,14 +589,18 @@ void AVSessionService::UpdateDeviceModuleId(OutputDeviceInfo& outputDeviceInfo)
 
 void AVSessionService::NotifyDeviceLogEvent(const DeviceLogEventCode eventId, const int64_t param)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceLogEvent");
         listener->OnDeviceLogEvent(eventId, param);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceLogEvent");
@@ -584,32 +611,42 @@ void AVSessionService::NotifyDeviceLogEvent(const DeviceLogEventCode eventId, co
 // LCOV_EXCL_START
 void AVSessionService::NotifyDeviceOffline(const std::string& deviceId)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    for (const auto& listener : innerSessionListeners_) {
-        CHECK_AND_CONTINUE(listener != nullptr);
-        listener->OnDeviceOffline(deviceId);
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+        listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
     for (const auto& [pid, listener] : listenerMap) {
         CHECK_AND_CONTINUE(listener != nullptr);
         SLOGI("notify device offline with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceOffline");
         listener->OnDeviceOffline(deviceId);
     }
-    std::map<pid_t, sptr<ISessionListener>> listenerMapForAll = GetUsersManager().GetSessionListenerForAllUsers();
     for (const auto& [pid, listener] : listenerMapForAll) {
         CHECK_AND_CONTINUE(listener != nullptr);
         SLOGI("notify device offline with pid %{public}d across users", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceOffline");
         listener->OnDeviceOffline(deviceId);
     }
+    {
+        std::lock_guard lockGuard(migrateListenersLock_);
+        for (const auto& listener : innerSessionListeners_) {
+            CHECK_AND_CONTINUE(listener != nullptr);
+            listener->OnDeviceOffline(deviceId);
+        }
+    }
 }
 // LCOV_EXCL_STOP
 
 void AVSessionService::NotifyDeviceStateChange(const DeviceState& deviceState)
 {
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify device state change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnDeviceStateChange");
@@ -622,8 +659,11 @@ void AVSessionService::NotifyDeviceStateChange(const DeviceState& deviceState)
 void AVSessionService::NotifySystemCommonEvent(const std::string& commonEvent, const std::string& args)
 {
     HandleSystemCommonEvent(commonEvent, args);
-    std::lock_guard lockGuard(sessionListenersLock_);
-    std::map<pid_t, sptr<ISessionListener>> listenerMap = GetUsersManager().GetSessionListener();
+    std::map<pid_t, sptr<ISessionListener>> listenerMap;
+    {
+        std::lock_guard lockGuard(sessionListenersLock_);
+        listenerMap = GetUsersManager().GetSessionListener();
+    }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify service event change with pid %{public}d", static_cast<int>(pid));
         AVSESSION_TRACE_SYNC_START("AVSessionService::OnSystemCommonEvent");
@@ -656,49 +696,20 @@ bool AVSessionService::IsHiPlayCasting()
 
 int32_t AVSessionService::StartCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo)
 {
+    return StartCast(sessionToken, outputDeviceInfo, AAFwk::WantParams());
+}
+
+int32_t AVSessionService::StartCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo,
+    const AAFwk::WantParams& commandArgs)
+{
     SLOGI("SessionId is %{public}s", AVSessionUtils::GetAnonySessionId(sessionToken.sessionId).c_str());
     CHECK_AND_RETURN_RET_LOG(outputDeviceInfo.deviceInfos_.size() > 0, ERR_INVALID_PARAM, "empty device info");
 
     OutputDeviceInfo enrichedInfo = outputDeviceInfo;
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    auto appSession = GetContainer().GetSessionById(sessionToken.sessionId);
-    bool isValidSession = (appSession != nullptr);
-    bool isCastPlusAudio = (static_cast<uint32_t>(outputDeviceInfo.deviceInfos_[0].supportedProtocols_) ==
-        ProtocolType::TYPE_CAST_PLUS_AUDIO);
-    bool isContainCastPlusAudio = ((static_cast<uint32_t>(outputDeviceInfo.deviceInfos_[0].supportedProtocols_) &
-        ProtocolType::TYPE_CAST_PLUS_AUDIO) != 0);
-    bool isAudioSessionType = isValidSession ?
-        appSession->GetDescriptor().sessionType_ == AVSession::SESSION_TYPE_AUDIO : false;
-
-    bool isPcm = (sessionToken.sessionId == "pcmCastSession") || (sessionToken.sessionId == "hiplayDefault") ||
-        (isValidSession && isCastPlusAudio) || (isValidSession && isContainCastPlusAudio && isAudioSessionType);
-    if (isPcm) {
-        std::shared_ptr<PcmCastSession> pcmCastSession;
-        {
-            std::lock_guard lockGuard(sessionServiceLock_);
-            if (pcmCastSession_ == nullptr) {
-                SLOGI("Create pcmCastSession");
-                pcmCastSession_ = std::make_shared<PcmCastSession>();
-            }
-            pcmCastSession = pcmCastSession_;
-        }
-        
-        SessionToken pcmSessionToken;
-        pcmSessionToken.sessionId = sessionToken.sessionId;
-        pcmSessionToken.uid = 0;
-        if (pcmSessionToken.sessionId != "hiplayDefault" && pcmSessionToken.sessionId != "pcmCastSession") {
-#ifdef CAR_FEATURE_ENABLE
-            auto session = GetUsersManager().GetContainerFromAll().GetSessionById(pcmSessionToken.sessionId);
-#else
-            auto session = GetContainer().GetSessionById(pcmSessionToken.sessionId);
-#endif
-            CHECK_AND_RETURN_RET_LOG(session != nullptr, ERR_SESSION_NOT_EXIST, "session %{public}s not exist",
-                AVSessionUtils::GetAnonySessionId(pcmSessionToken.sessionId).c_str());
-            pcmSessionToken.uid = session->GetUid();
-            SLOGI("GetUid success, uid = %{public}d", pcmSessionToken.uid);
-        }
-        return pcmCastSession->StartCast(outputDeviceInfo, castServiceNameStatePair_, pcmSessionToken);
+    if (IsPcmCast(sessionToken, outputDeviceInfo)) {
+        return StartPcmCast(sessionToken, outputDeviceInfo, commandArgs);
     }
 #endif //CASTPLUS_CAST_ENGINE_ENABLE
 
@@ -727,13 +738,9 @@ int32_t AVSessionService::StartCast(const SessionToken& sessionToken, const Outp
     return AVSESSION_SUCCESS;
 }
 
-int32_t AVSessionService::StartCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo,
-    const AAFwk::WantParams& commandArgs)
-{
-    SLOGI("SessionId is %{public}s", AVSessionUtils::GetAnonySessionId(sessionToken.sessionId).c_str());
-    CHECK_AND_RETURN_RET_LOG(outputDeviceInfo.deviceInfos_.size() > 0, ERR_INVALID_PARAM, "empty device info");
-
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
+bool AVSessionService::IsPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo)
+{
     auto appSession = GetContainer().GetSessionById(sessionToken.sessionId);
     bool isValidSession = (appSession != nullptr);
     bool isCastPlusAudio = (static_cast<uint32_t>(outputDeviceInfo.deviceInfos_[0].supportedProtocols_) ==
@@ -743,27 +750,40 @@ int32_t AVSessionService::StartCast(const SessionToken& sessionToken, const Outp
     bool isAudioSessionType = isValidSession ?
         appSession->GetDescriptor().sessionType_ == AVSession::SESSION_TYPE_AUDIO : false;
 
-    bool isPcm = (sessionToken.sessionId == "pcmCastSession") || (sessionToken.sessionId == "hiplayDefault") ||
+    return (sessionToken.sessionId == "pcmCastSession") || (sessionToken.sessionId == "hiplayDefault") ||
         (isValidSession && isCastPlusAudio) || (isValidSession && isContainCastPlusAudio && isAudioSessionType);
-    if (isPcm) {
-        std::shared_ptr<PcmCastSession> pcmCastSession;
-        {
-            std::lock_guard lockGuard(sessionServiceLock_);
-            if (pcmCastSession_ == nullptr) {
-                SLOGI("Create pcmCastSession");
-                pcmCastSession_ = std::make_shared<PcmCastSession>();
-            }
-            pcmCastSession = pcmCastSession_;
-        }
-        
-        SessionToken pcmSessionToken;
-        pcmSessionToken.sessionId = sessionToken.sessionId;
-        pcmSessionToken.uid = 0;
-        return pcmCastSession->StartCast(outputDeviceInfo, castServiceNameStatePair_, pcmSessionToken, commandArgs);
-    }
-#endif //CASTPLUS_CAST_ENGINE_ENABLE
-    return StartCast(sessionToken, outputDeviceInfo);
 }
+
+int32_t AVSessionService::StartPcmCast(const SessionToken& sessionToken, const OutputDeviceInfo& outputDeviceInfo,
+    const AAFwk::WantParams& commandArgs)
+{
+    std::shared_ptr<PcmCastSession> pcmCastSession;
+    {
+        std::lock_guard lockGuard(sessionServiceLock_);
+        if (pcmCastSession_ == nullptr) {
+            SLOGI("Create pcmCastSession");
+            pcmCastSession_ = std::make_shared<PcmCastSession>();
+        }
+        pcmCastSession = pcmCastSession_;
+    }
+
+    SessionToken pcmSessionToken;
+    pcmSessionToken.sessionId = sessionToken.sessionId;
+    pcmSessionToken.uid = 0;
+    if (pcmSessionToken.sessionId != "hiplayDefault" && pcmSessionToken.sessionId != "pcmCastSession") {
+#ifdef CAR_FEATURE_ENABLE
+        auto session = GetUsersManager().GetContainerFromAll().GetSessionById(pcmSessionToken.sessionId);
+#else
+        auto session = GetContainer().GetSessionById(pcmSessionToken.sessionId);
+#endif
+        CHECK_AND_RETURN_RET_LOG(session != nullptr, ERR_SESSION_NOT_EXIST, "session %{public}s not exist",
+            AVSessionUtils::GetAnonySessionId(pcmSessionToken.sessionId).c_str());
+        pcmSessionToken.uid = session->GetUid();
+        SLOGI("GetUid success, uid = %{public}d", pcmSessionToken.uid);
+    }
+    return pcmCastSession->StartCast(outputDeviceInfo, castServiceNameStatePair_, pcmSessionToken, commandArgs);
+}
+#endif //CASTPLUS_CAST_ENGINE_ENABLE
 
 int32_t AVSessionService::StopCast(const SessionToken& sessionToken)
 {
@@ -1393,15 +1413,32 @@ int32_t AVSessionService::ProcessSuperLauncherDisconnect(std::string deviceId, s
     CHECK_AND_RETURN_RET_LOG(!networkId.empty(), AVSESSION_ERROR, "get networkId empty");
     MigrateAVSessionManager::GetInstance().ReleaseRemoteSessionProxy(networkId,
         MigrateAVSessionManager::migrateSceneSuperLauncher);
-    std::lock_guard lockGuard(migrateProxyMapLock_);
-    SLOGI("ProcessSuperLauncherDisconnect networkId:%{public}s|%{public}d.",
-        AVSessionUtils::GetAnonySessionId(networkId).c_str(), static_cast<int>(migrateAVSessionProxyMap_.size()));
-    if (migrateAVSessionProxyMap_.find(networkId) != migrateAVSessionProxyMap_.end()) {
-        migrateAVSessionProxyMap_.erase(networkId);
-        PublishEvent(remoteMediaNone);
-    } else {
-        SLOGE("ProcessSuperLauncherDisconnect find networkId not exist");
+#ifdef CAR_FEATURE_ENABLE
+    int32_t proxyUserId = -1;
+#endif
+    {
+        std::lock_guard lockGuard(migrateProxyMapLock_);
+        SLOGI("ProcessSuperLauncherDisconnect networkId:%{public}s|%{public}d.",
+            AVSessionUtils::GetAnonySessionId(networkId).c_str(), static_cast<int>(migrateAVSessionProxyMap_.size()));
+        if (migrateAVSessionProxyMap_.find(networkId) != migrateAVSessionProxyMap_.end()) {
+#ifdef CAR_FEATURE_ENABLE
+            auto migrateAVSessionProxy =
+                std::static_pointer_cast<MigrateAVSessionProxy>(migrateAVSessionProxyMap_[networkId]);
+            if (migrateAVSessionProxy != nullptr) {
+                proxyUserId = migrateAVSessionProxy->GetUserId();
+            }
+#endif
+            migrateAVSessionProxyMap_.erase(networkId);
+            PublishEvent(remoteMediaNone);
+        } else {
+            SLOGE("ProcessSuperLauncherDisconnect find networkId not exist");
+        }
     }
+#ifdef CAR_FEATURE_ENABLE
+    if (proxyUserId > 0) {
+        GetUsersManager().UpdateSessionStackForAudioZone(proxyUserId);
+    }
+#endif
     return AVSESSION_SUCCESS;
 }
 

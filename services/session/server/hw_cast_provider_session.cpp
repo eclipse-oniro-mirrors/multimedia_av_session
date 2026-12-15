@@ -145,6 +145,10 @@ void HwCastProviderSession::SendCommandArgsToCast(const int32_t commandType, con
         case CONTROL_COMMAND_NUM:
             sessionCopy->NotifyEvent(CastEngine::EventId::HIPLAY_MODE_CHANGE, parStr);
             break;
+        case CONTINUE_CONNECT_COMMAND:
+            SLOGI("SendCommandArgsToCast: continue connect");
+            sessionCopy->NotifyEvent(CastEngine::EventId::HIPLAY_CONTINUE_CONNECT, parStr);
+            break;
         default:
             break;
     }
@@ -211,6 +215,19 @@ bool HwCastProviderSession::GetRemoteNetWorkId(std::string deviceId, std::string
     CastRemoteDevice castRemoteDevice = {};
     castSession_->GetRemoteDeviceInfo(deviceId, castRemoteDevice);
     networkId = castRemoteDevice.networkId;
+    return true;
+}
+
+bool HwCastProviderSession::GetRemoteDeviceType(std::string deviceId, uint16_t &deviceType)
+{
+    SLOGI("enter GetRemoteDeviceType");
+    if (!castSession_) {
+        SLOGE("castSession_ is not exist");
+        return false;
+    }
+    CastRemoteDevice castRemoteDevice = {};
+    castSession_->GetRemoteDeviceInfo(deviceId, castRemoteDevice);
+    deviceType = static_cast<uint16_t>(castRemoteDevice.rawDeviceType);
     return true;
 }
 
@@ -464,7 +481,7 @@ int32_t HwCastProviderSession::GetProtocolType(uint32_t castProtocolType)
 
 std::string HwCastProviderSession::GetDeviceId(const CastEngine::DeviceStateInfo &stateInfo)
 {
-    std::string deviceId = (stateInfo.screenId == noScreenId) ? stateInfo.deviceId :
+    std::string deviceId = (stateInfo.screenId == INVALID_SCREEN_ID) ? stateInfo.deviceId :
         (stateInfo.deviceId + std::to_string(stateInfo.screenId));
     return deviceId;
 }

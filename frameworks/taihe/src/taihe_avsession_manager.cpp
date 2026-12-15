@@ -1750,6 +1750,13 @@ AVCastPickerHelperInner CreateAVCastPickerHelperInnerSync(uintptr_t context)
 
 void CloseAllPickerSync()
 {
+    int32_t err = OHOS::AVSession::PermissionChecker::GetInstance().CheckPermission(
+        OHOS::AVSession::PermissionChecker::CHECK_SYSTEM_PERMISSION);
+    if (err != OHOS::ERR_NONE) {
+        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_NO_PERMISSION],
+            "Check system permission error");
+        return;
+    }
     auto allProxies = AVCastPickerHelperInnerImpl::CollectAllProxies();
     AVCastPickerHelperInnerImpl::SendCloseDataToProxies(allProxies);
     SLOGI("CloseAllPickerSync count=%{public}zu", allProxies.size());

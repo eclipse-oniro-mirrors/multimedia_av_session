@@ -29,7 +29,9 @@
 #include "remote_session_sink_proxy.h"
 #include "permission_checker.h"
 #include "session_xcollie.h"
+#include "audio_device_descriptor.h"
 #include "avsession_item.h"
+#include "session_stack.h"
 #include "avsession_radar.h"
 #include "avsession_event_handler.h"
 #include "bundle_status_adapter.h"
@@ -43,7 +45,10 @@
 #include "avmedia_center_control_type.h"
 #include "avsession_whitelist_config_manager.h"
 #include "stream_dfx_manager.h"
+#include "audio_adapter.h"
 #include "audio_errors.h"
+#include "audio_system_manager.h"
+#include "app_manager_adapter.h"
 #include <filesystem>
 
 #include <cinttypes>
@@ -90,6 +95,11 @@ enum SendCodeEnum : uint32_t {
     UNLOCK = 4,
 };
 
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
+constexpr const char* HM_CAR_CAST_EVENT = "HM_CAR_CAST";
+constexpr const char* HM_CAR_CAST_NO_SESSION_ID = "0"; // 单框架车机投播断开时上报的 sessionId
+#endif
+
 constexpr int32_t PROGRESS_ADJUST_VALUE = 5;
 
 const std::string FREEZE_TIMESTAMP_EXTRAS_KEY = "freezeTimestamp";
@@ -127,6 +137,33 @@ void AVSessionItem::InitListener()
     InitCastEventHandlers();
 #endif
 }
+
+#ifdef CASTPLUS_CAST_ENGINE_ENABLE
+AVSessionItem::CssListener::CssListener(wptr<AVSessionItem> ptr)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    ptr_ = ptr;
+}
+
+void AVSessionItem::CssListener::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo,
+    bool isNeedRemove, int32_t reasonCode)
+{
+    std::unique_lock lock(mutex_);
+    sptr<AVSessionItem> sharedPtr = ptr_.promote();
+    lock.unlock();
+    CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastStateChange");
+    sharedPtr->OnCastStateChange(castState, deviceInfo, isNeedRemove, reasonCode);
+}
+
+void AVSessionItem::CssListener::OnCastEventRecv(int32_t errorCode, std::string& errorMsg)
+{
+    std::unique_lock lock(mutex_);
+    sptr<AVSessionItem> sharedPtr = ptr_.promote();
+    lock.unlock();
+    CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "sptr is nullptr in OnCastEventRecv");
+    sharedPtr->OnCastEventRecv(errorCode, errorMsg);
+}
+#endif
 
 AVSessionItem::~AVSessionItem()
 {
@@ -932,10 +969,13 @@ static int64_t GetWallTimeMillis()
 
 AVPlaybackState AVSessionItem::ResetFreezeAccounting(const AVPlaybackState& state)
 {
-    freezeStartTimestamp_ = 0;
-    freezeStartWallTimestamp_ = 0;
-    accumulatedFrozenTime_ = 0;
-    playbackState_.SetExtras(MergeFreezeExtras(playbackState_.GetExtras(), 0, 0));
+    if (state.GetMask().test(AVPlaybackState::PLAYBACK_KEY_POSITION)) {
+        freezeStartTimestamp_ = 0;
+        freezeStartWallTimestamp_ = 0;
+        accumulatedFrozenTime_ = 0;
+    }
+    playbackState_.SetExtras(MergeFreezeExtras(playbackState_.GetExtras(),
+        freezeStartWallTimestamp_, accumulatedFrozenTime_));
     AVPlaybackState pushState = state;
     pushState.SetExtras(playbackState_.GetExtras());
     return pushState;
@@ -995,7 +1035,7 @@ void AVSessionItem::SetDesktopLyricFeatureSupported(bool isSupported)
 int32_t AVSessionItem::EnableDesktopLyric(bool isEnabled)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     SLOGI("enable desktop lyrics: isEnable=%{public}d", isEnabled);
@@ -1027,7 +1067,7 @@ int32_t AVSessionItem::EnableDesktopLyric(bool isEnabled)
 int32_t AVSessionItem::IsDesktopLyricEnabled(bool &isEnabled)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     SLOGI("Entry");
@@ -1043,11 +1083,11 @@ int32_t AVSessionItem::SetDesktopLyricVisible(bool isVisible)
 int32_t AVSessionItem::IsDesktopLyricVisible(bool &isVisible)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false), "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_GET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1065,12 +1105,12 @@ int32_t AVSessionItem::SetDesktopLyricState(DesktopLyricState state)
 int32_t AVSessionItem::GetDesktopLyricState(DesktopLyricState &state)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_GET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_GET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1083,12 +1123,12 @@ int32_t AVSessionItem::GetDesktopLyricState(DesktopLyricState &state)
 int32_t AVSessionItem::SetDesktopLyricVisibleInner(bool isVisible, const std::string &handler)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_SET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1113,12 +1153,12 @@ int32_t AVSessionItem::SetDesktopLyricVisibleInner(bool isVisible, const std::st
 int32_t AVSessionItem::SetDesktopLyricStateInner(const DesktopLyricState &state, const std::string &handler)
 {
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isSupportedDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_SUPPORT,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_SUPPORT_LOCAL_SET,
         "The desktop lyrics feature is not supported", false),
         "The desktop lyrics feature is not supported.");
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isEnabledDesktopLyric_.load(), ERR_DESKTOPLYRIC_NOT_ENABLE,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getuid()),
+        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_DESKTOPLYRIC_NOT_ENABLE_LOCAL_SET,
         "The desktop lyrics feature is not enabled", false),
         "The desktop lyrics feature of this application is not enabled.");
@@ -1352,6 +1392,9 @@ void AVSessionItem::InitAVCastControllerProxy()
         {
             std::lock_guard lockGuard(castLock_);
             castControllerProxy_ = AVRouter::GetInstance().GetRemoteController(castHandle_);
+            if (volumeProxy_ != nullptr) {
+                volumeProxy_->SetCastController(castControllerProxy_);
+            }
         }
     }
 }
@@ -1895,11 +1938,11 @@ int32_t AVSessionItem::UpdateVolume(bool up)
     AudioSystemManager *audioManager = AudioSystemManager::GetInstance();
     int32_t volumeMax = audioManager->GetMaxVolume(streamType);
     int32_t volumeMin = audioManager->GetMinVolume(streamType);
-    int32_t volume = audioManager->GetVolume(streamType, GetCallingUid());
+    int32_t volume = audioManager->GetVolume(streamType, IPCSkeleton::GetCallingAppUid());
     volume = up ? ++volume : --volume;
     volume = std::min(volumeMax, std::max(volume, volumeMin));
     SLOGI("updateVolume volume:%{public}d max:%{public}d min:%{public}d", volume, volumeMax, volumeMin);
-    auto ret = audioManager->SetVolume(streamType, volume, GetCallingUid());
+    auto ret = audioManager->SetVolume(streamType, volume, IPCSkeleton::GetCallingAppUid());
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolume failed");
     int32_t keyCode = up ? MMI::KeyEvent::KEYCODE_DPAD_UP : MMI::KeyEvent::KEYCODE_DPAD_DOWN;
     HISYSEVENT_BEHAVIOR("SESSION_INPUT_REDISTRIBUTE_SUCC",
@@ -2206,6 +2249,38 @@ int32_t AVSessionItem::SubStartCast(const OutputDeviceInfo& outputDeviceInfo)
     return ret;
 }
 
+int32_t AVSessionItem::RegisterVolumeProxy(int64_t castHandle, const DeviceInfo& deviceInfo)
+{
+    std::lock_guard lockGuard(castLock_);
+    CHECK_AND_RETURN_RET_LOG(volumeProxy_ == nullptr, AVSESSION_SUCCESS,
+        "volume proxy already registered, skip");
+    InitAVCastControllerProxy();
+    auto volumeProxy = std::make_shared<AVCastZoneVolumeProxy>();
+    int32_t ret = volumeProxy->Bind(castHandle, deviceInfo, castControllerProxy_,
+        descriptor_.uid_, descriptor_.pid_);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret,
+        "Bind volume proxy failed ret=%{public}d", ret);
+    volumeProxy_ = volumeProxy;
+    return AVSESSION_SUCCESS;
+}
+
+void AVSessionItem::UpdateAdjustVolumeZone(bool isForeground)
+{
+    std::lock_guard lockGuard(castLock_);
+    CHECK_AND_RETURN_LOG(volumeProxy_ != nullptr, "cast volume proxy is not registered");
+    volumeProxy_->UpdateAdjustVolumeZone(isForeground);
+}
+
+void AVSessionItem::UnregisterVolumeProxy()
+{
+    std::lock_guard lockGuard(castLock_);
+    if (volumeProxy_ == nullptr) {
+        return;
+    }
+    volumeProxy_->Unbind();
+    volumeProxy_ = nullptr;
+}
+
 int32_t AVSessionItem::AddDevice(const int64_t castHandle, const OutputDeviceInfo& outputDeviceInfo, uint32_t spid)
 {
     SLOGI("Add device process");
@@ -2397,6 +2472,21 @@ void AVSessionItem::BuildCollaborationPublishStateParam(int32_t castState, Devic
     }
 }
 
+OutputDeviceInfo AVSessionItem::GetCastOutputDeviceInfo(const DeviceInfo& deviceInfo)
+{
+    OutputDeviceInfo outputDeviceInfo;
+    {
+        std::lock_guard lockGuard(castDeviceInfoMapMutex_);
+        bool hasDevice = castDeviceInfoMap_.count(deviceInfo.deviceId_) > 0;
+        if (hasDevice && (static_cast<uint32_t>(castDeviceInfoMap_[deviceInfo.deviceId_].supportedProtocols_) &
+            ProtocolType::TYPE_CAST_PLUS_AUDIO)) {
+            castDeviceInfoMap_[deviceInfo.deviceId_].audioCapabilities_ = deviceInfo.audioCapabilities_;
+        }
+        outputDeviceInfo.deviceInfos_.emplace_back(hasDevice ? castDeviceInfoMap_[deviceInfo.deviceId_] : deviceInfo);
+    }
+    return outputDeviceInfo;
+}
+
 void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, bool isNeedRemove, int32_t reasonCode)
 {
     SLOGI("OnCastStateChange in with BundleName:%{public}s|state:%{public}d|id:%{public}s", GetBundleName().c_str(),
@@ -2414,21 +2504,16 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
         SLOGI("OnCastStateChange add pull client: %{public}u", GetSpid());
     }
     ListenCollaborationOnStop();
-    OutputDeviceInfo outputDeviceInfo;
-    {
-        std::lock_guard lockGuard(castDeviceInfoMapMutex_);
-        bool hasDevice = castDeviceInfoMap_.count(deviceInfo.deviceId_) > 0;
-        if (hasDevice && (static_cast<uint32_t>(castDeviceInfoMap_[deviceInfo.deviceId_].supportedProtocols_) &
-            ProtocolType::TYPE_CAST_PLUS_AUDIO)) {
-            castDeviceInfoMap_[deviceInfo.deviceId_].audioCapabilities_ = deviceInfo.audioCapabilities_;
-        }
-        outputDeviceInfo.deviceInfos_.emplace_back(hasDevice ? castDeviceInfoMap_[deviceInfo.deviceId_] : deviceInfo);
-    }
+    OutputDeviceInfo outputDeviceInfo = GetCastOutputDeviceInfo(deviceInfo);
     PublishAVCastHa(castState, deviceInfo);
     if (castState == connectStateFromCast_) { // 6 is connected status (stream)
         castState = 1; // 1 is connected status (local)
         descriptor_.outputDeviceInfo_ = outputDeviceInfo;
         ReportConnectFinish("AVSessionItem::OnCastStateChange", deviceInfo);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), GetSessionId());
+        if (!IsSinkCastSession()) {
+            RegisterVolumeProxy(castHandle_, outputDeviceInfo.deviceInfos_[0]);
+        }
         if (callStartCallback_ && isNeedRemove && IsSinkCastSession()) {
             SLOGI("AVSessionItem send callStart event to service for connected");
             callStartCallback_(*this);
@@ -2442,6 +2527,8 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
             multiDeviceState_ != MultiDeviceState::CASTING_SWITCH_DEVICE) {
             serviceCallbackForPhotoCast_(GetSessionId(), false);
         }
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
+        UnregisterVolumeProxy();
         DealDisconnect(outputDeviceInfo.deviceInfos_[0], isNeedRemove);
         UnregisterCastControllerListeners(); // clear A app castcontroller callback when B cast preempt A
     }
@@ -2471,8 +2558,37 @@ void AVSessionItem::ResetCastControlInfo(int32_t castState, int32_t reasonCode,
     }
 }
 
+// 当前输出设备是否为单框架车机设备（screenId_ 仅单框架车机场景为有效屏幕 id，其余为 INVALID_SCREEN_ID）。
+static bool IsCarScreenDevice(const OutputDeviceInfo& outputDeviceInfo)
+{
+    return !outputDeviceInfo.deviceInfos_.empty() && outputDeviceInfo.deviceInfos_[0].screenId_ != INVALID_SCREEN_ID;
+}
+
+static void SendHmCarCastEvent(const std::string& sessionId)
+{
+    cJSON* jsonObj = cJSON_CreateObject();
+    if (jsonObj == nullptr) {
+        return;
+    }
+    cJSON_AddItemToObject(jsonObj, "sessionId", cJSON_CreateString(sessionId.c_str()));
+    char* jsonStr = cJSON_Print(jsonObj);
+    if (jsonStr != nullptr) {
+        std::string jsonParams(jsonStr);
+        cJSON_free(jsonStr);
+        AVRouter::GetInstance().OnSystemCommonEvent(HM_CAR_CAST_EVENT, jsonParams);
+    }
+    cJSON_Delete(jsonObj);
+}
+
 void AVSessionItem::DealOutputDeviceChange(const int32_t castState, const OutputDeviceInfo& outputDeviceInfo)
 {
+    if (IsCarScreenDevice(outputDeviceInfo)) {
+        if (castState == ConnectionState::STATE_CONNECTED) {
+            SendHmCarCastEvent(GetSessionId());
+        } else if (castState == ConnectionState::STATE_DISCONNECTED) {
+            SendHmCarCastEvent(HM_CAR_CAST_NO_SESSION_ID);
+        }
+    }
     CHECK_AND_RETURN_LOG(multiDeviceState_ != MultiDeviceState::CASTED_AND_CASTING,
         "current session no need deal output device change");
     if (castState == ConnectionState::STATE_CONNECTED && mirrorToStreamOnceFlag_ &&
@@ -2529,7 +2645,8 @@ int32_t AVSessionItem::StopCast(const DeviceRemoveAction deviceRemoveAction)
     }
 
     CHECK_AND_RETURN_RET_LOG(castHandle_ != 0 && castHandle_ != -1, AVSESSION_SUCCESS, "Not cast session, return");
-    std::string callingBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(GetCallingUid());
+    std::string callingBundleName =
+        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     bool isMediaOrSceneBoard = (callingBundleName == MEDIA_CONTROL_BUNDLENAME) ||
                                 (callingBundleName == SCENE_BOARD_BUNDLENAME);
     SLOGI("Stop cast process %{public}lld with rm device %{public}d", (long long)castHandle_, isMediaOrSceneBoard);
@@ -2585,6 +2702,8 @@ void AVSessionItem::StopCastSession()
     DoContinuousTaskUnregister();
     if (ret != AVSESSION_ERROR) {
         std::lock_guard lockGuard(castLock_);
+        AVRouter::GetInstance().SetCastSessionId(GetUserId(), "");
+        UnregisterVolumeProxy();
         SetCastHandle(-1);
         castHandleDeviceId_ = "-100";
     } else {
@@ -3135,7 +3254,7 @@ void AVSessionItem::ExecuteControllerCommand(const AVControlCommand& cmd)
     CommandInfo cmdInfo;
     cmdBack.GetCommandInfo(cmdInfo);
 
-    auto callingUid = GetCallingUid();
+    auto callingUid = IPCSkeleton::GetCallingAppUid();
     if (callingUid == CAST_STATIC_UID) {
         auto deviceInfos = descriptor_.outputDeviceInfo_.deviceInfos_;
         if (deviceInfos.size() > 0) {
@@ -4008,7 +4127,7 @@ void AVSessionItem::ReportSessionControl(const std::string& bundleName, int32_t 
     if (cmd == AVControlCommand::SESSION_CMD_PLAY ||
         cmd == AVControlCommand::SESSION_CMD_PAUSE ||
         cmd == CONTROL_COLD_START) {
-        auto uid = GetCallingUid();
+        auto uid = IPCSkeleton::GetCallingAppUid();
         auto callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
         AVSessionSysEvent::GetInstance().UpdateControl(bundleName, cmd,
             callerBundleName.empty() ? std::to_string(uid) : callerBundleName);
