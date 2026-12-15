@@ -51,6 +51,7 @@ public:
     static constexpr size_t TIME_OUT_SECOND = 5;
     static std::string bundleName_;
     static std::mutex downloadAVQImgMutex_;
+    static std::mutex sessionSharedStateMutex_;
 
 private:
     static bool HasSession(NapiAVSession* napiSession);
