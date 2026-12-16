@@ -363,6 +363,25 @@ int32_t MigrateAVSessionProxy::ProcessControllerForSuper(cJSON* jsonValue)
     return AVSESSION_SUCCESS;
 }
 
+void MigrateAVSessionProxy::RemoveOldSessionByBundleNameForSuper(const std::string& bundleName)
+{
+    std::lock_guard lockGuard(migrateProxySessionIdLock_);
+    auto oldIt = std::find_if(sessionStackForMigrateIn_.begin(), sessionStackForMigrateIn_.end(),
+        [&bundleName](const auto& pair) { return pair.second->GetBundleName() == bundleName; });
+    CHECK_AND_RETURN_LOG(oldIt != sessionStackForMigrateIn_.end(), "no old session with same bundleName");
+    SLOGI("remove oldId:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(oldIt->first).c_str());
+    RemoveMigrateFromStack(oldIt->first);
+    auto ctrlIt = controllerStackForMigrateIn_.find(oldIt->first);
+    if (ctrlIt != controllerStackForMigrateIn_.end()) {
+        ctrlIt->second->RegisterMigrateAVSessionProxyCallback(nullptr);
+        ctrlIt->second->DestroyWithoutReply();
+        controllerStackForMigrateIn_.erase(ctrlIt);
+    }
+    orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
+        orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
+    sessionStackForMigrateIn_.erase(oldIt);
+}
+
 int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool dedupByBundleName)
 {
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
@@ -377,21 +396,7 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
 
     // Dual-frame: remove old session with same bundleName before creating new one
     if (isDualFrameMode_ && dedupByBundleName) {
-        auto oldIt = std::find_if(sessionStackForMigrateIn_.begin(), sessionStackForMigrateIn_.end(),
-            [&bundleName](const auto& pair) { return pair.second->GetBundleName() == bundleName; });
-        if (oldIt != sessionStackForMigrateIn_.end()) {
-            SLOGI("remove oldId:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(oldIt->first).c_str());
-            RemoveMigrateFromStack(oldIt->first);
-            auto ctrlIt = controllerStackForMigrateIn_.find(oldIt->first);
-            if (ctrlIt != controllerStackForMigrateIn_.end()) {
-                ctrlIt->second->RegisterMigrateAVSessionProxyCallback(nullptr);
-                ctrlIt->second->DestroyWithoutReply();
-                controllerStackForMigrateIn_.erase(ctrlIt);
-            }
-            orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
-                orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
-            sessionStackForMigrateIn_.erase(oldIt);
-        }
+        RemoveOldSessionByBundleNameForSuper(bundleName);
     }
 
     AVSessionDescriptor descriptor;

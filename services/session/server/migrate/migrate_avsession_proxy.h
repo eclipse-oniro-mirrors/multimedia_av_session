@@ -138,6 +138,7 @@ private:
     void OnBytesRecvForNext(const std::string &deviceId, const std::string &data);
     int32_t ProcessHistoryMediaInfoListForSuper(cJSON* jsonValue);
     void RemoveStaleSessionsForSuper();
+    void RemoveOldSessionByBundleNameForSuper(const std::string& bundleName);
     int32_t ProcessControllerListForSuper(cJSON* jsonValue);
     int32_t ProcessControllerForSuper(cJSON* jsonValue);
     int32_t ProcessSessionInfoForSuper(cJSON* jsonValue, bool dedupByBundleName = false);
