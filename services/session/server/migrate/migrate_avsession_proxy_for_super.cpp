@@ -374,7 +374,6 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
         AVSESSION_SUCCESS, "session already exist or empty:%{public}s.",
         SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str());
     std::string bundleName = SoftbusSessionUtils::GetStringFromJson(jsonValue, PACKAGE_NAME);
-
     // Dual-frame: remove old session with same bundleName before creating new one
     if (isDualFrameMode_ && dedupByBundleName) {
         auto oldIt = std::find_if(sessionStackForMigrateIn_.begin(), sessionStackForMigrateIn_.end(),
@@ -402,7 +401,6 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
     descriptor.elementName_.SetAbilityName(DEFAULT_STRING);
     descriptor.userId_ = userId_;
     descriptor.isThirdPartyApp_ = false;
-
     sptr<AVSessionItem> sessionItem = new(std::nothrow) AVSessionItem(descriptor, userId_);
     CHECK_AND_RETURN_RET_LOG(sessionItem != nullptr, AVSESSION_ERROR, "get avsession nullptr");
     sessionItem->SetPid(DEFAULT_NUM);
@@ -418,7 +416,6 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
         SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str(), userId_);
     CHECK_AND_RETURN_RET_LOG(ProcessControllerInfoForSuper(jsonValue) == AVSESSION_SUCCESS,
         AVSESSION_ERROR, "controller get fail");
-
     return AVSESSION_SUCCESS;
 }
 
