@@ -15,6 +15,8 @@
 
 #include "migrate_avsession_manager.h"
 
+#include "softbus/softbus_session_utils.h"
+
 namespace OHOS::AVSession {
 MigrateAVSessionManager& MigrateAVSessionManager::GetInstance()
 {
@@ -63,7 +65,8 @@ void MigrateAVSessionManager::ReleaseLocalSessionStub(std::string scene)
 void MigrateAVSessionManager::CreateRemoteSessionProxy(std::string &networkId, std::string scene,
     std::shared_ptr<MigrateAVSessionProxy> proxy)
 {
-    SLOGI("enter CreateRemoteSessionProxy");
+    SLOGI("enter CreateRemoteSessionProxy networkId:%{public}s scene:%{public}s",
+        SoftbusSessionUtils::AnonymizeDeviceId(networkId).c_str(), scene.c_str());
     if (proxy == nullptr || networkId.c_str() == nullptr || networkId.empty()) {
         SLOGW("CreateRemoteSessionProxy error, invalid params");
         return;
@@ -73,19 +76,24 @@ void MigrateAVSessionManager::CreateRemoteSessionProxy(std::string &networkId, s
         return;
     }
     std::lock_guard lockGuard(migrateServerMapLock_);
-    if (proxyMap_.find(scene) != proxyMap_.end()) {
-        SLOGW("CreateRemoteSessionProxy error, %{public}s scene already exist", scene.c_str());
+    auto proxyKey = std::make_pair(networkId, scene);
+    if (proxyMap_.find(proxyKey) != proxyMap_.end()) {
+        SLOGW("CreateRemoteSessionProxy error, proxy already exist for scene: %{public}s", scene.c_str());
         return;
     }
-    softBusDistributedDataMgr_->Init();
+    if (!isSoftBusInited_.load()) {
+        softBusDistributedDataMgr_->Init();
+        isSoftBusInited_.store(true);
+    }
     refs_++;
     softBusDistributedDataMgr_->CreateProxy(proxy,  networkId, "AVSession");
-    proxyMap_.insert({scene, proxy});
+    proxyMap_.insert({proxyKey, proxy});
 }
 
 void MigrateAVSessionManager::ReleaseRemoteSessionProxy(std::string &networkId, std::string scene)
 {
-    SLOGI("enter ReleaseRemoteSessionProxy");
+    SLOGI("enter ReleaseRemoteSessionProxy networkId:%{public}s scene:%{public}s",
+        SoftbusSessionUtils::AnonymizeDeviceId(networkId).c_str(), scene.c_str());
     if (networkId.c_str() == nullptr || networkId.empty()) {
         SLOGW("ReleaseRemoteSessionProxy error, invalid params");
         return;
@@ -95,14 +103,15 @@ void MigrateAVSessionManager::ReleaseRemoteSessionProxy(std::string &networkId, 
         return;
     }
     std::lock_guard lockGuard(migrateServerMapLock_);
-    auto it = proxyMap_.find(scene);
+    auto proxyKey = std::make_pair(networkId, scene);
+    auto it = proxyMap_.find(proxyKey);
     if (it == proxyMap_.end()) {
         SLOGW("not find and return");
         return;
     }
     softBusDistributedDataMgr_->ReleaseProxy(it->second,  networkId);
     DecSoftBusRef();
-    proxyMap_.erase(scene);
+    proxyMap_.erase(proxyKey);
 }
 
 void MigrateAVSessionManager::IncSoftBusRef()

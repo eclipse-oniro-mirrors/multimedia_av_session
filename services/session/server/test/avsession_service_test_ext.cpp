@@ -1267,18 +1267,19 @@ static HWTEST_F(AVSessionServiceTestExt, SuperLauncherSinkBranch001, TestSize.Le
     std::string deviceId = "test_device_id";
     std::string serviceName = "SuperLauncher";
     std::string extraInfo = R"({"mRoleType":"sink","mUserId":100})";
+    auto proxyKey = std::make_pair(std::string{}, serviceName);
 
     auto& manager = MigrateAVSessionManager::GetInstance();
     {
         std::lock_guard<std::recursive_mutex> lock(g_AVSessionService->migrateProxyMapLock_);
         g_AVSessionService->migrateAVSessionProxyMap_.clear();
     }
-    size_t oldProxyCount = manager.proxyMap_.count(serviceName);
+    size_t oldProxyCount = manager.proxyMap_.count(proxyKey);
     int32_t oldRefs = manager.refs_.load();
 
     // sink + CONNECT_SUCC -> ProcessSuperLauncherConnect: no mDeviceId in extraInfo, early return
     g_AVSessionService->SuperLauncher(deviceId, serviceName, extraInfo, "CONNECT_SUCC");
-    EXPECT_EQ(manager.proxyMap_.count(serviceName), oldProxyCount);
+    EXPECT_EQ(manager.proxyMap_.count(proxyKey), oldProxyCount);
     EXPECT_EQ(manager.refs_.load(), oldRefs);
     {
         std::lock_guard<std::recursive_mutex> lock(g_AVSessionService->migrateProxyMapLock_);
@@ -1287,7 +1288,7 @@ static HWTEST_F(AVSessionServiceTestExt, SuperLauncherSinkBranch001, TestSize.Le
 
     // sink + IDLE -> ProcessSuperLauncherDisconnect: no mDeviceId in extraInfo, early return
     g_AVSessionService->SuperLauncher(deviceId, serviceName, extraInfo, "IDLE");
-    EXPECT_EQ(manager.proxyMap_.count(serviceName), oldProxyCount);
+    EXPECT_EQ(manager.proxyMap_.count(proxyKey), oldProxyCount);
     EXPECT_EQ(manager.refs_.load(), oldRefs);
     {
         std::lock_guard<std::recursive_mutex> lock(g_AVSessionService->migrateProxyMapLock_);
@@ -1307,18 +1308,19 @@ static HWTEST_F(AVSessionServiceTestExt, SuperLauncherUnknownRole001, TestSize.L
     std::string deviceId = "test_device_id";
     std::string serviceName = "SuperLauncher";
     std::string extraInfo = R"({"mDeviceId":"unknown_role_network_id"})";
+    auto proxyKey = std::make_pair(std::string{"unknown_role_network_id"}, serviceName);
 
     auto& manager = MigrateAVSessionManager::GetInstance();
     g_AVSessionService->migrateAVSession_ = nullptr;
     size_t oldStubCount = manager.serverMap_.count(serviceName);
-    size_t oldProxyCount = manager.proxyMap_.count(serviceName);
+    size_t oldProxyCount = manager.proxyMap_.count(proxyKey);
     int32_t oldRefs = manager.refs_.load();
 
     g_AVSessionService->SuperLauncher(deviceId, serviceName, extraInfo, "CONNECTING");
 
     EXPECT_EQ(g_AVSessionService->migrateAVSession_, nullptr);
     EXPECT_EQ(manager.serverMap_.count(serviceName), oldStubCount);
-    EXPECT_EQ(manager.proxyMap_.count(serviceName), oldProxyCount);
+    EXPECT_EQ(manager.proxyMap_.count(proxyKey), oldProxyCount);
     EXPECT_EQ(manager.refs_.load(), oldRefs);
 }
 

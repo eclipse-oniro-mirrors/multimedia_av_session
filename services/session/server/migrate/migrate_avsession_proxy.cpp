@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -309,6 +310,12 @@ void MigrateAVSessionProxy::PrepareSessionFromRemote()
         std::lock_guard lockGuard(migrateProxyRemoteSessionLock_);
         remoteSession_ = sessionItem;
     }
+    AddMigrateSessionToStack(sessionItem);
+    NotifyFrontListChange(sessionItem->GetUserId());
+#ifdef CAR_FEATURE_ENABLE
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
+    servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
+#endif
     SLOGI("PrepareSessionFromRemote done");
 }
 
@@ -326,17 +333,78 @@ void MigrateAVSessionProxy::PrepareControllerOfRemoteSession(sptr<AVSessionItem>
     }
 }
 
+void MigrateAVSessionProxy::AddMigrateSessionToStack(sptr<AVSessionItem>& sessionItem)
+{
+    CHECK_AND_RETURN_LOG(sessionItem != nullptr, "AddMigrateSessionToStack sessionItem null");
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "AddMigrateSessionToStack servicePtr null");
+    std::string sessionId = sessionItem->GetSessionId();
+    int32_t userId = sessionItem->GetUserId();
+    std::string stackKey = sessionId + "_" + std::to_string(userId);
+    SLOGI("AddMigrateSessionToStack sessionId:%{public}s userId:%{public}d stackKey:%{public}s",
+        AVSessionUtils::GetAnonySessionId(sessionId).c_str(), userId,
+        AVSessionUtils::GetAnonySessionId(stackKey).c_str());
+    servicePtr_->GetUsersManager().AddSessionForCurrentUser(DEFAULT_NUM, stackKey, sessionItem, userId);
+    {
+        std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
+        std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
+            servicePtr_->GetUsersManager().GetCurSessionListForFront(userId);
+        if (sessionListForFront != nullptr) {
+            auto it = std::find(sessionListForFront->begin(), sessionListForFront->end(), sessionItem);
+            if (it == sessionListForFront->end()) {
+                sessionListForFront->push_front(sessionItem);
+            }
+        }
+    }
+}
+
+void MigrateAVSessionProxy::RemoveMigrateFromStack(const std::string& sessionId)
+{
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
+    CHECK_AND_RETURN_LOG(!sessionId.empty(), "sessionId empty");
+    SLOGI("RemoveMigrateFromStack sessionId:%{public}s", AVSessionUtils::GetAnonySessionId(sessionId).c_str());
+    sptr<AVSessionItem> sessionItem = servicePtr_->GetUsersManager().GetContainerFromAll().GetSessionById(sessionId);
+    CHECK_AND_RETURN_LOG(sessionItem != nullptr, "session not found in stack");
+    int32_t userId = sessionItem->GetUserId();
+    std::string stackKey = sessionId + "_" + std::to_string(userId);
+    servicePtr_->GetUsersManager().RemoveSessionForAllUser(DEFAULT_NUM, stackKey);
+    std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
+    auto sessionListForFront = servicePtr_->GetUsersManager().GetCurSessionListForFront(userId);
+    CHECK_AND_RETURN_LOG(sessionListForFront != nullptr, "sessionListForFront nullptr");
+    for (auto it = sessionListForFront->begin(); it != sessionListForFront->end(); ++it) {
+        if (*it != nullptr && (*it)->GetSessionId() == sessionId) {
+            sessionListForFront->erase(it);
+            break;
+        }
+    }
+}
+
+void MigrateAVSessionProxy::NotifyFrontListChange(int32_t userId)
+{
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "NotifyFrontListChange servicePtr null");
+    std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
+        servicePtr_->GetUsersManager().GetCurSessionListForFront(userId);
+    servicePtr_->NotifySessionChange(sessionListForFront, userId);
+}
+
 void MigrateAVSessionProxy::ReleaseSessionFromRemote()
 {
     SLOGI("ReleaseSessionFromRemote in");
     ReleaseControllerOfRemoteSession();
     sptr<AVSessionItem> sessionItem = nullptr;
+    std::string sessionId;
     {
         std::lock_guard lockGuard(migrateProxyRemoteSessionLock_);
         sessionItem = remoteSession_;
         remoteSession_ = nullptr;
     }
     CHECK_AND_RETURN_LOG(sessionItem != nullptr, "ReleaseSessionFromRemote with remoteSession null");
+    sessionId = sessionItem->GetSessionId();
+    RemoveMigrateFromStack(sessionId);
+    NotifyFrontListChange(sessionItem->GetUserId());
+#ifdef CAR_FEATURE_ENABLE
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
+    servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
+#endif
     sessionItem->RegisterAVSessionCallback(nullptr);
     sessionItem->DestroyTask();
     SLOGI("ReleaseSessionFromRemote done.");

@@ -19,6 +19,8 @@
 #include "migrate_avsession_manager.h"
 #include "parameters.h"
 #include <algorithm>
+#include <set>
+#include <utility>
 
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 #include "cast_engine_common.h"
@@ -1337,6 +1339,7 @@ int32_t AVSessionService::GetDistributedSessionControllersInner(const Distribute
             static_cast<int>(sessionType), static_cast<int>(migrateAVSessionProxyMap_.empty()));
         return ERR_REMOTE_CONNECTION_NOT_EXIST;
     }
+    std::set<std::pair<std::string, int32_t>> controllerKeys;
     for (const auto& pair : migrateAVSessionProxyMap_) {
         std::shared_ptr<MigrateAVSessionProxy> migrateAVSessionProxy =
             std::static_pointer_cast<MigrateAVSessionProxy>(pair.second);
@@ -1345,7 +1348,21 @@ int32_t AVSessionService::GetDistributedSessionControllersInner(const Distribute
             (migrateAVSessionProxy->GetCharacteristic() == MigrateAVSessionManager::MSG_HEAD_MODE_FOR_NEXT)) ||
             ((sessionType == DistributedSessionType::TYPE_SESSION_MIGRATE_IN) &&
             (migrateAVSessionProxy->GetCharacteristic() == MigrateAVSessionManager::MSG_HEAD_MODE)));
-        migrateAVSessionProxy->GetDistributedSessionControllerList(sessionControllers);
+        std::vector<sptr<IRemoteObject>> proxyControllers;
+        migrateAVSessionProxy->GetDistributedSessionControllerList(proxyControllers);
+        for (auto& obj : proxyControllers) {
+            auto* controller = static_cast<AVControllerItem*>(obj.GetRefPtr());
+            if (controller == nullptr) {
+                continue;
+            }
+            std::string sid = controller->GetSessionId();
+            int32_t uid = controller->GetUserId();
+            SLOGI("distributed controller sessionId:%{public}s userId:%{public}d",
+                AVSessionUtils::GetAnonySessionId(sid).c_str(), uid);
+            if (controllerKeys.insert(std::make_pair(sid, uid)).second) {
+                sessionControllers.push_back(obj);
+            }
+        }
     }
     SLOGI("GetDistributedController size:%{public}d", static_cast<int>(sessionControllers.size()));
     return AVSESSION_SUCCESS;

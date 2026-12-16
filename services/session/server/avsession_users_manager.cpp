@@ -672,6 +672,9 @@ void AVSessionUsersManager::CollectDistributedSessionsForAudioZone(int32_t zoneI
     const std::vector<int32_t>& targetUserIds = zoneIter->second;
     for (auto& session : sessions) {
         CHECK_AND_CONTINUE(session != nullptr);
+        if (sessionStackForAll_ != nullptr && sessionStackForAll_->GetSessionById(session->GetSessionId()) != nullptr) {
+            continue;
+        }
         int32_t sessionUserId = session->GetDescriptor().userId_;
         bool isTargetZone = std::find(targetUserIds.begin(), targetUserIds.end(),
             sessionUserId) != targetUserIds.end();

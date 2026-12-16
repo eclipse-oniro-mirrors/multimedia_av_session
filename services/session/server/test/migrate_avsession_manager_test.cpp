@@ -153,7 +153,8 @@ static HWTEST_F(MigrateAVSessionManagerTest, CreateRemoteSessionProxy006, TestSi
     MigrateAVSessionManager::GetInstance().refs_.store(0);
     std::string networkId = "test";
     std::string scene = "MigrateWithNext";
-    MigrateAVSessionManager::GetInstance().proxyMap_.insert({scene, g_MigrateAVSessionProxy});
+    MigrateAVSessionManager::GetInstance().proxyMap_.insert(
+        {std::make_pair(networkId, scene), g_MigrateAVSessionProxy});
     MigrateAVSessionManager::GetInstance().CreateRemoteSessionProxy(networkId, scene, g_MigrateAVSessionProxy);
     EXPECT_EQ(MigrateAVSessionManager::GetInstance().refs_.load(memory_order_relaxed), 0);
 }
