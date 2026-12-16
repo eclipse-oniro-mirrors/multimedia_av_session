@@ -37,6 +37,7 @@
 
 using namespace testing::ext;
 using namespace OHOS::AVSession;
+using OHOS::sptr;
 
 static AVSessionService* g_AVSessionService {nullptr};
 static std::shared_ptr<MigrateAVSessionProxy> g_MigrateAVSessionProxy {nullptr};
