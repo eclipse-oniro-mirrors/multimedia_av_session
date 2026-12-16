@@ -3030,7 +3030,7 @@ napi_status NapiAVSession::OnCustomData(napi_env env, NapiAVSession* napiSession
 {
 #ifdef AVSESSION_EMULATOR
     SLOGE("on('customDataChange') is not supported on emulator");
-    NapiUtils::ThrowError(env,"on('customDataChange') is not supported on emulator",
+    NapiUtils::ThrowError(env, "on('customDataChange') is not supported on emulator",
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;
 #endif
@@ -3355,7 +3355,7 @@ napi_status NapiAVSession::OffCustomData(napi_env env, NapiAVSession* napiSessio
 {
 #ifdef AVSESSION_EMULATOR
     SLOGE("off('customDataChange') is not supported on emulator");
-    NapiUtils::ThrowError(env,"off('customDataChange') is not supported on emulator",
+    NapiUtils::ThrowError(env, "off('customDataChange') is not supported on emulator",
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;
 #endif
