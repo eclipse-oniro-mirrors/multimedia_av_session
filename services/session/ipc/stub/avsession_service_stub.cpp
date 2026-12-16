@@ -572,6 +572,34 @@ int32_t AVSessionServiceStub::HandleSendSystemControlCommand(MessageParcel& data
     return ERR_NONE;
 }
 
+int32_t AVSessionServiceStub::HandleSendSystemControlCommandForUid(MessageParcel& data, MessageParcel& reply)
+{
+    AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::SendSystemControlCommandForUid");
+    sptr command = data.ReadParcelable<AVControlCommand>();
+    if (command == nullptr) {
+        SLOGI("read command failed");
+        CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_UNMARSHALLING), ERR_NONE, "write int32 failed");
+        return ERR_NONE;
+    }
+    std::vector<int32_t> uidList;
+    if (!data.ReadInt32Vector(&uidList)) {
+        SLOGE("read uidList failed");
+        CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_UNMARSHALLING), ERR_NONE, "write int32 failed");
+        return ERR_NONE;
+    }
+    int32_t err = PermissionChecker::GetInstance().CheckPermission(
+        PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
+    if (err != ERR_NONE) {
+        SLOGE("SendSystemControlCommandForUid: CheckPermission failed");
+        CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(err), ERR_NONE, "write int32 failed");
+        return ERR_NONE;
+    }
+    if (!reply.WriteInt32(SendSystemControlCommandForUid(*command, uidList))) {
+        SLOGI("reply write int32 failed");
+    }
+    return ERR_NONE;
+}
+
 int32_t AVSessionServiceStub::HandleSendSystemCommonCommand(MessageParcel& data, MessageParcel& reply)
 {
     AVSESSION_TRACE_SYNC_START("AVSessionServiceStub::SendSystemCommonCommand");

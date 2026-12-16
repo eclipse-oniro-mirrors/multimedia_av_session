@@ -802,6 +802,39 @@ HWTEST_F(AVSessionManagerTest, SendSystemControlCommand003, TestSize.Level1)
 }
 
 /**
+* @tc.name: SendSystemControlCommandForUid001
+* @tc.desc: invalid command with non-empty uidList
+* @tc.type: FUNC
+* @tc.require: AR000H31JB
+*/
+HWTEST_F(AVSessionManagerTest, SendSystemControlCommandForUid001, TestSize.Level1)
+{
+    SLOGI("SendSystemControlCommandForUid001 begin");
+    AVControlCommand command;
+    std::vector<int32_t> uidList { 100001 };
+    auto result = AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(result, ERR_COMMAND_NOT_SUPPORT);
+    SLOGI("SendSystemControlCommandForUid001 end");
+}
+
+/**
+* @tc.name: SendSystemControlCommandForUid002
+* @tc.desc: valid command with empty uidList
+* @tc.type: FUNC
+* @tc.require: AR000H31JB
+*/
+HWTEST_F(AVSessionManagerTest, SendSystemControlCommandForUid002, TestSize.Level1)
+{
+    SLOGI("SendSystemControlCommandForUid002 begin");
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    std::vector<int32_t> uidList;
+    auto result = AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(result, ERR_INVALID_PARAM);
+    SLOGI("SendSystemControlCommandForUid002 end");
+}
+
+/**
 * @tc.name: SendSystemCommonCommand001
 * @tc.desc: valid command and args
 * @tc.type: FUNC

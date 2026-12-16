@@ -97,6 +97,9 @@ public:
 
     virtual int32_t SendSystemControlCommand(const AVControlCommand& command) = 0;
 
+    virtual int32_t SendSystemControlCommandForUid(const AVControlCommand& command,
+        const std::vector<int32_t>& uidList) = 0;
+
     virtual int32_t SendSystemCommonCommand(const std::string& commonCommand, const AAFwk::WantParams& commandArgs) = 0;
 
     virtual int32_t RegisterClientDeathObserver(const sptr<IClientDeath>& observer) = 0;

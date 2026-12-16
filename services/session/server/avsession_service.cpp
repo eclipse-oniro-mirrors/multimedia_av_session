@@ -3577,6 +3577,20 @@ bool AVSessionService::IsAncoValid()
     return ancoSession_ != nullptr && ancoSession_->IsActive();
 }
 
+void AVSessionService::FillCallerTypeByUid(CommandInfo& cmdInfo, int32_t uid) const
+{
+    switch (uid) {
+        case BLUETOOTH_UID:
+            cmdInfo.SetCallerType(PlayTypeToString.at(PlayType::BLUETOOTH));
+            break;
+        case NEARLINK_UID:
+            cmdInfo.SetCallerType(PlayTypeToString.at(PlayType::NEARLINK));
+            break;
+        default:
+            break;
+    }
+}
+
 bool AVSessionService::CheckSessionHandleKeyEvent(bool procCmd, AVControlCommand cmd,
     const MMI::KeyEvent& keyEvent, sptr<AVSessionItem> session, const std::string& deviceId)
 {
@@ -3592,16 +3606,7 @@ bool AVSessionService::CheckSessionHandleKeyEvent(bool procCmd, AVControlCommand
 
     auto uid = IPCSkeleton::GetCallingAppUid();
     CommandInfo cmdInfo;
-    switch (uid) {
-        case BLUETOOTH_UID:
-            cmdInfo.SetCallerType(PlayTypeToString.at(PlayType::BLUETOOTH));
-            break;
-        case NEARLINK_UID:
-            cmdInfo.SetCallerType(PlayTypeToString.at(PlayType::NEARLINK));
-            break;
-        default:
-            break;
-    };
+    FillCallerTypeByUid(cmdInfo, uid);
     if (keyEvent.GetKeyCode() == MMI::KeyEvent::KEYCODE_MEDIA_PAUSE) {
         AudioAdapter::GetInstance().NotifyLoopbackClose(procSession->GetUid());
     }
@@ -3868,6 +3873,40 @@ int32_t AVSessionService::SendSystemControlCommand(const AVControlCommand &comma
         }
     }
     HandleSystemKeyColdStart(command, "", userId);
+    return AVSESSION_SUCCESS;
+}
+
+int32_t AVSessionService::SendSystemControlCommandForUid(const AVControlCommand &command,
+    const std::vector<int32_t>& uidList)
+{
+    int32_t callingUid = static_cast<int32_t>(IPCSkeleton::GetCallingAppUid());
+    int32_t userId = GetUserIdFromCallingUid(callingUid);
+    std::lock_guard lockGuard(sessionServiceLock_);
+    std::lock_guard frontLockGuard(sessionFrontLock_);
+    sptr<AVSessionItem> matchedSession = nullptr;
+    sptr<AVSessionItem> curTopSession = GetUsersManager().GetTopSession(userId);
+    if (curTopSession != nullptr &&
+        std::find(uidList.begin(), uidList.end(), static_cast<int32_t>(curTopSession->GetUid())) != uidList.end()) {
+        matchedSession = curTopSession;
+    } else {
+        std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront = GetCurSessionListForFront(userId);
+        CHECK_AND_RETURN_RET_LOG(sessionListForFront != nullptr, AVSESSION_ERROR, "sessionListForFront ptr nullptr!");
+        for (const auto& session : *sessionListForFront) {
+            CHECK_AND_CONTINUE(session != nullptr);
+            if (std::find(uidList.begin(), uidList.end(), static_cast<int32_t>(session->GetUid())) != uidList.end()) {
+                matchedSession = session;
+                break;
+            }
+        }
+    }
+    CHECK_AND_RETURN_RET_LOG(matchedSession != nullptr, ERR_SESSION_NOT_EXIST, "no matched front session in uidList");
+    CHECK_AND_RETURN_RET_LOG(CommandSendLimit::GetInstance().IsCommandSendEnable(GetCallingPid()),
+        ERR_COMMAND_SEND_EXCEED_MAX, "command excuted number exceed max");
+    CommandInfo cmdInfo;
+    FillCallerTypeByUid(cmdInfo, callingUid);
+    AVControlCommand cmd = command;
+    cmd.SetCommandInfo(cmdInfo);
+    matchedSession->ExecuteControllerCommand(cmd);
     return AVSESSION_SUCCESS;
 }
 

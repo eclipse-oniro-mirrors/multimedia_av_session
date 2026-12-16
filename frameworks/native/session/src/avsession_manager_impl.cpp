@@ -529,6 +529,18 @@ int32_t AVSessionManagerImpl::SendSystemControlCommand(const AVControlCommand& c
     return service->SendSystemControlCommand(command);
 }
 
+int32_t AVSessionManagerImpl::SendSystemControlCommandForUid(const AVControlCommand& command,
+                                                             const std::vector<int32_t>& uidList)
+{
+    AVSESSION_TRACE_SYNC_START("AVSessionManagerImpl::SendSystemControlCommandForUid");
+    CHECK_AND_RETURN_RET_LOG(command.IsValid(), ERR_COMMAND_NOT_SUPPORT, "command is invalid");
+    CHECK_AND_RETURN_RET_LOG(!uidList.empty(), ERR_INVALID_PARAM, "uidList is empty");
+
+    auto service = GetService();
+    CHECK_AND_RETURN_RET_LOG(service != nullptr, ERR_SERVICE_NOT_EXIST, "get service failed");
+    return service->SendSystemControlCommandForUid(command, uidList);
+}
+
 int32_t AVSessionManagerImpl::SendSystemCommonCommand(const std::string& commonCommand,
     const AAFwk::WantParams& commandArgs)
 {

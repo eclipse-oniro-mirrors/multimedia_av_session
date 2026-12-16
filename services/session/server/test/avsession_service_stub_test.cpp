@@ -166,6 +166,8 @@ public:
     int32_t RegisterSessionListenerForAllUsers(const OHOS::sptr<ISessionListener> &listener) override { return 0; };
     int32_t SendSystemAVKeyEvent(const OHOS::MMI::KeyEvent &keyEvent) override { return 0; };
     int32_t SendSystemControlCommand(const AVControlCommand &command) override { return 0; };
+    int32_t SendSystemControlCommandForUid(const AVControlCommand &command,
+        const std::vector<int32_t>& uidList) override { return 0; };
     int32_t SendSystemCommonCommand(const std::string& commonCommand,
         const OHOS::AAFwk::WantParams& commandArgs) override { return 0; };
     int32_t RegisterClientDeathObserver(const OHOS::sptr<IClientDeath> &observer) override { return 0; };
@@ -1003,6 +1005,69 @@ static HWTEST_F(AVSessionServiceStubTest, HandleSendSystemCommonCommand003, Test
     int32_t ret = stub.HandleSendSystemCommonCommand(data, reply);
     EXPECT_EQ(ret, ERR_NONE);
     SLOGI("HandleSendSystemCommonCommand003 end!");
+}
+
+/**
+ * @tc.name: AVSessionServiceStub_HandleSendSystemControlCommandForUid_001
+ * @tc.desc: Test HandleSendSystemControlCommandForUid with permission denied.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AVSessionServiceStubTest, AVSessionServiceStub_HandleSendSystemControlCommandForUid_001, TestSize.Level1)
+{
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_001 begin!");
+    OHOS::MessageParcel data;
+    OHOS::MessageParcel reply;
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    data.WriteParcelable(&command);
+    std::vector<int32_t> uidList { 1001 };
+    data.WriteInt32Vector(uidList);
+    AVSessionServiceStubPerDemo stub;
+    int32_t result = stub.HandleSendSystemControlCommandForUid(data, reply);
+    EXPECT_EQ(result, OHOS::ERR_NONE);
+    int32_t replyResult = reply.ReadInt32();
+    EXPECT_TRUE(replyResult == ERR_PERMISSION_DENIED || replyResult == ERR_NO_PERMISSION);
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_001 end!");
+}
+
+/**
+ * @tc.name: AVSessionServiceStub_HandleSendSystemControlCommandForUid_002
+ * @tc.desc: Test HandleSendSystemControlCommandForUid with command read failure.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AVSessionServiceStubTest, AVSessionServiceStub_HandleSendSystemControlCommandForUid_002, TestSize.Level1)
+{
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_002 begin!");
+    OHOS::MessageParcel data;
+    OHOS::MessageParcel reply;
+    AVSessionServiceStubPerDemo stub;
+    int32_t result = stub.HandleSendSystemControlCommandForUid(data, reply);
+    EXPECT_EQ(result, OHOS::ERR_NONE);
+    EXPECT_EQ(reply.ReadInt32(), ERR_UNMARSHALLING);
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_002 end!");
+}
+
+/**
+ * @tc.name: AVSessionServiceStub_HandleSendSystemControlCommandForUid_003
+ * @tc.desc: Test HandleSendSystemControlCommandForUid with uidList read failure.
+ * @tc.type: FUNC
+ * @tc.require: #I5Y4MZ
+ */
+HWTEST_F(AVSessionServiceStubTest, AVSessionServiceStub_HandleSendSystemControlCommandForUid_003, TestSize.Level1)
+{
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_003 begin!");
+    OHOS::MessageParcel data;
+    OHOS::MessageParcel reply;
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    data.WriteParcelable(&command);
+    // Intentionally do not write uidList so that ReadInt32Vector fails.
+    AVSessionServiceStubPerDemo stub;
+    int32_t result = stub.HandleSendSystemControlCommandForUid(data, reply);
+    EXPECT_EQ(result, OHOS::ERR_NONE);
+    SLOGD("AVSessionServiceStub_HandleSendSystemControlCommandForUid_003 end!");
 }
 
 #ifdef CAR_FEATURE_ENABLE

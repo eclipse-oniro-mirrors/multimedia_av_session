@@ -101,6 +101,9 @@ public:
 
     int32_t SendSystemAVKeyEvent(const MMI::KeyEvent& keyEvent, const AAFwk::Want &wantParam) override;
 
+    int32_t SendSystemControlCommandForUid(const AVControlCommand& command,
+        const std::vector<int32_t>& uidList) override;
+
     int32_t SendSystemControlCommand(const AVControlCommand& command) override;
     
     int32_t SendSystemCommonCommand(const std::string& commonCommand, const AAFwk::WantParams& commandArgs) override;

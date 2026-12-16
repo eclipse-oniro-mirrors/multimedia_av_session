@@ -531,5 +531,53 @@ HWTEST_F(AVSessionManagerImplTest, StartAVPlaybackForAudioZone003, TestSize.Leve
     SLOGI("StartAVPlaybackForAudioZone003 end");
 }
 #endif
+
+/**
+* @tc.name: SendSystemControlCommandForUid001
+* @tc.desc: test SendSystemControlCommandForUid with invalid command
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(AVSessionManagerImplTest, SendSystemControlCommandForUid001, TestSize.Level0)
+{
+    AVSessionManagerImpl impl;
+    AVControlCommand command;
+    std::vector<int32_t> uidList { 1001 };
+    int32_t result = impl.SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(result, ERR_COMMAND_NOT_SUPPORT);
+}
+
+/**
+* @tc.name: SendSystemControlCommandForUid002
+* @tc.desc: test SendSystemControlCommandForUid with empty uid list
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(AVSessionManagerImplTest, SendSystemControlCommandForUid002, TestSize.Level0)
+{
+    AVSessionManagerImpl impl;
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    std::vector<int32_t> uidList;
+    int32_t result = impl.SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(result, ERR_INVALID_PARAM);
+}
+
+/**
+* @tc.name: SendSystemControlCommandForUid003
+* @tc.desc: test SendSystemControlCommandForUid with valid params
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(AVSessionManagerImplTest, SendSystemControlCommandForUid003, TestSize.Level0)
+{
+    AVSessionManagerImpl impl;
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    std::vector<int32_t> uidList { 1001 };
+    int32_t result = impl.SendSystemControlCommandForUid(command, uidList);
+    EXPECT_NE(result, AVSESSION_SUCCESS);
+}
+
 } // namespace AVSession
 } // namespace OHOS

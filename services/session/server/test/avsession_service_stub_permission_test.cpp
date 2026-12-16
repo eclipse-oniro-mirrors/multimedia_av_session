@@ -157,6 +157,8 @@ public:
     int32_t RegisterSessionListenerForAllUsers(const OHOS::sptr<ISessionListener> &listener) override { return 0; };
     int32_t SendSystemAVKeyEvent(const OHOS::MMI::KeyEvent &keyEvent) override { return 0; };
     int32_t SendSystemControlCommand(const AVControlCommand &command) override { return 0; };
+    int32_t SendSystemControlCommandForUid(const AVControlCommand &command,
+        const std::vector<int32_t>& uidList) override { return 0; };
     int32_t SendSystemCommonCommand(const std::string& commonCommand,
         const OHOS::AAFwk::WantParams& commandArgs) override { return 0; };
     int32_t RegisterClientDeathObserver(const OHOS::sptr<IClientDeath> &observer) override { return 0; };
