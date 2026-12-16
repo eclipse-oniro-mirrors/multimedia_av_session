@@ -806,35 +806,19 @@ HWTEST_F(AVSessionUsersManagerTest, GetZoneIdForUser_003, TestSize.Level0)
 }
 
 /**
- * @tc.name: CollectLocalSessionsForAudioZone_002
- * @tc.desc: Test CollectLocalSessionsForAudioZone with non-existent zone
+ * @tc.name: CollectSessionsForAudioZone_002
+ * @tc.desc: Test CollectSessionsForAudioZone with non-existent zone
  * @tc.type: FUNC
  */
-HWTEST_F(AVSessionUsersManagerTest, CollectLocalSessionsForAudioZone_002, TestSize.Level0)
+HWTEST_F(AVSessionUsersManagerTest, CollectSessionsForAudioZone_002, TestSize.Level0)
 {
-    SLOGI("CollectLocalSessionsForAudioZone_002 begin!");
+    SLOGI("CollectSessionsForAudioZone_002 begin!");
     auto& manager = AVSessionUsersManager::GetInstance();
     int32_t zoneId = 999999;
     std::vector<std::pair<sptr<AVSessionItem>, int64_t>> sessionWithTime;
-    manager.CollectLocalSessionsForAudioZone(zoneId, sessionWithTime);
+    manager.CollectSessionsForAudioZone(zoneId, sessionWithTime);
     EXPECT_TRUE(sessionWithTime.empty());
-    SLOGI("CollectLocalSessionsForAudioZone_002 end!");
-}
-
-/**
- * @tc.name: CollectDistributedSessionsForAudioZone_001
- * @tc.desc: Test CollectDistributedSessionsForAudioZone with non-existent zone
- * @tc.type: FUNC
- */
-HWTEST_F(AVSessionUsersManagerTest, CollectDistributedSessionsForAudioZone_001, TestSize.Level0)
-{
-    SLOGI("CollectDistributedSessionsForAudioZone_001 begin!");
-    auto& manager = AVSessionUsersManager::GetInstance();
-    int32_t zoneId = 999999;
-    std::vector<std::pair<sptr<AVSessionItem>, int64_t>> sessionWithTime;
-    manager.CollectDistributedSessionsForAudioZone(zoneId, sessionWithTime);
-    EXPECT_TRUE(sessionWithTime.empty());
-    SLOGI("CollectDistributedSessionsForAudioZone_001 end!");
+    SLOGI("CollectSessionsForAudioZone_002 end!");
 }
 
 /**

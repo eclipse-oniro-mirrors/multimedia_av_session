@@ -133,11 +133,8 @@ private:
     void HandleUserRemoved(int32_t userId);
 
 #ifdef CAR_FEATURE_ENABLE
-    void CollectLocalSessionsForAudioZone(int32_t zoneId,
+    void CollectSessionsForAudioZone(int32_t zoneId,
         std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime);
-
-    void CollectDistributedSessionsForAudioZone(int32_t zoneId,
-         std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime);
 
     void SortAndCacheSessionStack(int32_t zoneId,
         std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime);

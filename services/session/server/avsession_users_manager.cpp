@@ -573,11 +573,8 @@ void AVSessionUsersManager::UpdateSessionStackForAudioZone(int32_t userId)
     SLOGI("UpdateSessionStackForAudioZone zoneId=%{public}d userId=%{public}d", zoneId, userId);
     std::vector<std::pair<sptr<AVSessionItem>, int64_t>> sessionWithTime;
 
-    CollectLocalSessionsForAudioZone(zoneId, sessionWithTime);
-    SLOGI("CollectLocalSessionsForAudioZone size=%{public}d", static_cast<int32_t>(sessionWithTime.size()));
-    CollectDistributedSessionsForAudioZone(zoneId, sessionWithTime);
-    SLOGI("CollectDistributedSessionsForAudioZone size=%{public}d",
-        static_cast<int32_t>(sessionWithTime.size()));
+    CollectSessionsForAudioZone(zoneId, sessionWithTime);
+    SLOGI("CollectSessionsForAudioZone size=%{public}d", static_cast<int32_t>(sessionWithTime.size()));
     SortAndCacheSessionStack(zoneId, sessionWithTime);
 }
 
@@ -612,7 +609,7 @@ void AVSessionUsersManager::AddSessionToVector(const sptr<AVSessionItem>& sessio
     sessionWithTime.push_back({session, playingTime});
 }
 
-void AVSessionUsersManager::CollectLocalSessionsForAudioZone(int32_t zoneId,
+void AVSessionUsersManager::CollectSessionsForAudioZone(int32_t zoneId,
     std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime)
 {
     auto allSessions = GetContainerFromAll().GetAllSessions();
@@ -649,39 +646,6 @@ void AVSessionUsersManager::AddControllerToVector(
         desc.sessionId_.c_str(), static_cast<long long>(controller->GetCreateTime()));
     int64_t createTime = controller->GetCreateTime();
     sessionWithTime.push_back({desc, createTime});
-}
-
-void AVSessionUsersManager::CollectDistributedSessionsForAudioZone(int32_t zoneId,
-    std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime)
-{
-    auto service = AVSessionService::GetInstance();
-    if (!service) {
-        return;
-    }
-    std::vector<sptr<AVSessionItem>> sessions;
-    service->GetDistributedSessions(sessions, {MSG_HEAD_MODE});
-    if (sessions.empty()) {
-        SLOGI("No migrate-in distributed sessions");
-        return;
-    }
-    std::lock_guard lockGuard(audioZoneLock_);
-    auto zoneIter = zoneToUserid_.find(zoneId);
-    if (zoneIter == zoneToUserid_.end()) {
-        return;
-    }
-    const std::vector<int32_t>& targetUserIds = zoneIter->second;
-    for (auto& session : sessions) {
-        CHECK_AND_CONTINUE(session != nullptr);
-        if (sessionStackForAll_ != nullptr && sessionStackForAll_->GetSessionById(session->GetSessionId()) != nullptr) {
-            continue;
-        }
-        int32_t sessionUserId = session->GetDescriptor().userId_;
-        bool isTargetZone = std::find(targetUserIds.begin(), targetUserIds.end(),
-            sessionUserId) != targetUserIds.end();
-        if (isTargetZone) {
-            AddSessionToVector(session, sessionWithTime);
-        }
-    }
 }
 
 void AVSessionUsersManager::SortAndCacheSessionStack(int32_t zoneId,
