@@ -136,6 +136,11 @@ enum HiPlayCastMode {
   APP_LEVEL = 2
 }
 
+enum SupportSplitDeviceCastMode {
+  DEVICE_LEVEL = 1,
+  APP_LEVEL = 2
+}
+
 enum KeyInputCode {
   KEYCODE_VOLUME_UP = 16,
   KEYCODE_VOLUME_DOWN = 17
@@ -155,7 +160,9 @@ export interface ShowingBundleTS {
 
 interface TextParams {
   currentApp?: string,
+  currentAppMedia?: string,
   allMediaAudio?: string,
+  allAudio?: string,
   playingNow?: string,
   accessCastMode?: string,
   accessPlayingNow?: string,
@@ -197,6 +204,10 @@ export interface AVCastPickerDeviceInfo {
   isPcmCast?: boolean,
   isHiPlay?: boolean,
   deviceState?: DeviceState,
+  supportAudioSplit?: boolean,
+  splitCastMode?: number,
+  isSplitting?: boolean,
+  splitCastUid?: number,
 }
 
 /**
@@ -296,6 +307,11 @@ export struct AVCastPicker {
   @State touchMenuItemIndex: number = -1;
 
   /**
+  * Device id whose split cast sub menu is currently opened.
+  */
+  private currentSplitDeviceId: number | String = '';
+
+  /**
    * Text params.
    */
   @State textParams: TextParams = {};
@@ -382,6 +398,8 @@ export struct AVCastPicker {
   @State isDisabledByPickerLimit: boolean = false;
   @State isDeviceLevel: boolean = true;
   @State @Watch('MenuStateChange') isSubMenuExpanded: boolean = false;
+  @State isSplitDeviceLevel: boolean = true;
+  @State @Watch('MenuStateChange') isSplitSubMenuExpended: boolean = false;
   @State subMenuType: SubMenuType = SubMenuType.HI_PLAY;
   @State hasReceivedDeviceList: boolean = false;
   @State deviceModelType: string = '';
@@ -408,10 +426,41 @@ export struct AVCastPicker {
     this.isAllCancel = false;
   }
 
+  private getSplitCaseMode(item: AVCastPickerDeviceInfo): number {
+    //未设置时按照设备级处理
+    return item.splitCastMode ?? SupportSplitDeviceCastMode.DEVICE_LEVEL;
+  }
+
+  private showSplitMode(item: AVCastPickerDeviceInfo): boolean {
+    if (!item.supportAudioSplit) {
+      return false;
+    }
+    if (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.APP_LEVEL) {
+      return true;
+    }
+    if (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+      return item.deviceState === DeviceState.WORKING;
+    }
+    return false;
+  }
+
+  private handleSplitCastModeChange(mode: number): void {
+    console.info(TAG, 'handleSplitCastModeChange mode: ${mode}')
+    this.isSplitDeviceLevel = mode === SupportSplitDeviceCastMode.DEVICE_LEVEL;
+    //将模式下发给宿主，宿主完成音频路由并回推设备列表
+    if (this.extensionProxy !== null) {
+      this.extensionProxy.send({
+        'splitCastDeviceId': this.currentSplitDeviceId,
+        'splitCastMode': mode
+      });
+    }
+  }
+
   MenuStateChange() {
     if (this.extensionProxy != null) {
       this.extensionProxy.send({ 'isMenuShow': this.isMenuShow });
       this.extensionProxy.send({ 'isSubMenuExpanded': this.isSubMenuExpanded });
+      this.extensionProxy.send({ 'isSplitSubMenuExpended': this.isSplitSubMenuExpended });
       let needListenKeyInput = (this.isMenuShow && this.houseMusicIsSelect);
       this.extensionProxy.send({ 'isSelectHomeMusicSys': needListenKeyInput });
     }
@@ -1321,8 +1370,78 @@ export struct AVCastPicker {
                   .padding({top: 2.5, bottom: 2.5})
                   .margin({top: 4})
                   .width('auto')
-                }
+                } else if (this.showSplitMode) {
+                  Flex({direction: FlexDirection.Row, alignItems: ItemAlign.Center}) {
+                    Row() {
+                      if (this.getSplitCaseMode(item) ===SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+                        SymbolGlyph($r('sys.symbol.speaker_wave_2'))
+                        .fontSize('14VP')
+                        .fontColor([$r('sys.color.font_secondary')])
+                      } else {
+                        this.SmallPicIcon(item.bundleInfo?.pixelData)
+                      }
+                    }
+                    .margin({
+                      right: this.isRTL ? 0 : 4,
+                      left: this.isRTL ? 4 : 0
+                    })
+                    .direction(Direction.Ltr)
 
+                    Row() {
+                      if (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.DEVICE_LEVEL) {
+                        Text(this.textParams?.allAudio)
+                        .fontWeight('sys.string.ohos_id_text_font_family_regular')
+                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
+                        .lineHeight(19)
+                        .fontColor($r('sys.color.font_secondary'))
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .maxFontScale(this.maxFontSizeScale)
+                        .wordBreak(WordBreak.BREAK_ALL)
+                        .maxLines(1)
+                      } else {
+                        Text(this.textParams?.playingNow)
+                        .fontWeight('sys.string.ohos_id_text_font_family_regular')
+                        .fontSize($r('sys.float.ohos_id_text_size_body2'))
+                        .lineHeight(19)
+                        .fontColor($r('sys.color.font_secondary'))
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .maxFontScale(this.maxFontSizeScale)
+                        .wordBreak(WordBreak.BREAK_ALL)
+                        .maxLines(1)
+                      }
+                    }
+                    .direction(Direction.Ltr)
+
+                    if (item.deviceState === DeviceState.WORKING) {
+                      Row() {
+                        SymbolGlyph($r('sys.symbol.arrowtriangle_down_fill'))
+                        .fontSize('16vp')
+                        .fontColor([$r('sys.color.font_secondary')])
+                      }
+                      .margin({left: 8, right: 8})
+                      .direction(Direction.Ltr)
+                    }
+                  }
+                  .onClick(() => {
+                    if (item.deviceState !== DeviceState.WORKING) {
+                      return;
+                    }
+                    this.isSplitDeviceLevel = (this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.DEVICE_LEVEL)
+                    this.currentSplitDeviceId = item.deviceId;
+                    if (!this.isSplitSubMenuExpended) {
+                      this.isMenuShow = false;
+                      this,isSplitSubMenuExpended = true;
+                    }
+                  })
+                  .accessibilityLevel('yes')
+                  .accessibilityText('${this.textParams?.accessCastMode}' + 
+                  '${this.getSplitCaseMode(item) === SupportSplitDeviceCastMode.DEVICE_LEVEL
+                  ? this.textParams?.allAudio
+                  : this,textParams?.currentAppMedia}' +
+                  '${this.textParams?.accessNewPoint}')
+                  .padding({top: 2.5, bottom: 2.5})
+                  .margin({top: 4})
+                  .width('auto')
                 }
               }
               .width(this.isPc ? 254 : 144)
@@ -1488,6 +1607,94 @@ export struct AVCastPicker {
     .padding({ top: 4, bottom: 4})
   }
 
+@Builder
+splitCastModeMenu() {
+  Column() {
+    Row() {
+      Flex({ alignItems: ItemAlign.Center }) {
+        Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.Center }) {
+          Text(this.textParams?.allAudio)
+                .fontWeight('sys.string.ohos_id_text_font_family_medium')
+                .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                .lineHeight(21)
+                .fontColor($r('sys.color.font_primary'))
+                .width('100%')
+                .maxFontScale(this.maxFontSizeScale)
+                .wordBreak(WordBreak.BREAK_ALL)
+        }
+
+        Row() {
+          if (this.isSplitDeviceLevel) {
+            SymbolGlyph($r('sys.symbol.checkmark'))
+            .fontSize('24vp')
+            .fontColor((this.configurationColorMode !== ConfigurationColorMode.COLOR_MODE_DARK) ? 
+            (!this.brandColor ? [$r('sys.color.comp_background_emphasize')] : [this.brandColor]) : [$r('sys.color.icon_primary')])
+          }
+        }
+        .width(48)
+        .constraintSize({ minHeight: 48 })
+        .justifyContent(FlexAlign.End)
+      }
+      .margin({ left : 16, right: 16})
+    }
+    .width(224)
+      .constraintSize({ minHeight: 48 })
+      .accessibilityLevel('yes')
+      .accessibilitySelected(this.isDeviceLevel ? true : false)
+      .accessibilityRole(AccessibilityRoleType.MENU_ITEM)
+      .onClick(() => {
+        this.handleSplitCastModeChange(SupportSplitDeviceCastMode.DEVICE_LEVEL);
+        if (!this.isMenuShow) {
+          this.isSplitSubMenuExpanded = false;
+          this.isMenuShow = true;
+        }
+      })
+
+      Divider().width(192)
+
+     Row() {
+      Flex({ alignItems: ItemAlign.Center }) {
+        Flex({ direction: FlexDirection.Column, justifyContent: FlexAlign.Center }) {
+          Text(this.textParams?.currentAppMedia)
+                .fontWeight('sys.string.ohos_id_text_font_family_medium')
+                .fontSize($r('sys.float.ohos_id_text_size_body1'))
+                .lineHeight(21)
+                .fontColor($r('sys.color.font_primary'))
+                .width('100%')
+                .maxFontScale(this.maxFontSizeScale)
+                .wordBreak(WordBreak.BREAK_ALL)
+        }
+
+        Row() {
+          if (this.isSplitDeviceLevel) {
+            SymbolGlyph($r('sys.symbol.checkmark'))
+            .fontSize('24vp')
+            .fontColor((this.configurationColorMode !== ConfigurationColorMode.COLOR_MODE_DARK) ? 
+            (!this.brandColor ? [$r('sys.color.comp_background_emphasize')] : [this.brandColor]) : [$r('sys.color.icon_primary')])
+          }
+        }
+        .width(48)
+        .constraintSize({ minHeight: 48 })
+        .justifyContent(FlexAlign.End)
+      }
+      .margin({ left : 16, right: 16})
+    }
+    .width(224)
+    .constraintSize({ minHeight: 48 })
+    .accessibilityLevel('yes')
+    .accessibilitySelected(this.isDeviceLevel ? true : false)
+    .accessibilityRole(AccessibilityRoleType.MENU_ITEM)
+    .onClick(() => {
+      this.handleSplitCastModeChange(SupportSplitDeviceCastMode.APP_LEVEL);
+      if (!this.isMenuShow) {
+        this.isSplitSubMenuExpanded = false;
+        this.isMenuShow = true;
+      }
+    }) 
+  }
+  .padding({ top: 4, bottom: 4})
+}
+
 @Builder SmallPicIcon(appIcon : image.PixelMap | undefined) {
   Column() {
     Image(appIcon)
@@ -1550,6 +1757,11 @@ export struct AVCastPicker {
           if (data['deviceList'] !== undefined) {
             console.info(TAG, `picker device list : ${JSON.stringify(data['deviceList'])}`);
             this.deviceList = JSON.parse(JSON.stringify(data['deviceList']));
+            //以mediaplaybackcontroller回推的状态刷新''整机/当前应用''勾选
+            let splitDevice = this.deviceList.find((d: AVCastPickerDeviceInfo) => this.showSplitMode(d));
+            if (splitDevice) {
+              this.isSplitDeviceLevel = (this.getSplitCaseMode(splitDevice) === SupportSplitDeviceCastMode.DEVICE_LEVEL);
+            }
             if (this.isMenuShow && !this.hasReceivedDeviceList) {
               this.hasReceivedDeviceList = true;
             }
@@ -1606,6 +1818,14 @@ export struct AVCastPicker {
             console.info(TAG, `isSubMenuExpanded : ${JSON.stringify(data['isSubMenuExpanded'])}`);
             this.isSubMenuExpanded = data['isSubMenuExpanded'] as boolean;
             if (!this.isSubMenuExpanded) {
+              this.touchMenuItemIndex = -1;
+            }
+          }
+
+          if (data['isSplitSubMenuExpanded'] !== undefined) {
+            console.info(TAG, `isSplitSubMenuExpanded : ${JSON.stringify(data['isSplitSubMenuExpanded'])}`);
+            this.isSplitSubMenuExpanded = data['isSplitSubMenuExpanded'] as boolean;
+            if (!this.isSplitSubMenuExpanded) {
               this.touchMenuItemIndex = -1;
             }
           }
@@ -1842,6 +2062,19 @@ export struct AVCastPicker {
           this.restartUECMessage += 1;
         }
       })
+      .bindMenu(
+        this.isSplitSubMenuExpanded,
+        this.splitCastModeMenu(),
+        {
+          placement: Placement.bottomRight,
+          showInSubWindow: false,
+          enableHoverMode: true,
+          onDisappear: () => {
+            this.isSplitSubMenuExpanded = false;
+            this.touchMenuItemIndex = -1;
+          },
+          systemMaterial: materialUtil.getMaterialStroke(),
+        })
   }
 
   private isWatch() {
