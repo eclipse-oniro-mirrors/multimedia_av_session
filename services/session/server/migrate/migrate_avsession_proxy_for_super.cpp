@@ -738,6 +738,13 @@ int32_t MigrateAVSessionProxy::ConvertStateFromDoubleToSingle(int32_t state)
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState)
 {
+    return isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
+        ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
+}
+
+int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelSingleFrame(
+    Parcel& parcel, AVPlaybackState& playbackState)
+{
     playbackState.SetState(ConvertStateFromDoubleToSingle(parcel.ReadInt32()));
     AVPlaybackState::Position position;
     position.elapsedTime_ = parcel.ReadInt64();
@@ -748,16 +755,37 @@ int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPl
     parcel.ReadInt64(); // Field 6: actions
     parcel.ReadInt32(); // Field 7: mCustomActions (writeTypedList): -1=null, 0=empty
     playbackState.SetActiveItemId(parcel.ReadInt64()); // Field 8: mActiveItemId
-    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel): 0=null, 1=String
-    if (errorType == 1 && !isDualFrameMode_) {
+    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel)
+    if (errorType == 1) {
         parcel.ReadCString();
     }
-    // Dual-frame: mErrorMessage is always null, skip is not needed.
     parcel.ReadInt32(); // Field 10: mExtras (writeBundle): -1=null
-    if (!isDualFrameMode_) {
-        playbackState.SetFavorite(parcel.ReadBool());
-        playbackState.SetLoopMode(parcel.ReadInt32());
+    playbackState.SetFavorite(parcel.ReadBool());
+    playbackState.SetLoopMode(parcel.ReadInt32());
+    return AVSESSION_SUCCESS;
+}
+
+int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelDualFrame(
+    Parcel& parcel, AVPlaybackState& playbackState)
+{
+    playbackState.SetState(ConvertStateFromDoubleToSingle(parcel.ReadInt32()));
+    AVPlaybackState::Position position;
+    position.elapsedTime_ = parcel.ReadInt64();
+    playbackState.SetSpeed(parcel.ReadFloat());
+    position.updateTime_ = parcel.ReadInt64();
+    playbackState.SetPosition(position);
+    playbackState.SetBufferedTime(parcel.ReadInt64());
+    parcel.ReadInt64(); // Field 6: actions
+    parcel.ReadInt32(); // Field 7: mCustomActions (writeTypedList): -1=null, 0=empty
+    playbackState.SetActiveItemId(parcel.ReadInt64()); // Field 8: mActiveItemId
+    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel)
+    if (errorType == 1) {
+        int32_t strLen = parcel.ReadInt32();
+        if (strLen >= 0) {
+            parcel.ReadUnpadBuffer(static_cast<size_t>(strLen) + 1);
+        }
     }
+    parcel.ReadInt32(); // Field 10: mExtras (writeBundle): -1=null
     return AVSESSION_SUCCESS;
 }
 

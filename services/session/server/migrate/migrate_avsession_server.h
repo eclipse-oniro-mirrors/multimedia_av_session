@@ -134,6 +134,8 @@ private:
         const AVMetaData &metadata);
 
     std::string RebuildPlayState(const AVPlaybackState &playbackState);
+    std::string RebuildPlayStateSingleFrame(const AVPlaybackState &playbackState);
+    std::string RebuildPlayStateDualFrame(const AVPlaybackState &playbackState);
     void SortControllers(std::list<sptr<AVControllerItem>> avcontrollerList);
 
     void ProcControlCommand(const std::string &data);

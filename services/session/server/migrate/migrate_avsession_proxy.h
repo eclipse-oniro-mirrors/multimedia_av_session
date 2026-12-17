@@ -154,6 +154,8 @@ private:
         std::shared_ptr<AVSessionPixelMap>& outputData, bool isMediaImage = false);
     int32_t ConvertStateFromDoubleToSingle(int32_t state);
     int32_t ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState);
+    int32_t ParsePlaybackStateFromParcelSingleFrame(Parcel& parcel, AVPlaybackState& playbackState);
+    int32_t ParsePlaybackStateFromParcelDualFrame(Parcel& parcel, AVPlaybackState& playbackState);
     int32_t CleanMetadataForMigrateSession(sptr<AVSessionItem> sessionItem);
 
     int32_t userId_ = 0;
