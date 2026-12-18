@@ -242,6 +242,13 @@ int32_t AVSessionStub::HandleSetAVQueueTitle(MessageParcel& data, MessageParcel&
 
 int32_t AVSessionStub::HandleSendCustomData(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("SendCustomData is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#endif
     AVSESSION_TRACE_SYNC_START("AVSessionStub::SendCustomData");
     sptr customData = data.ReadParcelable<AAFwk::WantParams>();
     if (customData == nullptr) {
@@ -347,6 +354,13 @@ int32_t AVSessionStub::HandleGetController(MessageParcel& data, MessageParcel& r
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 int32_t AVSessionStub::HandleGetAVCastController(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("getAVCastController is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#else
     sptr<IRemoteObject> castController = GetAVCastControllerInner();
     if (castController == nullptr) {
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(AVSESSION_ERROR), ERR_NONE, "write int32 failed");
@@ -355,6 +369,7 @@ int32_t AVSessionStub::HandleGetAVCastController(MessageParcel& data, MessagePar
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(AVSESSION_SUCCESS), ERR_NONE, "write int32 failed");
     CHECK_AND_RETURN_RET_LOG(reply.WriteRemoteObject(castController), ERR_NONE, "write object failed");
     return ERR_NONE;
+#endif
 }
 #endif
 
@@ -487,12 +502,26 @@ int32_t AVSessionStub::HandleOccupy(MessageParcel& data, MessageParcel& reply)
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
 int32_t AVSessionStub::HandleReleaseCast(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("ReleaseCast is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#endif
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ReleaseCast()), ERR_NONE, "WriteInt32 failed");
     return ERR_NONE;
 }
 
 int32_t AVSessionStub::HandleStartCastDisplayListener(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("StartCastDisplayListener is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#endif
     int32_t ret = StartCastDisplayListener();
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ret), ERR_NONE, "WriteInt32 failed");
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ERR_NONE, "StartCastDisplayListener failed");
@@ -501,6 +530,13 @@ int32_t AVSessionStub::HandleStartCastDisplayListener(MessageParcel& data, Messa
 
 int32_t AVSessionStub::HandleStopCastDisplayListener(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("StopCastDisplayListener is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#endif
     int32_t ret = StopCastDisplayListener();
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ret), ERR_NONE, "WriteInt32 failed");
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ERR_NONE, "StopCastDisplayListener failed");
@@ -509,6 +545,13 @@ int32_t AVSessionStub::HandleStopCastDisplayListener(MessageParcel& data, Messag
 
 int32_t AVSessionStub::HandleGetAllCastDisplays(MessageParcel& data, MessageParcel& reply)
 {
+#ifdef  AVSESSION_EMULATOR
+    SLOGE("getAllCastDisplays is not supported on emulator");
+    CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_CAST_NOT_SUPPORTED_ON_EMULATOR), ERR_NONE,
+        "write emulator reject ret failed");
+    (void)data;
+    return ERR_NONE;
+#else
     std::vector<CastDisplayInfo> castDisplays;
     int32_t ret = GetAllCastDisplays(castDisplays);
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ret), ERR_NONE, "WriteInt32 failed");
@@ -523,6 +566,7 @@ int32_t AVSessionStub::HandleGetAllCastDisplays(MessageParcel& data, MessageParc
         CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(castDisplay.height), ERR_NONE, "Write height failed");
     }
     return ERR_NONE;
+#endif
 }
 #endif
 } // namespace OHOS::AVSession

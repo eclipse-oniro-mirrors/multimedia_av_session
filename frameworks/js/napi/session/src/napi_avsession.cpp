@@ -2564,6 +2564,8 @@ napi_value NapiAVSession::GetAllCastDisplays(napi_env env, napi_callback_info in
                 context->errMessage = "GetAllCastDisplays failed : native session not exist";
             } else if (ret == ERR_NO_PERMISSION) {
                 context->errMessage = "GetAllCastDisplays failed : native no permission";
+            } else if (ret == ERR_CAST_NOT_SUPPORTED_ON_EMULATOR) {
+                context->errMessage = "GetAllCastDisplays failed : cast is not supported on emulator";
             } else {
                 context->errMessage = "GetAllCastDisplays failed : native server exception";
             }
@@ -3035,6 +3037,12 @@ napi_status NapiAVSession::OnToggleFavorite(napi_env env, NapiAVSession* napiSes
 
 napi_status NapiAVSession::OnCustomData(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("on('customDataChange') is not supported on emulator");
+    NapiUtils::ThrowError(env, "on('customDataChange') is not supported on emulator",
+        NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
+    return napi_generic_failure;
+#endif
     CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, napi_generic_failure, "callback is nullptr");
     CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
@@ -3354,6 +3362,12 @@ napi_status NapiAVSession::OffMediaKeyEvent(napi_env env, NapiAVSession* napiSes
 
 napi_status NapiAVSession::OffCustomData(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
+#ifdef AVSESSION_EMULATOR
+    SLOGE("off('customDataChange') is not supported on emulator");
+    NapiUtils::ThrowError(env, "off('customDataChange') is not supported on emulator",
+        NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
+    return napi_generic_failure;
+#endif
     CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
     CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");

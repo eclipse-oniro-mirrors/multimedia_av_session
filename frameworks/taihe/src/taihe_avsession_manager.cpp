@@ -97,6 +97,7 @@ std::map<int32_t, int32_t> TaiheAVSessionManager::errcode_ = {
     {OHOS::AVSession::ERR_PICKER_NOT_EXIST, 6600112},
     {OHOS::AVSession::ERR_CAPABILITY_NOT_SUPPORTED, 801},
     {OHOS::AVSession::ERR_SERVICE_NOT_RUNNING, 6700101},
+    {OHOS::AVSession::ERR_CAST_NOT_SUPPORTED_ON_EMULATOR, 804},
 };
 
 void TaiheAVSessionManager::ExecuteCallback(std::shared_ptr<uintptr_t> method)
