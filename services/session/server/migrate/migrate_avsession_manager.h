@@ -51,10 +51,11 @@ private:
     void DecSoftBusRef();
 
     std::map<std::string, std::shared_ptr<SoftbusSessionServer>> serverMap_;
-    std::map<std::string, std::shared_ptr<SoftbusSessionProxy>> proxyMap_;
+    std::map<std::pair<std::string, std::string>, std::shared_ptr<SoftbusSessionProxy>> proxyMap_;
     std::shared_ptr<SoftbusDistributedDataManager> softBusDistributedDataMgr_ =
         std::make_shared<SoftbusDistributedDataManager>();
     std::atomic<int32_t> refs_ = 0;
+    std::atomic<bool> isSoftBusInited_ = false;
     std::recursive_mutex migrateServerMapLock_;
 };
 }

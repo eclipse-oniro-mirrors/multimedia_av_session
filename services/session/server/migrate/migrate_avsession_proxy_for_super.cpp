@@ -140,21 +140,34 @@ int32_t MigrateAVSessionProxy::OnConnectForSuper()
 void MigrateAVSessionProxy::ReleaseAllSessionsForSuper()
 {
     SLOGI("ReleaseAllSessionsForSuper in");
+    std::vector<std::string> sessionIdsToRemove;
     std::vector<sptr<AVControllerItem>> controllersToRelease;
     {
         std::lock_guard lockGuard(migrateProxySessionIdLock_);
         for (auto& pair : controllerStackForMigrateIn_) {
             controllersToRelease.push_back(pair.second);
         }
+        for (auto& pair : sessionStackForMigrateIn_) {
+            if (pair.second != nullptr) {
+                sessionIdsToRemove.push_back(pair.first);
+            }
+        }
         sessionStackForMigrateIn_.clear();
         controllerStackForMigrateIn_.clear();
         orderedSessionRefreshList_.clear();
         sessionRefreshList_.clear();
     }
+    for (const auto& sessionId : sessionIdsToRemove) {
+        RemoveMigrateFromStack(sessionId);
+    }
     for (auto& controllerItem : controllersToRelease) {
         controllerItem->RegisterMigrateAVSessionProxyCallback(nullptr);
         controllerItem->DestroyWithoutReply();
     }
+    NotifyFrontListChange(userId_);
+#ifdef CAR_FEATURE_ENABLE
+    servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
+#endif
     SLOGI("ReleaseAllSessionsForSuper done");
 }
 
@@ -221,13 +234,24 @@ int32_t MigrateAVSessionProxy::ProcessHistoryMediaInfoListForSuper(cJSON* jsonVa
             AVSESSION_ERROR, "ProcessSessionInfoForSuper fail");
         SLOGI("ProcessBundleIconForSuper ret:%{public}d", ProcessBundleIconForSuper(mediaInfoObj));
     }
+    RemoveStaleSessionsForSuper();
+#ifdef CAR_FEATURE_ENABLE
+    servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
+#endif
+    return AVSESSION_SUCCESS;
+}
+
+void MigrateAVSessionProxy::RemoveStaleSessionsForSuper()
+{
     std::vector<sptr<AVControllerItem>> controllersToRelease;
+    std::vector<std::string> sessionIdsToRemove;
     {
         std::lock_guard lockGuard(migrateProxySessionIdLock_);
         for (auto it = sessionStackForMigrateIn_.begin(); it != sessionStackForMigrateIn_.end();) {
             if (std::find(orderedSessionRefreshList_.begin(), orderedSessionRefreshList_.end(), it->first) ==
                 orderedSessionRefreshList_.end()) {
                 SLOGI("remove session:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(it->first).c_str());
+                sessionIdsToRemove.push_back(it->first);
                 auto ctrlIt = controllerStackForMigrateIn_.find(it->first);
                 if (ctrlIt != controllerStackForMigrateIn_.end()) {
                     controllersToRelease.push_back(ctrlIt->second);
@@ -243,11 +267,14 @@ int32_t MigrateAVSessionProxy::ProcessHistoryMediaInfoListForSuper(cJSON* jsonVa
         servicePtr_->NotifyRemoteDistributedSessionControllersChanged(sessionControllers);
         SLOGI("ProcessHistoryMediaInfoListForSuper done size:%{public}d", static_cast<int>(sessionControllers.size()));
     }
+    for (const auto& sessionId : sessionIdsToRemove) {
+        RemoveMigrateFromStack(sessionId);
+    }
     for (auto& controllerItem : controllersToRelease) {
         controllerItem->RegisterMigrateAVSessionProxyCallback(nullptr);
         controllerItem->DestroyWithoutReply();
     }
-    return AVSESSION_SUCCESS;
+    NotifyFrontListChange(userId_);
 }
 
 int32_t MigrateAVSessionProxy::ProcessControllerListForSuper(cJSON* jsonValue)
@@ -290,6 +317,10 @@ int32_t MigrateAVSessionProxy::ProcessControllerListForSuper(cJSON* jsonValue)
         "NotifyRemoteDistributed but servicePtr null!");
     servicePtr_->NotifyRemoteDistributedSessionControllersChanged(sessionControllers);
     SLOGI("ProcessControllerListForSuper with size:%{public}d done", static_cast<int>(sessionControllers.size()));
+    NotifyFrontListChange(userId_);
+#ifdef CAR_FEATURE_ENABLE
+    servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
+#endif
     return AVSESSION_SUCCESS;
 }
 
@@ -324,7 +355,31 @@ int32_t MigrateAVSessionProxy::ProcessControllerForSuper(cJSON* jsonValue)
             break;
     }
     SLOGD("Process mediaInfo ret:%{public}d", ret);
+#ifdef CAR_FEATURE_ENABLE
+    if (mediaInfoNum == SYNC_CONTROLLER_CALLBACK_ON_PLAYBACKSTATE_CHANGED) {
+        servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
+    }
+#endif
     return AVSESSION_SUCCESS;
+}
+
+void MigrateAVSessionProxy::RemoveOldSessionByBundleNameForSuper(const std::string& bundleName)
+{
+    std::lock_guard lockGuard(migrateProxySessionIdLock_);
+    auto oldIt = std::find_if(sessionStackForMigrateIn_.begin(), sessionStackForMigrateIn_.end(),
+        [&bundleName](const auto& pair) { return pair.second->GetBundleName() == bundleName; });
+    CHECK_AND_RETURN_LOG(oldIt != sessionStackForMigrateIn_.end(), "no old session with same bundleName");
+    SLOGI("remove oldId:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(oldIt->first).c_str());
+    RemoveMigrateFromStack(oldIt->first);
+    auto ctrlIt = controllerStackForMigrateIn_.find(oldIt->first);
+    if (ctrlIt != controllerStackForMigrateIn_.end()) {
+        ctrlIt->second->RegisterMigrateAVSessionProxyCallback(nullptr);
+        ctrlIt->second->DestroyWithoutReply();
+        controllerStackForMigrateIn_.erase(ctrlIt);
+    }
+    orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
+        orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
+    sessionStackForMigrateIn_.erase(oldIt);
 }
 
 int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool dedupByBundleName)
@@ -341,20 +396,7 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
 
     // Dual-frame: remove old session with same bundleName before creating new one
     if (isDualFrameMode_ && dedupByBundleName) {
-        auto oldIt = std::find_if(sessionStackForMigrateIn_.begin(), sessionStackForMigrateIn_.end(),
-            [&bundleName](const auto& pair) { return pair.second->GetBundleName() == bundleName; });
-        if (oldIt != sessionStackForMigrateIn_.end()) {
-            SLOGI("remove oldId:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(oldIt->first).c_str());
-            auto ctrlIt = controllerStackForMigrateIn_.find(oldIt->first);
-            if (ctrlIt != controllerStackForMigrateIn_.end()) {
-                ctrlIt->second->RegisterMigrateAVSessionProxyCallback(nullptr);
-                ctrlIt->second->DestroyWithoutReply();
-                controllerStackForMigrateIn_.erase(ctrlIt);
-            }
-            orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
-                orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
-            sessionStackForMigrateIn_.erase(oldIt);
-        }
+        RemoveOldSessionByBundleNameForSuper(bundleName);
     }
 
     AVSessionDescriptor descriptor;
@@ -376,6 +418,7 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
     std::shared_ptr<AVSessionObserver> callback = std::make_shared<AVSessionObserver>(sessionId, migrateProxyWeak);
     sessionItem->RegisterAVSessionCallback(callback);
     sessionStackForMigrateIn_[sessionId] = sessionItem;
+    AddMigrateSessionToStack(sessionItem);
     SLOGI("ProcessSessionInfoForSuper:%{public}s done userId:%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str(), userId_);
     CHECK_AND_RETURN_RET_LOG(ProcessControllerInfoForSuper(jsonValue) == AVSESSION_SUCCESS,

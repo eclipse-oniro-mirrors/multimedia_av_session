@@ -37,6 +37,7 @@
 
 using namespace testing::ext;
 using namespace OHOS::AVSession;
+using OHOS::sptr;
 
 static AVSessionService* g_AVSessionService {nullptr};
 static std::shared_ptr<MigrateAVSessionProxy> g_MigrateAVSessionProxy {nullptr};
@@ -901,4 +902,147 @@ static HWTEST_F(MigrateAVSessionProxyTest, SendMediaControlSyncTime001, TestSize
 static HWTEST_F(MigrateAVSessionProxyTest, SendMediaControlSyncTime002, TestSize.Level0)
 {
     g_MigrateAVSessionProxy->SendMediaControlSyncTime(3000);
+}
+
+/**
+ * @tc.name: NotifyFrontListChange_WithNullService_001
+ * @tc.desc: test NotifyFrontListChange with null servicePtr
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, NotifyFrontListChange_WithNullService_001, TestSize.Level0)
+{
+    auto proxyWithNullService = std::make_shared<MigrateAVSessionProxy>(nullptr);
+    ASSERT_NE(proxyWithNullService, nullptr);
+    EXPECT_EQ(proxyWithNullService->servicePtr_, nullptr);
+    proxyWithNullService->NotifyFrontListChange(100);
+}
+
+/**
+ * @tc.name: NotifyFrontListChange_WithEdgeCase_002
+ * @tc.desc: test NotifyFrontListChange with userId=0 and empty front list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, NotifyFrontListChange_WithEdgeCase_002, TestSize.Level0)
+{
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_MigrateAVSessionProxy, nullptr);
+    g_AVSessionService->GetUsersManager().frontSessionListMapByUserId_.erase(100);
+    auto frontList = g_AVSessionService->GetUsersManager().GetCurSessionListForFront(0);
+    EXPECT_NE(frontList, nullptr);
+    g_MigrateAVSessionProxy->NotifyFrontListChange(0);
+}
+
+/**
+ * @tc.name: AddMigrateSessionToStack_001
+ * @tc.desc: test AddMigrateSessionToStack adds session to unified stack
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, AddMigrateSessionToStack_001, TestSize.Level0)
+{
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_MigrateAVSessionProxy, nullptr);
+    int32_t testUserId = 888;
+    AVSessionDescriptor descriptor;
+    descriptor.sessionId_ = "test_add_stack_001";
+    descriptor.sessionType_ = AVSession::SESSION_TYPE_AUDIO;
+    descriptor.userId_ = testUserId;
+    sptr<AVSessionItem> sessionItem = new(std::nothrow) AVSessionItem(descriptor, testUserId);
+    ASSERT_NE(sessionItem, nullptr);
+
+    g_MigrateAVSessionProxy->AddMigrateSessionToStack(sessionItem);
+    auto found = g_AVSessionService->GetUsersManager().GetContainerFromAll().GetSessionById("test_add_stack_001");
+    EXPECT_NE(found, nullptr);
+
+    g_MigrateAVSessionProxy->RemoveMigrateFromStack("test_add_stack_001");
+}
+
+/**
+ * @tc.name: AddMigrateSessionToStack_002
+ * @tc.desc: test AddMigrateSessionToStack adds session to front list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, AddMigrateSessionToStack_002, TestSize.Level0)
+{
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_MigrateAVSessionProxy, nullptr);
+    int32_t testUserId = 888;
+    AVSessionDescriptor descriptor;
+    descriptor.sessionId_ = "test_add_stack_002";
+    descriptor.sessionType_ = AVSession::SESSION_TYPE_AUDIO;
+    descriptor.userId_ = testUserId;
+    sptr<AVSessionItem> sessionItem = new(std::nothrow) AVSessionItem(descriptor, testUserId);
+    ASSERT_NE(sessionItem, nullptr);
+
+    g_MigrateAVSessionProxy->AddMigrateSessionToStack(sessionItem);
+    auto frontList = g_AVSessionService->GetUsersManager().GetCurSessionListForFront(testUserId);
+    EXPECT_NE(frontList, nullptr);
+    bool found = false;
+    if (frontList != nullptr) {
+        found = std::any_of(frontList->begin(), frontList->end(),
+            [](const sptr<AVSessionItem>& item) {
+                return item != nullptr && item->GetSessionId() == "test_add_stack_002";
+            });
+    }
+    EXPECT_TRUE(found);
+
+    g_MigrateAVSessionProxy->RemoveMigrateFromStack("test_add_stack_002");
+}
+
+/**
+ * @tc.name: RemoveMigrateFromStack_001
+ * @tc.desc: test RemoveMigrateFromStack removes session from unified stack
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, RemoveMigrateFromStack_001, TestSize.Level0)
+{
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_MigrateAVSessionProxy, nullptr);
+    int32_t testUserId = 888;
+    AVSessionDescriptor descriptor;
+    descriptor.sessionId_ = "test_remove_stack_001";
+    descriptor.sessionType_ = AVSession::SESSION_TYPE_AUDIO;
+    descriptor.userId_ = testUserId;
+    sptr<AVSessionItem> sessionItem = new(std::nothrow) AVSessionItem(descriptor, testUserId);
+    ASSERT_NE(sessionItem, nullptr);
+
+    g_MigrateAVSessionProxy->AddMigrateSessionToStack(sessionItem);
+    g_MigrateAVSessionProxy->RemoveMigrateFromStack("test_remove_stack_001");
+    auto found = g_AVSessionService->GetUsersManager().GetContainerFromAll().GetSessionById("test_remove_stack_001");
+    EXPECT_EQ(found, nullptr);
+}
+
+/**
+ * @tc.name: RemoveMigrateFromStack_002
+ * @tc.desc: test RemoveMigrateFromStack removes session from front list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+static HWTEST_F(MigrateAVSessionProxyTest, RemoveMigrateFromStack_002, TestSize.Level0)
+{
+    ASSERT_NE(g_AVSessionService, nullptr);
+    ASSERT_NE(g_MigrateAVSessionProxy, nullptr);
+    int32_t testUserId = 888;
+    AVSessionDescriptor descriptor;
+    descriptor.sessionId_ = "test_remove_stack_002";
+    descriptor.sessionType_ = AVSession::SESSION_TYPE_AUDIO;
+    descriptor.userId_ = testUserId;
+    sptr<AVSessionItem> sessionItem = new(std::nothrow) AVSessionItem(descriptor, testUserId);
+    ASSERT_NE(sessionItem, nullptr);
+
+    g_MigrateAVSessionProxy->AddMigrateSessionToStack(sessionItem);
+    g_MigrateAVSessionProxy->RemoveMigrateFromStack("test_remove_stack_002");
+    auto frontList = g_AVSessionService->GetUsersManager().GetCurSessionListForFront(testUserId);
+    bool found = false;
+    if (frontList != nullptr) {
+        found = std::any_of(frontList->begin(), frontList->end(),
+            [](const sptr<AVSessionItem>& item) {
+                return item != nullptr && item->GetSessionId() == "test_remove_stack_002";
+            });
+    }
+    EXPECT_FALSE(found);
 }

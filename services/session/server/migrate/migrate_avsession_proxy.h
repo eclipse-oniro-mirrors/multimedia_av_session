@@ -98,6 +98,9 @@ private:
     void ReleaseSessionFromRemote();
     void ReleaseControllerOfRemoteSession();
     void PrepareControllerOfRemoteSession(sptr<AVSessionItem> sessionItem);
+    void AddMigrateSessionToStack(sptr<AVSessionItem>& sessionItem);
+    void RemoveMigrateFromStack(const std::string& sessionId);
+    void NotifyFrontListChange(int32_t userId);
     void ProcessSessionInfo(cJSON* jsonValue);
     void ProcessMetaData(cJSON* jsonValue);
     void ProcessPlaybackState(cJSON* jsonValue);
@@ -134,6 +137,8 @@ private:
     int32_t OnBytesRecvForSuper(const std::string &deviceId, const std::string &data);
     void OnBytesRecvForNext(const std::string &deviceId, const std::string &data);
     int32_t ProcessHistoryMediaInfoListForSuper(cJSON* jsonValue);
+    void RemoveStaleSessionsForSuper();
+    void RemoveOldSessionByBundleNameForSuper(const std::string& bundleName);
     int32_t ProcessControllerListForSuper(cJSON* jsonValue);
     int32_t ProcessControllerForSuper(cJSON* jsonValue);
     int32_t ProcessSessionInfoForSuper(cJSON* jsonValue, bool dedupByBundleName = false);
