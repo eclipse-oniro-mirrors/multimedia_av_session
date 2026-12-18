@@ -156,6 +156,7 @@ void MigrateAVSessionProxy::ReleaseAllSessionsForSuper()
         controllerStackForMigrateIn_.clear();
         orderedSessionRefreshList_.clear();
         sessionRefreshList_.clear();
+        dualFrameCleanedSessionIds_.clear();
     }
     for (const auto& sessionId : sessionIdsToRemove) {
         RemoveMigrateFromStack(sessionId);
@@ -257,6 +258,7 @@ void MigrateAVSessionProxy::RemoveStaleSessionsForSuper()
                     controllersToRelease.push_back(ctrlIt->second);
                     controllerStackForMigrateIn_.erase(ctrlIt);
                 }
+                dualFrameCleanedSessionIds_.erase(it->first);
                 it = sessionStackForMigrateIn_.erase(it);
             } else {
                 ++it;
@@ -300,10 +302,14 @@ int32_t MigrateAVSessionProxy::ProcessControllerListForSuper(cJSON* jsonValue)
             retForProcessMeta, retForProcessState, retForProcessCmd);
     }
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
+    for (const auto& sessionId : sessionRefreshList_) {
+        dualFrameCleanedSessionIds_.erase(sessionId);
+    }
     for (auto it = sessionStackForMigrateIn_.begin(); it != sessionStackForMigrateIn_.end(); ++it) {
         if (std::find(sessionRefreshList_.begin(), sessionRefreshList_.end(), it->first) == sessionRefreshList_.end()) {
             SLOGI("clear session:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(it->first).c_str());
             CleanMetadataForMigrateSession(it->second);
+            dualFrameCleanedSessionIds_.insert(it->first);
         }
     }
 
@@ -339,6 +345,13 @@ int32_t MigrateAVSessionProxy::ProcessControllerForSuper(cJSON* jsonValue)
 {
     int mediaInfoNum = SoftbusSessionUtils::GetIntFromJson(jsonValue, MEDIA_INFO);
     CHECK_AND_RETURN_RET_LOG(mediaInfoNum > 0, AVSESSION_ERROR, "error mediainfo:%{public}d", mediaInfoNum);
+    {
+        std::lock_guard lockGuard(migrateProxySessionIdLock_);
+        std::string sessionId = SoftbusSessionUtils::GetStringFromJson(jsonValue, PLAYER_ID);
+        CHECK_AND_RETURN_RET_LOG(dualFrameCleanedSessionIds_.find(sessionId) == dualFrameCleanedSessionIds_.end(),
+            AVSESSION_SUCCESS, "dual-frame session removed by controller list, drop sync:%{public}s",
+            SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str());
+    }
     int32_t ret = 0;
     switch (mediaInfoNum) {
         case SYNC_CONTROLLER_CALLBACK_ON_METADATA_CHANNGED:
@@ -379,6 +392,7 @@ void MigrateAVSessionProxy::RemoveOldSessionByBundleNameForSuper(const std::stri
     }
     orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
         orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
+    dualFrameCleanedSessionIds_.erase(oldIt->first);
     sessionStackForMigrateIn_.erase(oldIt);
 }
 
@@ -419,6 +433,7 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
     sessionItem->RegisterAVSessionCallback(callback);
     sessionStackForMigrateIn_[sessionId] = sessionItem;
     AddMigrateSessionToStack(sessionItem);
+    dualFrameCleanedSessionIds_.erase(sessionId);
     SLOGI("ProcessSessionInfoForSuper:%{public}s done userId:%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str(), userId_);
     CHECK_AND_RETURN_RET_LOG(ProcessControllerInfoForSuper(jsonValue) == AVSESSION_SUCCESS,

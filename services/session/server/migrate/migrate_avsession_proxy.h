@@ -168,6 +168,7 @@ private:
     std::map<std::string, sptr<AVControllerItem>> controllerStackForMigrateIn_;
     std::vector<std::string> sessionRefreshList_;
     std::vector<std::string> orderedSessionRefreshList_;
+    std::set<std::string> dualFrameCleanedSessionIds_;
     AVSessionService *servicePtr_ = nullptr;
     AppExecFwk::ElementName elementName_;
 
