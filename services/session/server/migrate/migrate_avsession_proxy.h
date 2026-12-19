@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <set>
 #include <thread>
 
 #include "softbus/softbus_session_proxy.h"

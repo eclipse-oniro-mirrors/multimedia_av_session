@@ -39,6 +39,10 @@ using namespace OHOS::AVSession;
 
 static OHOS::sptr<AVSessionService> g_avSessionService {nullptr};
 static std::shared_ptr<MigrateAVSessionProxy> g_migrateAVSessionProxyForSuper {nullptr};
+static const int64_t TEST_ELAPSED_TIME = 1000;
+static const int64_t TEST_UPDATE_TIME = 2000;
+static const int64_t TEST_BUFFERED_TIME = 5000;
+static const int64_t TEST_PLAYBACK_ACTIONS = 1911;
 
 class MigrateAVSessionProxyForSuperTest : public testing::Test {
 public:
@@ -3043,11 +3047,11 @@ static HWTEST_F(MigrateAVSessionProxyForSuperTest, DualFrameProcessBundleIconFal
 static void WritePlaybackStateHeader(OHOS::Parcel& parcel, int64_t activeItemId)
 {
     parcel.WriteInt32(MEDIA_SESSION_PLAYBACK_STATE_PLAY);
-    parcel.WriteInt64(1000);
+    parcel.WriteInt64(TEST_ELAPSED_TIME);
     parcel.WriteFloat(1.0f);
-    parcel.WriteInt64(2000);
-    parcel.WriteInt64(5000);
-    parcel.WriteInt64(1911);
+    parcel.WriteInt64(TEST_UPDATE_TIME);
+    parcel.WriteInt64(TEST_BUFFERED_TIME);
+    parcel.WriteInt64(TEST_PLAYBACK_ACTIONS);
     parcel.WriteInt32(-1);
     parcel.WriteInt64(activeItemId);
 }
@@ -3077,7 +3081,7 @@ static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelS
     int32_t ret = g_migrateAVSessionProxyForSuper->ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     EXPECT_EQ(playbackState.GetState(), AVPlaybackState::PLAYBACK_STATE_PLAY);
-    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, 1000);
+    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, TEST_ELAPSED_TIME);
     EXPECT_DOUBLE_EQ(playbackState.GetSpeed(), 1.0);
     EXPECT_EQ(playbackState.GetActiveItemId(), 9);
     EXPECT_TRUE(playbackState.GetFavorite());
@@ -3103,7 +3107,7 @@ static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelD
     int32_t ret = ParseDualPhonePlaybackState(parcel, playbackState);
     EXPECT_EQ(ret, AVSESSION_SUCCESS);
     EXPECT_EQ(playbackState.GetState(), AVPlaybackState::PLAYBACK_STATE_PLAY);
-    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, 1000);
+    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, TEST_ELAPSED_TIME);
     EXPECT_EQ(playbackState.GetActiveItemId(), 11);
     EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
 }

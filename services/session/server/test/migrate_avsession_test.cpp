@@ -48,6 +48,9 @@ static const int64_t TEST_DURATION = 40000;
 static const double TEST_SPEED = 1.5;
 static const int64_t TEST_BUFFERED_TIME = 60000;
 static const int32_t TEST_LOOG_MODE = 2;
+static const int64_t TEST_ELAPSED_TIME = 80000;
+static const int64_t TEST_ACTIVE_ITEM_ID = 7;
+static const int64_t TEST_PLAYBACK_ACTIONS = 1911;
 static std::shared_ptr<MigrateAVSessionServer> server_;
 static AVSessionService *avservice_ ;
 
@@ -1000,10 +1003,10 @@ static std::vector<uint8_t> BuildEncodedPlaybackStateBytes(bool isSinkHarmonyOsN
 {
     AVPlaybackState playbackState;
     playbackState.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
-    playbackState.SetPosition({ 80000, 0 });
+    playbackState.SetPosition({ TEST_ELAPSED_TIME, 0 });
     playbackState.SetSpeed(TEST_SPEED);
     playbackState.SetBufferedTime(TEST_BUFFERED_TIME);
-    playbackState.SetActiveItemId(7);
+    playbackState.SetActiveItemId(TEST_ACTIVE_ITEM_ID);
     playbackState.SetFavorite(true);
     playbackState.SetLoopMode(TEST_LOOG_MODE);
     std::string encoded = isSinkHarmonyOsNext ?
@@ -1015,13 +1018,13 @@ static std::vector<uint8_t> BuildEncodedPlaybackStateBytes(bool isSinkHarmonyOsN
 static void ReadRebuildPlayStateHeader(OHOS::Parcel& parcel)
 {
     EXPECT_EQ(parcel.ReadInt32(), MEDIA_SESSION_PLAYBACK_STATE_PLAY);
-    EXPECT_EQ(parcel.ReadInt64(), 80000);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_ELAPSED_TIME);
     EXPECT_FLOAT_EQ(parcel.ReadFloat(), TEST_SPEED);
     EXPECT_EQ(parcel.ReadInt64(), 0);
     EXPECT_EQ(parcel.ReadInt64(), TEST_BUFFERED_TIME);
-    EXPECT_EQ(parcel.ReadInt64(), 1911);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_PLAYBACK_ACTIONS);
     EXPECT_EQ(parcel.ReadInt32(), -1);
-    EXPECT_EQ(parcel.ReadInt64(), 7);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_ACTIVE_ITEM_ID);
     EXPECT_EQ(parcel.ReadInt32(), 1);
 }
 
