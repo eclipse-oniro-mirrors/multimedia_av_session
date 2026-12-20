@@ -253,10 +253,7 @@ napi_status NapiAVSession::ReCreateInstance()
         std::lock_guard<std::recursive_mutex> napiSessionLockGuard(napiAVSessionLock_);
         sessionSnapshot = napiAVSession_;
     }
-    if (sessionSnapshot == nullptr) {
-        SLOGE("napiAVSession is null");
-        return napi_generic_failure;
-    }
+    CHECK_AND_RETURN_RET_LOG(sessionSnapshot != nullptr, napi_generic_failure, "ReCreateInstance: session is null");
     {
         std::lock_guard lockGuard(destroyLock_);
         if (isNapiSessionDestroy_) {
@@ -269,26 +266,32 @@ napi_status NapiAVSession::ReCreateInstance()
     int32_t ret = AVSessionManager::GetInstance().CreateSession(sessionSnapshot->sessionTag_,
         NapiUtils::ConvertSessionType(sessionSnapshot->sessionType_), sessionSnapshot->elementName_, nativeSession);
     CHECK_RETURN(ret == AVSESSION_SUCCESS, "create native session fail", napi_generic_failure);
-    sessionSnapshot->session_ = std::move(nativeSession);
-    sessionSnapshot->sessionId_ = sessionSnapshot->session_->GetSessionId();
-    sessionSnapshot->sessionType_ = sessionSnapshot->session_->GetSessionType();
-    if (sessionSnapshot->callback_ == nullptr) {
-        sessionSnapshot->callback_ = std::make_shared<NapiAVSessionCallback>();
+    std::shared_ptr<NapiAVSessionCallback> callbackSnapshot;
+    {
+        std::lock_guard lockGuard(destroyLock_);
+        sessionSnapshot->session_ = std::move(nativeSession);
+        sessionSnapshot->sessionId_ = sessionSnapshot->session_->GetSessionId();
+        sessionSnapshot->sessionType_ = sessionSnapshot->session_->GetSessionType();
+        if (sessionSnapshot->callback_ == nullptr) {
+            sessionSnapshot->callback_ = std::make_shared<NapiAVSessionCallback>();
+        }
+        nativeSession = sessionSnapshot->session_;
+        callbackSnapshot = sessionSnapshot->callback_;
     }
-    int32_t res = sessionSnapshot->session_->RegisterCallback(sessionSnapshot->callback_);
+    int32_t res = nativeSession->RegisterCallback(callbackSnapshot);
     CHECK_RETURN(res == AVSESSION_SUCCESS, "register session callback fail", napi_generic_failure);
     {
         std::lock_guard lockGuard(registerEventLock_);
         for (int32_t event : registerEventList_) {
-            int32_t result = sessionSnapshot->session_->AddSupportCommand(event);
+            int32_t result = nativeSession->AddSupportCommand(event);
             if (result != AVSESSION_SUCCESS) {
                 SLOGE("AddSupportCommand fail, ret=%{public}d", res);
                 continue;
             }
         }
-        sessionSnapshot->callback_->RestartSessionDisconnect();
+        callbackSnapshot->RestartSessionDisconnect();
     }
-    sessionSnapshot->session_->Activate();
+    nativeSession->Activate();
     return napi_ok;
 }
 
@@ -732,6 +735,7 @@ napi_value NapiAVSession::OnDesktopLyricVisibilityChanged(napi_env env, napi_cal
             ERR_SESSION_NOT_EXIST);
     }
 
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
     {
         std::lock_guard lockGuard(destroyLock_);
         if (napiSession->callback_ == nullptr) {
@@ -744,9 +748,10 @@ napi_value NapiAVSession::OnDesktopLyricVisibilityChanged(napi_env env, napi_cal
                 return ThrowErrorAndReturnByErrCode(env, "OnDesktopLyricVisibilityChanged", ret);
             }
         }
+        callbackHolder = napiSession->callback_;
     }
 
-    if (napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
+    if (callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -786,6 +791,7 @@ napi_value NapiAVSession::OnDesktopLyricStateChanged(napi_env env, napi_callback
             ERR_SESSION_NOT_EXIST);
     }
 
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
     {
         std::lock_guard lockGuard(destroyLock_);
         if (napiSession->callback_ == nullptr) {
@@ -798,9 +804,10 @@ napi_value NapiAVSession::OnDesktopLyricStateChanged(napi_env env, napi_callback
                 return ThrowErrorAndReturnByErrCode(env, "OnDesktopLyricStateChanged", ret);
             }
         }
+        callbackHolder = napiSession->callback_;
     }
 
-    if (napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
+    if (callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -833,12 +840,14 @@ napi_value NapiAVSession::OnOccupiedLost(napi_env env, napi_callback_info info)
     }
 
     auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-    if (napiSession == nullptr || napiSession->session_ == nullptr) {
+    std::shared_ptr<AVSession> sessionHolder;
+    if (!GetSessionHolder(context->native, sessionHolder)) {
         SLOGE("OnOccupiedLost failed : session is nullptr");
         return ThrowErrorAndReturn(env, "OnOccupiedLost failed : session is nullptr",
             ERR_SESSION_NOT_EXIST);
     }
 
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
     {
         std::lock_guard lockGuard(destroyLock_);
         if (napiSession->callback_ == nullptr) {
@@ -846,14 +855,15 @@ napi_value NapiAVSession::OnOccupiedLost(napi_env env, napi_callback_info info)
             if (napiSession->callback_ == nullptr) {
                 return ThrowErrorAndReturn(env, "OnOccupiedLost failed : no memory", ERR_NO_MEMORY);
             }
-            int32_t ret = napiSession->session_->RegisterCallback(napiSession->callback_);
+            int32_t ret = sessionHolder->RegisterCallback(napiSession->callback_);
             if (ret != AVSESSION_SUCCESS) {
                 return ThrowErrorAndReturnByErrCode(env, "OnOccupiedLost", ret);
             }
         }
+        callbackHolder = napiSession->callback_;
     }
 
-    if (napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_OCCUPIED_LOST,
+    if (callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_OCCUPIED_LOST,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -917,11 +927,10 @@ napi_value NapiAVSession::OffEvent(napi_env env, napi_callback_info info)
         return NapiUtils::GetUndefinedValue(env);
     }
     auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-    if (!NapiAVSession::HasSession(napiSession)) {
+    if (!GetSessionHolder(context->native, context->sessionHolder_)) {
         SLOGE("OffEvent failed : session is nullptr");
         return ThrowErrorAndReturn(env, "OffEvent failed : session is nullptr", ERR_SESSION_NOT_EXIST);
     }
-    context->sessionHolder_ = napiSession->session_;
     if (napiSession != nullptr && it->second(env, napiSession, callback) != napi_ok) {
         NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -960,7 +969,7 @@ napi_value NapiAVSession::OffEventPlay(napi_env env, napi_callback_info info)
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->session_ == nullptr) {
+    if (!HasSession(napiSession)) {
         SLOGE("OffEventPlay failed : session is nullptr");
         NapiUtils::ThrowError(env, "OffEventPlay failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -1009,7 +1018,7 @@ napi_value NapiAVSession::OffEventPlayNext(napi_env env, napi_callback_info info
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->session_ == nullptr) {
+    if (!HasSession(napiSession)) {
         SLOGE("OffEventPlayNext failed : session is nullptr");
         NapiUtils::ThrowError(env, "OffEventPlayNext failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -1059,7 +1068,7 @@ napi_value NapiAVSession::OffEventPlayPrevious(napi_env env, napi_callback_info 
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->session_ == nullptr) {
+    if (!HasSession(napiSession)) {
         SLOGE("OffEventPlayPrevious failed : session is nullptr");
         NapiUtils::ThrowError(env, "OffEventPlayPrevious failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -1109,7 +1118,7 @@ napi_value NapiAVSession::OffEventFastForward(napi_env env, napi_callback_info i
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->session_ == nullptr) {
+    if (!HasSession(napiSession)) {
         SLOGE("OffEventFastForward failed : session is nullptr");
         NapiUtils::ThrowError(env, "OffEventFastForward failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -1158,7 +1167,7 @@ napi_value NapiAVSession::OffEventRewind(napi_env env, napi_callback_info info)
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->session_ == nullptr) {
+    if (!HasSession(napiSession)) {
         SLOGE("OffEventRewind failed : session is nullptr");
         NapiUtils::ThrowError(env, "OffEventRewind failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -1201,21 +1210,15 @@ napi_value NapiAVSession::OffDesktopLyricVisibilityChanged(napi_env env, napi_ca
     }
 
     auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-    if (napiSession == nullptr) {
-        SLOGE("OffDesktopLyricVisibilityChanged failed : napiSession is nullptr");
-        NapiUtils::ThrowError(env, "OffDesktopLyricVisibilityChanged failed : napiSession is nullptr",
-            NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
-        return NapiUtils::GetUndefinedValue(env);
-    }
-
-    if (napiSession->callback_ == nullptr) {
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    if (!GetCallbackHolder(napiSession, callbackHolder)) {
         SLOGE("OffDesktopLyricVisibilityChanged failed : callback is nullptr");
         NapiUtils::ThrowError(env, "OffDesktopLyricVisibilityChanged failed : callback is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
+    if (callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -1248,21 +1251,15 @@ napi_value NapiAVSession::OffDesktopLyricStateChanged(napi_env env, napi_callbac
     }
 
     auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-    if (napiSession == nullptr) {
-        SLOGE("OffDesktopLyricStateChanged failed : napiSession is nullptr");
-        NapiUtils::ThrowError(env, "OffDesktopLyricStateChanged failed : napiSession is nullptr",
-            NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
-        return NapiUtils::GetUndefinedValue(env);
-    }
-
-    if (napiSession->callback_ == nullptr) {
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    if (!GetCallbackHolder(napiSession, callbackHolder)) {
         SLOGE("OffDesktopLyricStateChanged failed : callback is nullptr");
         NapiUtils::ThrowError(env, "OffDesktopLyricStateChanged failed : callback is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
+    if (callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -1304,21 +1301,15 @@ napi_value NapiAVSession::OffOccupiedLost(napi_env env, napi_callback_info info)
     }
 
     auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-    if (napiSession == nullptr) {
-        SLOGE("OffOccupiedLost failed : napiSession is nullptr");
-        NapiUtils::ThrowError(env, "OffOccupiedLost failed : napiSession is nullptr",
-            NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
-        return NapiUtils::GetUndefinedValue(env);
-    }
-
-    if (napiSession->callback_ == nullptr) {
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    if (!GetCallbackHolder(napiSession, callbackHolder)) {
         SLOGE("OffOccupiedLost failed : callback is nullptr");
         NapiUtils::ThrowError(env, "OffOccupiedLost failed : callback is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
         return NapiUtils::GetUndefinedValue(env);
     }
 
-    if (napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_OCCUPIED_LOST,
+    if (callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_OCCUPIED_LOST,
         callback) != napi_ok) {
         NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     }
@@ -1331,6 +1322,7 @@ napi_value NapiAVSession::SetAVCallMetaData(napi_env env, napi_callback_info inf
     AVSESSION_TRACE_SYNC_START("NapiAVSession::SetAVCallMetadata");
     struct ConcreteContext : public ContextBase {
         AVCallMetaData avCallMetaData;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -1349,16 +1341,16 @@ napi_value NapiAVSession::SetAVCallMetaData(napi_env env, napi_callback_info inf
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AVCALL_META_DATA_TASK_ID;
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetAVCallMetaData failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetAVCallMetaData(context->avCallMetaData);
+        int32_t ret = context->sessionHolder_->SetAVCallMetaData(context->avCallMetaData);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "SetAVCallMetaData failed : native session not exist";
@@ -1384,6 +1376,7 @@ napi_value NapiAVSession::SetAVCallState(napi_env env, napi_callback_info info)
     AVSESSION_TRACE_SYNC_START("NapiAVSession::SetAVCallState");
     struct ConcreteContext : public ContextBase {
         AVCallState avCallState;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -1402,16 +1395,16 @@ napi_value NapiAVSession::SetAVCallState(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_CALL_STATE_TASK_ID;
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetAVCallState failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetAVCallState(context->avCallState);
+        int32_t ret = context->sessionHolder_->SetAVCallState(context->avCallState);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "SetAVCallState failed : native session not exist";
@@ -1655,6 +1648,7 @@ napi_value NapiAVSession::SendCustomData(napi_env env, napi_callback_info info)
     AVSESSION_TRACE_SYNC_START("NapiAVSession::SendCustomData");
     struct ConcreteContext : public ContextBase {
         AAFwk::WantParams data_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -1672,15 +1666,15 @@ napi_value NapiAVSession::SendCustomData(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SEND_CUSTOM_DATA_TASK_ID;
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SendCustomData failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SendCustomData(context->data_);
+        int32_t ret = context->sessionHolder_->SendCustomData(context->data_);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "SendCustomData failed : native session not exist";
@@ -1706,6 +1700,7 @@ napi_value NapiAVSession::SetMediaCenterControlType(napi_env env, napi_callback_
     struct ConcreteContext : public ContextBase {
         std::vector<std::string> controlTypes_;
         std::vector<int32_t> controlTypesNum_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
@@ -1716,9 +1711,9 @@ napi_value NapiAVSession::SetMediaCenterControlType(napi_env env, napi_callback_
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetMediaCenterControlType failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
@@ -1727,7 +1722,7 @@ napi_value NapiAVSession::SetMediaCenterControlType(napi_env env, napi_callback_
         context->controlTypesNum_ = MediaCenterTypesToNums(context->controlTypes_);
         CHECK_ARGS_RETURN_VOID(context, context->controlTypesNum_.size() == context->controlTypes_.size(),
             "invalid controlType string", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
-        int32_t ret = napiSession->session_->SetMediaCenterControlType(context->controlTypesNum_);
+        int32_t ret = context->sessionHolder_->SetMediaCenterControlType(context->controlTypesNum_);
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = "SetMediaCenterControlType failed : native server exception";
             context->status = napi_generic_failure;
@@ -1742,6 +1737,7 @@ napi_value NapiAVSession::SetSupportedPlaySpeeds(napi_env env, napi_callback_inf
 {
     struct ConcreteContext : public ContextBase {
         std::vector<double> speeds_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
@@ -1752,15 +1748,15 @@ napi_value NapiAVSession::SetSupportedPlaySpeeds(napi_env env, napi_callback_inf
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetSupportedPlaySpeeds failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetSupportedPlaySpeeds(context->speeds_);
+        int32_t ret = context->sessionHolder_->SetSupportedPlaySpeeds(context->speeds_);
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = "SetSupportedPlaySpeeds failed : native server exception";
             context->status = napi_generic_failure;
@@ -1775,6 +1771,7 @@ napi_value NapiAVSession::SetSupportedLoopModes(napi_env env, napi_callback_info
 {
     struct ConcreteContext : public ContextBase {
         std::vector<int32_t> loopModes_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
@@ -1785,15 +1782,15 @@ napi_value NapiAVSession::SetSupportedLoopModes(napi_env env, napi_callback_info
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetSupportedLoopModes failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetSupportedLoopModes(context->loopModes_);
+        int32_t ret = context->sessionHolder_->SetSupportedLoopModes(context->loopModes_);
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = "SetSupportedLoopModes failed : native server exception";
             context->status = napi_generic_failure;
@@ -1828,9 +1825,7 @@ napi_value NapiAVSession::SetAVPlaybackState(napi_env env, napi_callback_info in
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_PLAYBACK_STATE_TASK_ID;
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
     if (context->sessionHolder_ == nullptr) {
         SLOGE("SetAVPlaybackState failed : session is nullptr");
         context->status = napi_generic_failure;
@@ -1857,7 +1852,10 @@ napi_value NapiAVSession::SetAVPlaybackState(napi_env env, napi_callback_info in
 napi_value NapiAVSession::SetAVQueueItems(napi_env env, napi_callback_info info)
 {
     AVSESSION_TRACE_SYNC_START("NapiAVSession::SetAVQueueItems");
-    struct ConcreteContext : public ContextBase { std::vector<AVQueueItem> items_; };
+    struct ConcreteContext : public ContextBase {
+        std::vector<AVQueueItem> items_;
+        std::shared_ptr<AVSession> sessionHolder_;
+    };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         NapiUtils::ThrowError(env, "SetAVQueueItems failed : no memory",
@@ -1877,15 +1875,15 @@ napi_value NapiAVSession::SetAVQueueItems(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_QUEUE_ITEMS_TASK_ID;
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetAVQueueItems failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetAVQueueItems(context->items_);
+        int32_t ret = context->sessionHolder_->SetAVQueueItems(context->items_);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "SetAVQueueItems failed : native session not exist";
@@ -1930,9 +1928,7 @@ napi_value NapiAVSession::SetAVQueueTitle(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_QUEUE_TITLE_TASK_ID;
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
@@ -2040,9 +2036,7 @@ napi_value NapiAVSession::SetExtras(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_EXTRAS_TASK_ID;
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
@@ -2071,6 +2065,24 @@ bool NapiAVSession::GetSessionHolder(void* native, std::shared_ptr<AVSession>& o
         return false;
     }
     out = napiSession->session_;
+    return out != nullptr;
+}
+
+bool NapiAVSession::GetSessionAndCallbackHolder(NapiAVSession* napiSession,
+    std::shared_ptr<AVSession>& sessionOut, std::shared_ptr<NapiAVSessionCallback>& callbackOut)
+{
+    std::lock_guard<std::recursive_mutex> lockGuard(destroyLock_);
+    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, false, "napiSession is nullptr");
+    sessionOut = napiSession->session_;
+    callbackOut = napiSession->callback_;
+    return sessionOut != nullptr;
+}
+
+bool NapiAVSession::GetCallbackHolder(NapiAVSession* napiSession, std::shared_ptr<NapiAVSessionCallback>& out)
+{
+    std::lock_guard<std::recursive_mutex> lockGuard(destroyLock_);
+    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, false, "napiSession is nullptr");
+    out = napiSession->callback_;
     return out != nullptr;
 }
 
@@ -2105,6 +2117,7 @@ void NapiAVSession::TryReuseCallback(NapiAVSession* napiSession, const AAFwk::Wa
         return;
     }
     if (currentSessionId_ == napiSession->sessionId_) {
+        std::lock_guard<std::recursive_mutex> destroyLockGuard(destroyLock_);
         napiSession->callback_ = currentNapiSession_->callback_;
         SLOGI("TryReuseCallback: reuse success");
     } else {
@@ -2153,6 +2166,7 @@ napi_value NapiAVSession::GetController(napi_env env, napi_callback_info info)
 {
     struct ConcreteContext : public ContextBase {
         std::shared_ptr<AVSessionController> controller_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2162,16 +2176,16 @@ napi_value NapiAVSession::GetController(napi_env env, napi_callback_info info)
     }
 
     context->GetCbInfo(env, info);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "GetController failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        context->controller_ = napiSession->session_->GetController();
+        context->controller_ = context->sessionHolder_->GetController();
         if (context->controller_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "GetController failed : native get controller failed";
@@ -2205,9 +2219,7 @@ napi_value NapiAVSession::GetAVCastController(napi_env env, napi_callback_info i
     }
 
     context->GetCbInfo(env, info);
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
@@ -2242,6 +2254,7 @@ napi_value NapiAVSession::GetOutputDevice(napi_env env, napi_callback_info info)
 {
     struct ConcreteContext : public ContextBase {
         OutputDeviceInfo outputDeviceInfo_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2251,18 +2264,18 @@ napi_value NapiAVSession::GetOutputDevice(napi_env env, napi_callback_info info)
     }
 
     context->GetCbInfo(env, info);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "GetOutputDevice failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
         AVSessionDescriptor descriptor;
-        AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(napiSession->session_->GetSessionId(),
-                                                                         descriptor);
+        AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(
+            context->sessionHolder_->GetSessionId(), descriptor);
         context->outputDeviceInfo_ = descriptor.outputDeviceInfo_;
     };
 
@@ -2287,8 +2300,9 @@ napi_value NapiAVSession::GetOutputDeviceSync(napi_env env, napi_callback_info i
 
     context->GetCbInfo(env, info, NapiCbInfoParser(), true);
 
-    auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-    if (!NapiAVSession::HasSession(napiSession)) {
+    std::shared_ptr<AVSession> sessionHolder;
+    GetSessionHolder(context->native, sessionHolder);
+    if (sessionHolder == nullptr) {
         SLOGE("NapiAVSession GetOutputDeviceSync fail:session nullptr");
         NapiUtils::ThrowError(env, "NapiAVSession GetOutputDeviceSync failed : session is nullptr",
             NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST]);
@@ -2296,7 +2310,7 @@ napi_value NapiAVSession::GetOutputDeviceSync(napi_env env, napi_callback_info i
     }
 
     AVSessionDescriptor descriptor;
-    AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(napiSession->session_->GetSessionId(),
+    AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(sessionHolder->GetSessionId(),
         descriptor);
     napi_value output {};
     auto status = NapiUtils::SetValue(env, descriptor.outputDeviceInfo_, output);
@@ -2322,9 +2336,7 @@ napi_value NapiAVSession::Activate(napi_env env, napi_callback_info info)
     }
 
     context->GetCbInfo(env, info);
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
@@ -2363,9 +2375,7 @@ napi_value NapiAVSession::Deactivate(napi_env env, napi_callback_info info)
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
@@ -2406,19 +2416,17 @@ napi_value NapiAVSession::Destroy(napi_env env, napi_callback_info info)
     {
         std::lock_guard lockGuard(destroyLock_);
         isNapiSessionDestroy_ = true;
-        if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-            context->sessionHolder_ = napiSession->session_;
-        }
     }
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (context->sessionHolder_  == nullptr) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "Destroy session failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
         int32_t ret = context->sessionHolder_->Destroy();
+        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
         if (napiSession != nullptr && ret == AVSESSION_SUCCESS) {
             std::lock_guard lockGuard(destroyLock_);
             napiSession->session_ = nullptr;
@@ -2447,6 +2455,7 @@ napi_value NapiAVSession::SetSessionEvent(napi_env env, napi_callback_info info)
     struct ConcreteContext : public ContextBase {
         std::string event_;
         AAFwk::WantParams args_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2467,16 +2476,16 @@ napi_value NapiAVSession::SetSessionEvent(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_META_DATA_TASK_ID;
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "SetSessionEvent failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->SetSessionEvent(context->event_, context->args_);
+        int32_t ret = context->sessionHolder_->SetSessionEvent(context->event_, context->args_);
         if (ret != AVSESSION_SUCCESS) {
             ErrCodeToMessage(ret, context->errMessage);
             context->status = napi_generic_failure;
@@ -2502,9 +2511,7 @@ napi_value NapiAVSession::ReleaseCast(napi_env env, napi_callback_info info)
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
-    if (auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native); napiSession != nullptr) {
-        context->sessionHolder_ = napiSession->session_;
-    }
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
@@ -2539,6 +2546,7 @@ napi_value NapiAVSession::GetAllCastDisplays(napi_env env, napi_callback_info in
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     struct ConcreteContext : public ContextBase {
         std::vector<CastDisplayInfo> castDisplays_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2549,16 +2557,16 @@ napi_value NapiAVSession::GetAllCastDisplays(napi_env env, napi_callback_info in
     }
 
     context->GetCbInfo(env, info);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto* napiSession = reinterpret_cast<NapiAVSession*>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errMessage = "GetAllCastDisplays failed : session is nullptr";
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             return;
         }
-        int32_t ret = napiSession->session_->GetAllCastDisplays(context->castDisplays_);
+        int32_t ret = context->sessionHolder_->GetAllCastDisplays(context->castDisplays_);
         if (ret != AVSESSION_SUCCESS) {
             if (ret == ERR_SESSION_NOT_EXIST) {
                 context->errMessage = "GetAllCastDisplays failed : native session not exist";
@@ -2590,6 +2598,7 @@ napi_value NapiAVSession::EnableDesktopLyric(napi_env env, napi_callback_info in
 {
     struct ConcreteContext : public ContextBase {
         bool isEnabled_ = false;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2607,16 +2616,16 @@ napi_value NapiAVSession::EnableDesktopLyric(napi_env env, napi_callback_info in
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "EnableDesktopLyric", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->EnableDesktopLyric(context->isEnabled_);
+        int32_t ret = context->sessionHolder_->EnableDesktopLyric(context->isEnabled_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2633,6 +2642,7 @@ napi_value NapiAVSession::SetDesktopLyricVisible(napi_env env, napi_callback_inf
 {
     struct ConcreteContext : public ContextBase {
         bool isVisible_ = false;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2650,16 +2660,16 @@ napi_value NapiAVSession::SetDesktopLyricVisible(napi_env env, napi_callback_inf
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "SetDesktopLyricVisible", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->SetDesktopLyricVisible(context->isVisible_);
+        int32_t ret = context->sessionHolder_->SetDesktopLyricVisible(context->isVisible_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2676,6 +2686,7 @@ napi_value NapiAVSession::IsDesktopLyricVisible(napi_env env, napi_callback_info
 {
     struct ConcreteContext : public ContextBase {
         bool isEnable_ = false;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2686,16 +2697,16 @@ napi_value NapiAVSession::IsDesktopLyricVisible(napi_env env, napi_callback_info
     }
 
     context->GetCbInfo(env, info);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "IsDesktopLyricVisible", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->IsDesktopLyricVisible(context->isEnable_);
+        int32_t ret = context->sessionHolder_->IsDesktopLyricVisible(context->isEnable_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2715,6 +2726,7 @@ napi_value NapiAVSession::SetDesktopLyricState(napi_env env, napi_callback_info 
 {
     struct ConcreteContext : public ContextBase {
         DesktopLyricState state_ = {};
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2732,16 +2744,16 @@ napi_value NapiAVSession::SetDesktopLyricState(napi_env env, napi_callback_info 
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "SetDesktopLyricState", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->SetDesktopLyricState(context->state_);
+        int32_t ret = context->sessionHolder_->SetDesktopLyricState(context->state_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2758,6 +2770,7 @@ napi_value NapiAVSession::GetDesktopLyricState(napi_env env, napi_callback_info 
 {
     struct ConcreteContext : public ContextBase {
         DesktopLyricState state_ = {};
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2768,16 +2781,16 @@ napi_value NapiAVSession::GetDesktopLyricState(napi_env env, napi_callback_info 
     }
 
     context->GetCbInfo(env, info);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "GetDesktopLyricState", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->GetDesktopLyricState(context->state_);
+        int32_t ret = context->sessionHolder_->GetDesktopLyricState(context->state_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2797,6 +2810,7 @@ napi_value NapiAVSession::SetBackgroundPlayMode(napi_env env, napi_callback_info
 {
     struct ConcreteContext : public ContextBase {
         int32_t playMode_ = 0;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2814,16 +2828,16 @@ napi_value NapiAVSession::SetBackgroundPlayMode(napi_env env, napi_callback_info
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
 
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (!NapiAVSession::HasSession(napiSession)) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "SetBackgroundPlayMode", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->SetBackgroundPlayMode(context->playMode_);
+        int32_t ret = context->sessionHolder_->SetBackgroundPlayMode(context->playMode_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2840,6 +2854,7 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
 {
     struct ConcreteContext : public ContextBase {
         std::string moduleName_;
+        std::shared_ptr<AVSession> sessionHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2858,15 +2873,15 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
         }
     };
     context->GetCbInfo(env, info, inputParser);
+    GetSessionHolder(context->native, context->sessionHolder_);
     auto executor = [context]() {
-        auto *napiSession = reinterpret_cast<NapiAVSession *>(context->native);
-        if (napiSession == nullptr || napiSession->session_ == nullptr) {
+        if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "Occupy", context->errMessage);
             return;
         }
-        int32_t ret = napiSession->session_->Occupy(context->moduleName_);
+        int32_t ret = context->sessionHolder_->Occupy(context->moduleName_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ret];
@@ -2917,122 +2932,158 @@ void NapiAVSession::ErrCodeToMessage(int32_t errCode, const std::string &funcNam
 
 napi_status NapiAVSession::OnPlay(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY, callback);
 }
 
 napi_status NapiAVSession::OnPause(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PAUSE);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PAUSE);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PAUSE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PAUSE, callback);
 }
 
 napi_status NapiAVSession::OnStop(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_STOP);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_STOP);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_STOP, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_STOP, callback);
 }
 
 napi_status NapiAVSession::OnPlayNext(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_NEXT);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_NEXT);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_NEXT, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_NEXT, callback);
 }
 
 napi_status NapiAVSession::OnPlayPrevious(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_PREVIOUS);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_PREVIOUS);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_PREVIOUS, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_PREVIOUS, callback);
 }
 
 napi_status NapiAVSession::OnFastForward(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_FAST_FORWARD);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_FAST_FORWARD);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_FAST_FORWARD, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_FAST_FORWARD, callback);
 }
 
 napi_status NapiAVSession::OnRewind(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_REWIND);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_REWIND);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_REWIND, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_REWIND, callback);
 }
 
 napi_status NapiAVSession::OnSeek(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_SEEK);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_SEEK);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SEEK, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SEEK, callback);
 }
 
 napi_status NapiAVSession::OnSetSpeed(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_SPEED);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_SPEED);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SET_SPEED, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SET_SPEED, callback);
 }
 
 napi_status NapiAVSession::OnSetLoopMode(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_LOOP_MODE);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_LOOP_MODE);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SET_LOOP_MODE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SET_LOOP_MODE, callback);
 }
 
 napi_status NapiAVSession::OnSetTargetLoopMode(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_TARGET_LOOP_MODE);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_SET_TARGET_LOOP_MODE);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE, callback);
 }
 
 napi_status NapiAVSession::OnToggleFavorite(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_TOGGLE_FAVORITE);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_TOGGLE_FAVORITE);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE, callback);
 }
 
 napi_status NapiAVSession::OnCustomData(napi_env env, NapiAVSession* napiSession, napi_value callback)
@@ -3043,101 +3094,128 @@ napi_status NapiAVSession::OnCustomData(napi_env env, NapiAVSession* napiSession
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;
 #endif
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
     CHECK_AND_RETURN_RET_LOG(callback != nullptr, napi_generic_failure, "callback is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_CUSTOM_DATA, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_CUSTOM_DATA, callback);
 }
 
 napi_status NapiAVSession::OnMediaKeyEvent(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_MEDIA_KEY_SUPPORT);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_MEDIA_KEY_SUPPORT);
     SLOGI("add media key event listen ret %{public}d", static_cast<int>(ret));
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT, callback);
 }
 
 napi_status NapiAVSession::OnOutputDeviceChange(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, callback);
 }
 
 napi_status NapiAVSession::OnCommonCommand(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SEND_COMMON_COMMAND, callback);
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
+        "NapiAVSessionCallback object is nullptr");
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SEND_COMMON_COMMAND, callback);
 }
 
 napi_status NapiAVSession::OnSkipToQueueItem(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, callback);
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
+        "NapiAVSessionCallback object is nullptr");
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, callback);
 }
 
 napi_status NapiAVSession::OnAVCallAnswer(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_ANSWER);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_ANSWER);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_ANSWER, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_ANSWER, callback);
 }
 
 napi_status NapiAVSession::OnAVCallHangUp(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_HANG_UP);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_HANG_UP);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_HANG_UP, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_HANG_UP, callback);
 }
 
 napi_status NapiAVSession::OnAVCallToggleCallMute(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_TOGGLE_CALL_MUTE);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_AVCALL_TOGGLE_CALL_MUTE);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_TOGGLE_CALL_MUTE, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_AVCALL_TOGGLE_CALL_MUTE, callback);
 }
 
 napi_status NapiAVSession::OnPlayFromAssetId(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_FROM_ASSETID);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_FROM_ASSETID);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID, callback);
 }
 
 napi_status NapiAVSession::OnPlayWithAssetId(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure, "session_ is nullptr");
-    int32_t ret = napiSession->session_->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_WITH_ASSETID);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure, "session_ is nullptr");
+    int32_t ret = sessionHolder->AddSupportCommand(AVControlCommand::SESSION_CMD_PLAY_WITH_ASSETID);
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "add command failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID, callback);
+    return callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID, callback);
 }
 
 napi_status NapiAVSession::OnCastDisplayChange(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
                              "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->AddCallback(env, NapiAVSessionCallback::EVENT_DISPLAY_CHANGE, callback);
+    auto status = callbackHolder->AddCallback(env, NapiAVSessionCallback::EVENT_DISPLAY_CHANGE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "AddCallback failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
                              "NapiAVSession object is nullptr");
-    napiSession->session_->StartCastDisplayListener();
+    sessionHolder->StartCastDisplayListener();
 #else
     return napi_generic_failure;
 #endif
@@ -3146,15 +3224,17 @@ napi_status NapiAVSession::OnCastDisplayChange(napi_env env, NapiAVSession* napi
 
 napi_status NapiAVSession::OffPlay(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3162,15 +3242,17 @@ napi_status NapiAVSession::OffPlay(napi_env env, NapiAVSession* napiSession, nap
 
 napi_status NapiAVSession::OffPause(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PAUSE, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PAUSE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PAUSE)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PAUSE);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PAUSE)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PAUSE);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3178,15 +3260,17 @@ napi_status NapiAVSession::OffPause(napi_env env, NapiAVSession* napiSession, na
 
 napi_status NapiAVSession::OffStop(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_STOP, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_STOP, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_STOP)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_STOP);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_STOP)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_STOP);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3194,15 +3278,17 @@ napi_status NapiAVSession::OffStop(napi_env env, NapiAVSession* napiSession, nap
 
 napi_status NapiAVSession::OffPlayNext(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_NEXT, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_NEXT, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_NEXT)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_NEXT);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_NEXT)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_NEXT);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3210,17 +3296,17 @@ napi_status NapiAVSession::OffPlayNext(napi_env env, NapiAVSession* napiSession,
 
 napi_status NapiAVSession::OffPlayPrevious(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_PREVIOUS, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_PREVIOUS, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_PREVIOUS)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_PREVIOUS);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_PREVIOUS)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_PREVIOUS);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3228,16 +3314,17 @@ napi_status NapiAVSession::OffPlayPrevious(napi_env env, NapiAVSession* napiSess
 
 napi_status NapiAVSession::OffFastForward(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_FAST_FORWARD, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_FAST_FORWARD, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_FAST_FORWARD)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_FAST_FORWARD);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_FAST_FORWARD)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_FAST_FORWARD);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3245,15 +3332,17 @@ napi_status NapiAVSession::OffFastForward(napi_env env, NapiAVSession* napiSessi
 
 napi_status NapiAVSession::OffRewind(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_REWIND, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_REWIND, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_REWIND)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_REWIND);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_REWIND)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_REWIND);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3261,15 +3350,17 @@ napi_status NapiAVSession::OffRewind(napi_env env, NapiAVSession* napiSession, n
 
 napi_status NapiAVSession::OffSeek(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_SEEK, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_SEEK, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SEEK)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SEEK);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SEEK)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SEEK);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3277,15 +3368,17 @@ napi_status NapiAVSession::OffSeek(napi_env env, NapiAVSession* napiSession, nap
 
 napi_status NapiAVSession::OffSetSpeed(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_SET_SPEED, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_SET_SPEED, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ && napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_SPEED)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession_session is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_SPEED);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_SPEED)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession_session is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_SPEED);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3293,16 +3386,17 @@ napi_status NapiAVSession::OffSetSpeed(napi_env env, NapiAVSession* napiSession,
 
 napi_status NapiAVSession::OffSetLoopMode(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_SET_LOOP_MODE, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_SET_LOOP_MODE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_LOOP_MODE)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_LOOP_MODE);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_LOOP_MODE)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_LOOP_MODE);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3310,17 +3404,18 @@ napi_status NapiAVSession::OffSetLoopMode(napi_env env, NapiAVSession* napiSessi
 
 napi_status NapiAVSession::OffSetTargetLoopMode(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env,
+    auto status = callbackHolder->RemoveCallback(env,
         NapiAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_TARGET_LOOP_MODE);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_SET_TARGET_LOOP_MODE);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3328,16 +3423,17 @@ napi_status NapiAVSession::OffSetTargetLoopMode(napi_env env, NapiAVSession* nap
 
 napi_status NapiAVSession::OffToggleFavorite(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_TOGGLE_FAVORITE);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_TOGGLE_FAVORITE)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_TOGGLE_FAVORITE);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3345,16 +3441,17 @@ napi_status NapiAVSession::OffToggleFavorite(napi_env env, NapiAVSession* napiSe
 
 napi_status NapiAVSession::OffMediaKeyEvent(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_MEDIA_KEY_SUPPORT);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_MEDIA_KEY_EVENT)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_MEDIA_KEY_SUPPORT);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3368,73 +3465,73 @@ napi_status NapiAVSession::OffCustomData(napi_env env, NapiAVSession* napiSessio
         NapiAVSessionManager::errcode_[ERR_CAST_NOT_SUPPORTED_ON_EMULATOR]);
     return napi_generic_failure;
 #endif
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_CUSTOM_DATA, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_CUSTOM_DATA, callback);
 }
 
 napi_status NapiAVSession::OffOutputDeviceChange(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, callback);
 }
 
 napi_status NapiAVSession::OffCommonCommand(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_SEND_COMMON_COMMAND, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_SEND_COMMON_COMMAND, callback);
 }
 
 napi_status NapiAVSession::OffSkipToQueueItem(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, callback);
 }
 
 napi_status NapiAVSession::OffAVCallAnswer(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_ANSWER, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_ANSWER, callback);
 }
 
 napi_status NapiAVSession::OffAVCallHangUp(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_HANG_UP, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_HANG_UP, callback);
 }
 
 napi_status NapiAVSession::OffAVCallToggleCallMute(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    CHECK_AND_RETURN_RET_LOG(GetCallbackHolder(napiSession, callbackHolder), napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    return napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_TOGGLE_CALL_MUTE, callback);
+    return callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_AVCALL_TOGGLE_CALL_MUTE, callback);
 }
 
 napi_status NapiAVSession::OffPlayFromAssetId(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-
-    if (napiSession->callback_ &&
-        napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_FROM_ASSETID);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_FROM_ASSETID)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_FROM_ASSETID);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3442,16 +3539,17 @@ napi_status NapiAVSession::OffPlayFromAssetId(napi_env env, NapiAVSession* napiS
 
 napi_status NapiAVSession::OffPlayWithAssetId(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
         "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID, callback);
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-
-    if (napiSession->callback_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID)) {
-        CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                                 "NapiAVSession object is nullptr");
-        int32_t ret = napiSession->session_->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_WITH_ASSETID);
+    if (callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_PLAY_WITH_ASSETID)) {
+        CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+            "NapiAVSession object is nullptr");
+        int32_t ret = sessionHolder->DeleteSupportCommand(AVControlCommand::SESSION_CMD_PLAY_WITH_ASSETID);
         CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, napi_generic_failure, "delete cmd failed");
     }
     return napi_ok;
@@ -3460,14 +3558,16 @@ napi_status NapiAVSession::OffPlayWithAssetId(napi_env env, NapiAVSession* napiS
 napi_status NapiAVSession::OffCastDisplayChange(napi_env env, NapiAVSession* napiSession, napi_value callback)
 {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    CHECK_AND_RETURN_RET_LOG(napiSession != nullptr, napi_generic_failure, "input param is nullptr");
-    CHECK_AND_RETURN_RET_LOG(napiSession->callback_ != nullptr, napi_generic_failure,
-                             "NapiAVSessionCallback object is nullptr");
-    auto status = napiSession->callback_->RemoveCallback(env, NapiAVSessionCallback::EVENT_DISPLAY_CHANGE, callback);
+    std::shared_ptr<AVSession> sessionHolder;
+    std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+    GetSessionAndCallbackHolder(napiSession, sessionHolder, callbackHolder);
+    CHECK_AND_RETURN_RET_LOG(callbackHolder != nullptr, napi_generic_failure,
+        "NapiAVSessionCallback object is nullptr");
+    auto status = callbackHolder->RemoveCallback(env, NapiAVSessionCallback::EVENT_DISPLAY_CHANGE, callback);
     CHECK_AND_RETURN_RET_LOG(status == napi_ok, status, "RemoveCallback failed");
-    CHECK_AND_RETURN_RET_LOG(napiSession->session_ != nullptr, napi_generic_failure,
-                             "NapiAVSession object is nullptr");
-    napiSession->session_->StopCastDisplayListener();
+    CHECK_AND_RETURN_RET_LOG(sessionHolder != nullptr, napi_generic_failure,
+        "NapiAVSession object is nullptr");
+    sessionHolder->StopCastDisplayListener();
 #else
     return napi_generic_failure;
 #endif
