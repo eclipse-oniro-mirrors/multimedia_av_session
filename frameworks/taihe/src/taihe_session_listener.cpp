@@ -54,16 +54,22 @@ void TaiheSessionListener::HandleEvent(int32_t event, TaiheFuncExecute execute)
     SLOGI("handle event for %{public}d", event);
     CHECK_RETURN_VOID(asyncCallback_ != nullptr, "asyncCallback_ is nullptr");
 
+    std::weak_ptr<TaiheSessionListener> weakThis = shared_from_this();
     for (auto callbackEntry = callbacks_[event].begin(); callbackEntry != callbacks_[event].end(); ++callbackEntry) {
         asyncCallback_->CallWithFunc(*callbackEntry, isValid_,
-            [this, callbackEntry, event]() {
-                std::lock_guard<std::mutex> lockGuard(lock_);
-                if (callbacks_[event].empty()) {
+            [weakThis, callbackEntry, event]() {
+                auto self = weakThis.lock();
+                if (self == nullptr) {
+                    SLOGE("checkCallbackValid: TaiheSessionListener is destroyed for event %{public}d", event);
+                    return false;
+                }
+                std::lock_guard<std::mutex> lockGuard(self->lock_);
+                if (self->callbacks_[event].empty()) {
                     SLOGE("checkCallbackValid with empty list for event %{public}d", event);
                     return false;
                 }
                 bool hasFunc = false;
-                for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+                for (auto it = self->callbacks_[event].begin(); it != self->callbacks_[event].end(); ++it) {
                     hasFunc = (callbackEntry == it ? true : hasFunc);
                 }
                 SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);

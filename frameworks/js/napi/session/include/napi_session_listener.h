@@ -26,7 +26,8 @@
 #include "napi_async_callback.h"
 
 namespace OHOS::AVSession {
-class NapiSessionListener : public SessionListener {
+class NapiSessionListener : public SessionListener,
+    public std::enable_shared_from_this<NapiSessionListener> {
 public:
     enum {
         EVENT_SESSION_CREATED,
