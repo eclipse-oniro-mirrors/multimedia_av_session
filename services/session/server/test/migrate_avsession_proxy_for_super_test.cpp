@@ -39,6 +39,10 @@ using namespace OHOS::AVSession;
 
 static OHOS::sptr<AVSessionService> g_avSessionService {nullptr};
 static std::shared_ptr<MigrateAVSessionProxy> g_migrateAVSessionProxyForSuper {nullptr};
+static const int64_t TEST_ELAPSED_TIME = 1000;
+static const int64_t TEST_UPDATE_TIME = 2000;
+static const int64_t TEST_BUFFERED_TIME = 5000;
+static const int64_t TEST_PLAYBACK_ACTIONS = 1911;
 
 class MigrateAVSessionProxyForSuperTest : public testing::Test {
 public:
@@ -3038,4 +3042,114 @@ static HWTEST_F(MigrateAVSessionProxyForSuperTest, DualFrameProcessBundleIconFal
 
     cJSON_Delete(jsonValue);
     g_migrateAVSessionProxyForSuper->isDualFrameMode_ = false;
+}
+
+static void WritePlaybackStateHeader(OHOS::Parcel& parcel, int64_t activeItemId)
+{
+    parcel.WriteInt32(MEDIA_SESSION_PLAYBACK_STATE_PLAY);
+    parcel.WriteInt64(TEST_ELAPSED_TIME);
+    parcel.WriteFloat(1.0f);
+    parcel.WriteInt64(TEST_UPDATE_TIME);
+    parcel.WriteInt64(TEST_BUFFERED_TIME);
+    parcel.WriteInt64(TEST_PLAYBACK_ACTIONS);
+    parcel.WriteInt32(-1);
+    parcel.WriteInt64(activeItemId);
+}
+
+static int32_t ParseDualPhonePlaybackState(OHOS::Parcel& parcel, AVPlaybackState& playbackState)
+{
+    return g_migrateAVSessionProxyForSuper->ParsePlaybackStateFromParcelDualFrame(parcel, playbackState);
+}
+
+/**
+ * @tc.name: ParsePlaybackStateFromParcelSingleFrame001
+ * @tc.desc: Test parsing 4-byte CString playback state from single-framework phone
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelSingleFrame001, TestSize.Level0)
+{
+    OHOS::Parcel parcel;
+    WritePlaybackStateHeader(parcel, 9);
+    parcel.WriteInt32(1);
+    parcel.WriteCString("");
+    parcel.WriteInt32(-1);
+    parcel.WriteBool(true);
+    parcel.WriteInt32(3);
+    parcel.RewindRead(0);
+
+    AVPlaybackState playbackState;
+    int32_t ret = g_migrateAVSessionProxyForSuper->ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+    EXPECT_EQ(playbackState.GetState(), AVPlaybackState::PLAYBACK_STATE_PLAY);
+    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, TEST_ELAPSED_TIME);
+    EXPECT_DOUBLE_EQ(playbackState.GetSpeed(), 1.0);
+    EXPECT_EQ(playbackState.GetActiveItemId(), 9);
+    EXPECT_TRUE(playbackState.GetFavorite());
+    EXPECT_EQ(playbackState.GetLoopMode(), 3);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
+}
+
+/**
+ * @tc.name: ParsePlaybackStateFromParcelDualFrameEmpty001
+ * @tc.desc: Test parsing empty String8 playback state from dual-framework phone
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelDualFrameEmpty001, TestSize.Level0)
+{
+    OHOS::Parcel parcel;
+    WritePlaybackStateHeader(parcel, 11);
+    parcel.WriteInt32(1);
+    parcel.WriteString("");
+    parcel.WriteInt32(-1);
+    parcel.RewindRead(0);
+
+    AVPlaybackState playbackState;
+    int32_t ret = ParseDualPhonePlaybackState(parcel, playbackState);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+    EXPECT_EQ(playbackState.GetState(), AVPlaybackState::PLAYBACK_STATE_PLAY);
+    EXPECT_EQ(playbackState.GetPosition().elapsedTime_, TEST_ELAPSED_TIME);
+    EXPECT_EQ(playbackState.GetActiveItemId(), 11);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
+}
+
+/**
+ * @tc.name: ParsePlaybackStateFromParcelDualFrameNull001
+ * @tc.desc: Test parsing null String8 playback state from dual-framework phone
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelDualFrameNull001, TestSize.Level0)
+{
+    OHOS::Parcel parcel;
+    WritePlaybackStateHeader(parcel, 12);
+    parcel.WriteInt32(1);
+    parcel.WriteInt32(-1);
+    parcel.WriteInt32(-1);
+    parcel.RewindRead(0);
+
+    AVPlaybackState playbackState;
+    int32_t ret = ParseDualPhonePlaybackState(parcel, playbackState);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+    EXPECT_EQ(playbackState.GetActiveItemId(), 12);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
+}
+
+/**
+ * @tc.name: ParsePlaybackStateFromParcelDualFrameNonEmpty001
+ * @tc.desc: Test parsing non-empty String8 playback state from dual-framework phone
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionProxyForSuperTest, ParsePlaybackStateFromParcelDualFrameNonEmpty001, TestSize.Level0)
+{
+    OHOS::Parcel parcel;
+    WritePlaybackStateHeader(parcel, 13);
+    parcel.WriteInt32(1);
+    parcel.WriteString("err");
+    parcel.WriteInt32(-1);
+    parcel.RewindRead(0);
+
+    AVPlaybackState playbackState;
+    int32_t ret = ParseDualPhonePlaybackState(parcel, playbackState);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+    EXPECT_EQ(playbackState.GetActiveItemId(), 13);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
 }

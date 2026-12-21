@@ -156,6 +156,7 @@ void MigrateAVSessionProxy::ReleaseAllSessionsForSuper()
         controllerStackForMigrateIn_.clear();
         orderedSessionRefreshList_.clear();
         sessionRefreshList_.clear();
+        dualFrameCleanedSessionIds_.clear();
     }
     for (const auto& sessionId : sessionIdsToRemove) {
         RemoveMigrateFromStack(sessionId);
@@ -257,6 +258,7 @@ void MigrateAVSessionProxy::RemoveStaleSessionsForSuper()
                     controllersToRelease.push_back(ctrlIt->second);
                     controllerStackForMigrateIn_.erase(ctrlIt);
                 }
+                dualFrameCleanedSessionIds_.erase(it->first);
                 it = sessionStackForMigrateIn_.erase(it);
             } else {
                 ++it;
@@ -300,10 +302,14 @@ int32_t MigrateAVSessionProxy::ProcessControllerListForSuper(cJSON* jsonValue)
             retForProcessMeta, retForProcessState, retForProcessCmd);
     }
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
+    for (const auto& sessionId : sessionRefreshList_) {
+        dualFrameCleanedSessionIds_.erase(sessionId);
+    }
     for (auto it = sessionStackForMigrateIn_.begin(); it != sessionStackForMigrateIn_.end(); ++it) {
         if (std::find(sessionRefreshList_.begin(), sessionRefreshList_.end(), it->first) == sessionRefreshList_.end()) {
             SLOGI("clear session:%{public}s", SoftbusSessionUtils::AnonymizeDeviceId(it->first).c_str());
             CleanMetadataForMigrateSession(it->second);
+            dualFrameCleanedSessionIds_.insert(it->first);
         }
     }
 
@@ -339,6 +345,13 @@ int32_t MigrateAVSessionProxy::ProcessControllerForSuper(cJSON* jsonValue)
 {
     int mediaInfoNum = SoftbusSessionUtils::GetIntFromJson(jsonValue, MEDIA_INFO);
     CHECK_AND_RETURN_RET_LOG(mediaInfoNum > 0, AVSESSION_ERROR, "error mediainfo:%{public}d", mediaInfoNum);
+    {
+        std::lock_guard lockGuard(migrateProxySessionIdLock_);
+        std::string sessionId = SoftbusSessionUtils::GetStringFromJson(jsonValue, PLAYER_ID);
+        CHECK_AND_RETURN_RET_LOG(dualFrameCleanedSessionIds_.find(sessionId) == dualFrameCleanedSessionIds_.end(),
+            AVSESSION_SUCCESS, "dual-frame session removed by controller list, drop sync:%{public}s",
+            SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str());
+    }
     int32_t ret = 0;
     switch (mediaInfoNum) {
         case SYNC_CONTROLLER_CALLBACK_ON_METADATA_CHANNGED:
@@ -379,6 +392,7 @@ void MigrateAVSessionProxy::RemoveOldSessionByBundleNameForSuper(const std::stri
     }
     orderedSessionRefreshList_.erase(std::remove(orderedSessionRefreshList_.begin(),
         orderedSessionRefreshList_.end(), oldIt->first), orderedSessionRefreshList_.end());
+    dualFrameCleanedSessionIds_.erase(oldIt->first);
     sessionStackForMigrateIn_.erase(oldIt);
 }
 
@@ -419,6 +433,7 @@ int32_t MigrateAVSessionProxy::ProcessSessionInfoForSuper(cJSON* jsonValue, bool
     sessionItem->RegisterAVSessionCallback(callback);
     sessionStackForMigrateIn_[sessionId] = sessionItem;
     AddMigrateSessionToStack(sessionItem);
+    dualFrameCleanedSessionIds_.erase(sessionId);
     SLOGI("ProcessSessionInfoForSuper:%{public}s done userId:%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str(), userId_);
     CHECK_AND_RETURN_RET_LOG(ProcessControllerInfoForSuper(jsonValue) == AVSESSION_SUCCESS,
@@ -738,6 +753,13 @@ int32_t MigrateAVSessionProxy::ConvertStateFromDoubleToSingle(int32_t state)
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState)
 {
+    return isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
+        ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
+}
+
+int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelSingleFrame(
+    Parcel& parcel, AVPlaybackState& playbackState)
+{
     playbackState.SetState(ConvertStateFromDoubleToSingle(parcel.ReadInt32()));
     AVPlaybackState::Position position;
     position.elapsedTime_ = parcel.ReadInt64();
@@ -748,16 +770,37 @@ int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPl
     parcel.ReadInt64(); // Field 6: actions
     parcel.ReadInt32(); // Field 7: mCustomActions (writeTypedList): -1=null, 0=empty
     playbackState.SetActiveItemId(parcel.ReadInt64()); // Field 8: mActiveItemId
-    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel): 0=null, 1=String
-    if (errorType == 1 && !isDualFrameMode_) {
+    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel)
+    if (errorType == 1) {
         parcel.ReadCString();
     }
-    // Dual-frame: mErrorMessage is always null, skip is not needed.
     parcel.ReadInt32(); // Field 10: mExtras (writeBundle): -1=null
-    if (!isDualFrameMode_) {
-        playbackState.SetFavorite(parcel.ReadBool());
-        playbackState.SetLoopMode(parcel.ReadInt32());
+    playbackState.SetFavorite(parcel.ReadBool());
+    playbackState.SetLoopMode(parcel.ReadInt32());
+    return AVSESSION_SUCCESS;
+}
+
+int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelDualFrame(
+    Parcel& parcel, AVPlaybackState& playbackState)
+{
+    playbackState.SetState(ConvertStateFromDoubleToSingle(parcel.ReadInt32()));
+    AVPlaybackState::Position position;
+    position.elapsedTime_ = parcel.ReadInt64();
+    playbackState.SetSpeed(parcel.ReadFloat());
+    position.updateTime_ = parcel.ReadInt64();
+    playbackState.SetPosition(position);
+    playbackState.SetBufferedTime(parcel.ReadInt64());
+    parcel.ReadInt64(); // Field 6: actions
+    parcel.ReadInt32(); // Field 7: mCustomActions (writeTypedList): -1=null, 0=empty
+    playbackState.SetActiveItemId(parcel.ReadInt64()); // Field 8: mActiveItemId
+    int32_t errorType = parcel.ReadInt32(); // Field 9: mErrorMessage (TextUtils.writeToParcel)
+    if (errorType == 1) {
+        int32_t strLen = parcel.ReadInt32();
+        if (strLen >= 0) {
+            parcel.ReadUnpadBuffer(static_cast<size_t>(strLen) + 1);
+        }
     }
+    parcel.ReadInt32(); // Field 10: mExtras (writeBundle): -1=null
     return AVSESSION_SUCCESS;
 }
 

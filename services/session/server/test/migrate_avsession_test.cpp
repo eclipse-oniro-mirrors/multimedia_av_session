@@ -23,6 +23,8 @@
 #include "token_setproc.h"
 #include "avmeta_data.h"
 #include "avplayback_state.h"
+#include "base64_utils.h"
+#include "parcel.h"
 #include "avsession_errors.h"
 #include "avsession_item.h"
 #include "avsession_log.h"
@@ -46,6 +48,9 @@ static const int64_t TEST_DURATION = 40000;
 static const double TEST_SPEED = 1.5;
 static const int64_t TEST_BUFFERED_TIME = 60000;
 static const int32_t TEST_LOOG_MODE = 2;
+static const int64_t TEST_ELAPSED_TIME = 80000;
+static const int64_t TEST_ACTIVE_ITEM_ID = 7;
+static const int64_t TEST_PLAYBACK_ACTIONS = 1911;
 static std::shared_ptr<MigrateAVSessionServer> server_;
 static AVSessionService *avservice_ ;
 
@@ -992,5 +997,85 @@ static HWTEST_F(MigrateAVSessionTest, OnMetaDataChangeAfterTopChanged001, TestSi
     server_->topSessionId_ = descriptor.sessionId_;
     avsession_->Destroy();
     SLOGI("OnMetaDataChangeAfterTopChanged001 end");
+}
+
+static std::vector<uint8_t> BuildEncodedPlaybackStateBytes(bool isSinkHarmonyOsNext)
+{
+    AVPlaybackState playbackState;
+    playbackState.SetState(AVPlaybackState::PLAYBACK_STATE_PLAY);
+    playbackState.SetPosition({ TEST_ELAPSED_TIME, 0 });
+    playbackState.SetSpeed(TEST_SPEED);
+    playbackState.SetBufferedTime(TEST_BUFFERED_TIME);
+    playbackState.SetActiveItemId(TEST_ACTIVE_ITEM_ID);
+    playbackState.SetFavorite(true);
+    playbackState.SetLoopMode(TEST_LOOG_MODE);
+    std::string encoded = isSinkHarmonyOsNext ?
+        server_->RebuildPlayStateSingleFrame(playbackState) :
+        server_->RebuildPlayStateDualFrame(playbackState);
+    return Base64Utils::Base64Decode(encoded);
+}
+
+static void ReadRebuildPlayStateHeader(OHOS::Parcel& parcel)
+{
+    EXPECT_EQ(parcel.ReadInt32(), MEDIA_SESSION_PLAYBACK_STATE_PLAY);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_ELAPSED_TIME);
+    EXPECT_FLOAT_EQ(parcel.ReadFloat(), TEST_SPEED);
+    EXPECT_EQ(parcel.ReadInt64(), 0);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_BUFFERED_TIME);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_PLAYBACK_ACTIONS);
+    EXPECT_EQ(parcel.ReadInt32(), -1);
+    EXPECT_EQ(parcel.ReadInt64(), TEST_ACTIVE_ITEM_ID);
+    EXPECT_EQ(parcel.ReadInt32(), 1);
+}
+
+/**
+ * @tc.name: RebuildPlayStateSingleFrame001
+ * @tc.desc: Test single-frame RebuildPlayState writes CString and extensions
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionTest, RebuildPlayStateSingleFrame001, TestSize.Level0)
+{
+    SLOGI("RebuildPlayStateSingleFrame001 begin");
+    std::vector<uint8_t> data = BuildEncodedPlaybackStateBytes(true);
+    ASSERT_FALSE(data.empty());
+    OHOS::Parcel parcel;
+    ASSERT_TRUE(parcel.WriteBuffer(data.data(), data.size()));
+    parcel.RewindRead(0);
+
+    ReadRebuildPlayStateHeader(parcel);
+    const char* errorMessage = parcel.ReadCString();
+    ASSERT_NE(errorMessage, nullptr);
+    EXPECT_EQ(std::string(errorMessage), "");
+    EXPECT_EQ(parcel.ReadInt32(), -1);
+    EXPECT_TRUE(parcel.ReadBool());
+    EXPECT_EQ(parcel.ReadInt32(), TEST_LOOG_MODE);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
+    SLOGI("RebuildPlayStateSingleFrame001 end");
+}
+
+/**
+ * @tc.name: RebuildPlayStateDualFrame001
+ * @tc.desc: Test dual-frame RebuildPlayState writes 8-byte String8
+ * @tc.type: FUNC
+ */
+static HWTEST_F(MigrateAVSessionTest, RebuildPlayStateDualFrame001, TestSize.Level0)
+{
+    SLOGI("RebuildPlayStateDualFrame001 begin");
+    std::vector<uint8_t> data = BuildEncodedPlaybackStateBytes(false);
+    ASSERT_FALSE(data.empty());
+    OHOS::Parcel parcel;
+    ASSERT_TRUE(parcel.WriteBuffer(data.data(), data.size()));
+    parcel.RewindRead(0);
+
+    ReadRebuildPlayStateHeader(parcel);
+    EXPECT_EQ(parcel.ReadInt32(), 0);
+    const uint8_t* errorString = parcel.ReadBuffer(4);
+    ASSERT_NE(errorString, nullptr);
+    for (int i = 0; i < 4; i++) {
+        EXPECT_EQ(errorString[i], 0);
+    }
+    EXPECT_EQ(parcel.ReadInt32(), -1);
+    EXPECT_EQ(parcel.GetReadPosition(), parcel.GetDataSize());
+    SLOGI("RebuildPlayStateDualFrame001 end");
 }
 

@@ -1022,9 +1022,10 @@ cJSON* MigrateAVSessionServer::ConvertControllerToJson(sptr<AVControllerItem> av
 
     AVPlaybackState state;
     if (AVSESSION_SUCCESS == avcontroller->GetAVPlaybackState(state)) {
-        if (!SoftbusSessionUtils::AddStringToJson(metadata, PLAYBACK_STATE, RebuildPlayState(state))) {
+        std::string playbackState = RebuildPlayState(state);
+        if (!SoftbusSessionUtils::AddStringToJson(metadata, PLAYBACK_STATE, playbackState)) {
             SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
-                PLAYBACK_STATE, RebuildPlayState(state).c_str());
+                PLAYBACK_STATE, playbackState.c_str());
             cJSON_Delete(metadata);
             return nullptr;
         }
@@ -1097,6 +1098,12 @@ int32_t MigrateAVSessionServer::ConvertStateFromSingleToDouble(int32_t state)
 
 std::string MigrateAVSessionServer::RebuildPlayState(const AVPlaybackState &playbackState)
 {
+    return isSinkHarmonyOsNext_ ? RebuildPlayStateSingleFrame(playbackState) :
+        RebuildPlayStateDualFrame(playbackState);
+}
+
+std::string MigrateAVSessionServer::RebuildPlayStateSingleFrame(const AVPlaybackState &playbackState)
+{
     int64_t actions = 1911;
     Parcel parcel;
     bool writeOk = parcel.WriteInt32(ConvertStateFromSingleToDouble(playbackState.GetState()))
@@ -1109,25 +1116,50 @@ std::string MigrateAVSessionServer::RebuildPlayState(const AVPlaybackState &play
         && parcel.WriteInt64(playbackState.GetActiveItemId())
         && parcel.WriteInt32(1)
         && parcel.WriteCString("")
-        && parcel.WriteInt32(-1);
-    if (writeOk && isSinkHarmonyOsNext_) {
-        writeOk = parcel.WriteBool(playbackState.GetFavorite())
-            && parcel.WriteInt32(playbackState.GetLoopMode());
-    }
+        && parcel.WriteInt32(-1)
+        && parcel.WriteBool(playbackState.GetFavorite())
+        && parcel.WriteInt32(playbackState.GetLoopMode());
     if (!writeOk) {
-        SLOGE("RebuildPlayState: parcel write failed");
+        SLOGE("RebuildPlayStateSingleFrame: parcel write failed");
         return "";
     }
-
     uint8_t* pointer = reinterpret_cast<uint8_t*>(parcel.GetData());
     if (pointer == nullptr) {
-        SLOGE("RebuildPlayState: GetData returns nullptr");
+        SLOGE("RebuildPlayStateSingleFrame: GetData returns nullptr");
         return "";
     }
     size_t len = parcel.GetDataSize();
     std::vector<uint8_t> vec(pointer, pointer + len);
-    std::string str = Base64Utils::Base64Encode(vec);
-    return str;
+    return Base64Utils::Base64Encode(vec);
+}
+
+std::string MigrateAVSessionServer::RebuildPlayStateDualFrame(const AVPlaybackState &playbackState)
+{
+    int64_t actions = 1911;
+    Parcel parcel;
+    bool writeOk = parcel.WriteInt32(ConvertStateFromSingleToDouble(playbackState.GetState()))
+        && parcel.WriteInt64(playbackState.GetPosition().elapsedTime_)
+        && parcel.WriteFloat(playbackState.GetSpeed())
+        && parcel.WriteInt64(playbackState.GetPosition().updateTime_)
+        && parcel.WriteInt64(playbackState.GetBufferedTime())
+        && parcel.WriteInt64(actions)
+        && parcel.WriteInt32(-1)
+        && parcel.WriteInt64(playbackState.GetActiveItemId())
+        && parcel.WriteInt32(1)
+        && parcel.WriteString("")
+        && parcel.WriteInt32(-1);
+    if (!writeOk) {
+        SLOGE("RebuildPlayStateDualFrame: parcel write failed");
+        return "";
+    }
+    uint8_t* pointer = reinterpret_cast<uint8_t*>(parcel.GetData());
+    if (pointer == nullptr) {
+        SLOGE("RebuildPlayStateDualFrame: GetData returns nullptr");
+        return "";
+    }
+    size_t len = parcel.GetDataSize();
+    std::vector<uint8_t> vec(pointer, pointer + len);
+    return Base64Utils::Base64Encode(vec);
 }
 
 cJSON* MigrateAVSessionServer::ConvertMetadataToJson(const AVMetaData &metadata)
@@ -1438,9 +1470,10 @@ void MigrateAVSessionServer::OnPlaybackStateChanged(const std::string &playerId,
         cJSON_Delete(value);
         return;
     }
-    if (!SoftbusSessionUtils::AddStringToJson(value, CALLBACK_INFO, RebuildPlayState(state))) {
+    std::string playbackState = RebuildPlayState(state);
+    if (!SoftbusSessionUtils::AddStringToJson(value, CALLBACK_INFO, playbackState)) {
         SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
-            CALLBACK_INFO, RebuildPlayState(state).c_str());
+            CALLBACK_INFO, playbackState.c_str());
         cJSON_Delete(value);
         return;
     }
