@@ -398,10 +398,10 @@ void AVSessionItem::UpdateRecommendInfo(bool needRecommend)
         extra = extras_;
     }
     SLOGI("assetChange:%{public}d AddFront:%{public}d supportCast:%{public}d filter:%{public}d duration:%{public}d",
-        isRecommendMediaChange_, isFirstAddToFront_, IsAppSupportCast(), meta.GetFilter(),
+        isRecommendMediaChange_, isFirstAddToFront_.load(), IsAppSupportCast(), meta.GetFilter(),
         static_cast<int>(meta.GetDuration()));
     if (needRecommend) {
-        if (isRecommendMediaChange_ && !isFirstAddToFront_ && IsAppSupportCast() && meta.GetDuration() != 0) {
+        if (isRecommendMediaChange_ && !isFirstAddToFront_.load() && IsAppSupportCast() && meta.GetDuration() != 0) {
             isRecommendMediaChange_ = false;
             isRecommend_ = true;
             AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), GetSessionId(),
@@ -435,7 +435,7 @@ void AVSessionItem::HandleFrontSession()
         SLOGI("bundle=%{public}s MetaEmpty=%{public}d CastMetaEmpty=%{public}d Cmd=%{public}d "
             "castCmd=%{public}d first%{public}d",
             GetBundleName().c_str(), isMetaEmpty, isCastMetaEmpty, static_cast<int32_t>(supportedCmd_.size()),
-            static_cast<int32_t>(supportedCastCmds_.size()), isFirstAddToFront_);
+            static_cast<int32_t>(supportedCastCmds_.size()), isFirstAddToFront_.load());
     }
     bool needRemoveNtfInMirror = false;
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
@@ -446,20 +446,24 @@ void AVSessionItem::HandleFrontSession()
 #endif
     if ((isMetaEmpty && isCastMetaEmpty) ||
         (isSupportedCmdEmpty && isSupportedCastCmdsEmpty) || needRemoveNtfInMirror) {
-        if (!isFirstAddToFront_ && serviceCallbackForUpdateSession_) {
-            serviceCallbackForUpdateSession_(GetSessionId(), false, GetUserId());
-            isFirstAddToFront_ = true;
+        if (serviceCallbackForUpdateSession_) {
+            bool expected = false;
+            if (isFirstAddToFront_.compare_exchange_strong(expected, true)) {
+                serviceCallbackForUpdateSession_(GetSessionId(), false, GetUserId());
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-            UpdateRecommendInfo(false);
+                UpdateRecommendInfo(false);
 #endif
+            }
         }
     } else {
-        if (isFirstAddToFront_ && serviceCallbackForUpdateSession_) {
-            serviceCallbackForUpdateSession_(GetSessionId(), true, GetUserId());
-            isFirstAddToFront_ = false;
+        if (serviceCallbackForUpdateSession_) {
+            bool expected = true;
+            if (isFirstAddToFront_.compare_exchange_strong(expected, false)) {
+                serviceCallbackForUpdateSession_(GetSessionId(), true, GetUserId());
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-            UpdateRecommendInfo(true);
+                UpdateRecommendInfo(true);
 #endif
+            }
         }
     }
 }
@@ -1295,7 +1299,7 @@ int32_t AVSessionItem::SetExtras(const AAFwk::WantParams& extras)
             SetExtrasInner(list);
         }
     }
-    if (isRecommendMediaChange_ && !isFirstAddToFront_ && IsAppSupportCast() &&
+    if (isRecommendMediaChange_ && !isFirstAddToFront_.load() && IsAppSupportCast() &&
         GetMetaDataWithoutImg().GetDuration() != 0) {
         isRecommendMediaChange_ = false;
         isRecommend_ = true;

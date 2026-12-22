@@ -630,6 +630,13 @@ int32_t MigrateAVSessionProxy::ProcessPlaybackStateForSuper(cJSON* jsonValue)
 int32_t MigrateAVSessionProxy::SendControlCommandMsgForSuper(int32_t commandCode, const std::string& sessionId,
     std::string commandArgsStr)
 {
+    std::string deviceId;
+    {
+        std::lock_guard deviceIdLockGuard(migrateProxyDeviceIdLock_);
+        deviceId = deviceId_;
+    }
+    CHECK_AND_RETURN_RET_LOG(!deviceId.empty(), AVSESSION_ERROR,
+        "SendControlCommandMsgForSuper deviceId is empty");
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
     CHECK_AND_RETURN_RET_LOG(
         !sessionId.empty() && sessionStackForMigrateIn_.find(sessionId) != sessionStackForMigrateIn_.end(),
@@ -657,7 +664,7 @@ int32_t MigrateAVSessionProxy::SendControlCommandMsgForSuper(int32_t commandCode
     std::string msg = std::string({mMode_, SYNC_COMMAND});
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
     cJSON_Delete(controlMsg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(deviceId, msg);
     return AVSESSION_SUCCESS;
 }
 

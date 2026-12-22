@@ -125,11 +125,26 @@ bool BundleStatusAdapter::SubscribeBundleStatusEvent(const std::string bundleNam
 {
     SLOGI("Bundle status adapter subscribe bundle status event, bundleName=%{public}s, userId=%{public}d.",
         bundleName.c_str(), userId);
+    sptr<AppExecFwk::IBundleMgr> proxy;
+    {
+        std::lock_guard bundleMgrProxyLockGuard(bundleMgrProxyLock_);
+        if (bundleMgrProxy == nullptr) {
+            SLOGE("SubscribeBundleStatusEvent with proxy null!");
+            Init();
+            if (bundleMgrProxy == nullptr) {
+                SLOGE("SubscribeBundleStatusEvent with proxy null after init!");
+                return false;
+            }
+        }
+        proxy = bundleMgrProxy;
+    }
+    auto key = std::make_pair(bundleName, userId);
     {
         std::lock_guard LockGuard(listenerLock_);
-        auto bundleStatusListener = bundleStatusListeners_.find(std::make_pair(bundleName, userId));
+        auto bundleStatusListener = bundleStatusListeners_.find(key);
         CHECK_AND_RETURN_RET_LOG(bundleStatusListener == bundleStatusListeners_.end(), false,
             "bundle status has already register");
+        bundleStatusListeners_.insert(std::make_pair(key, nullptr));
     }
     auto bundleStatusCallback = [this](std::string bundleName, int32_t userId) {
         NotifyBundleRemoved(bundleName, userId);
@@ -138,28 +153,23 @@ bool BundleStatusAdapter::SubscribeBundleStatusEvent(const std::string bundleNam
             new(std::nothrow) BundleStatusCallbackImpl(bundleStatusCallback, userId);
     if (bundleStatusCallbackImpl == nullptr) {
         SLOGE("no memory");
+        std::lock_guard LockGuard(listenerLock_);
+        bundleStatusListeners_.erase(key);
         return false;
-    }
-    std::lock_guard bundleMgrProxyLockGuard(bundleMgrProxyLock_);
-    bool isProxyNull = false;
-    isProxyNull = (bundleMgrProxy == nullptr);
-    if (isProxyNull) {
-        SLOGE("SubscribeBundleStatusEvent with proxy null!");
-        Init();
-        if (bundleMgrProxy == nullptr) {
-            SLOGE("SubscribeBundleStatusEvent with proxy null after init!");
-            return false;
-        }
     }
     bundleStatusCallbackImpl->SetBundleName(bundleName);
     bundleStatusCallbackImpl->SetUserId(userId);
-    if (bundleMgrProxy->RegisterBundleStatusCallback(bundleStatusCallbackImpl)) {
+    bool registered = proxy->RegisterBundleStatusCallback(bundleStatusCallbackImpl);
+    {
         std::lock_guard LockGuard(listenerLock_);
-        bundleStatusListeners_.insert(std::make_pair(std::make_pair(bundleName, userId), callback));
-        return true;
-    } else {
-        SLOGE("Register bundle status callback failed, bundleName=%{public}s", bundleName.c_str());
-        return false;
+        if (registered) {
+            bundleStatusListeners_[key] = callback;
+            return true;
+        } else {
+            bundleStatusListeners_.erase(key);
+            SLOGE("Register bundle status callback failed, bundleName=%{public}s", bundleName.c_str());
+            return false;
+        }
     }
 }
 
@@ -182,6 +192,10 @@ void BundleStatusAdapter::NotifyBundleRemoved(const std::string bundleName, cons
     std::lock_guard LockGuard(listenerLock_);
     auto bundleStatusListener = bundleStatusListeners_.find(std::make_pair(bundleName, userId));
     if (bundleStatusListener == bundleStatusListeners_.end()) {
+        return;
+    }
+    if (bundleStatusListener->second == nullptr) {
+        SLOGI("NotifyBundleRemoved but callback is being registered, skip, bundleName=%{public}s", bundleName.c_str());
         return;
     }
     bundleStatusListener->second(bundleName, userId);
