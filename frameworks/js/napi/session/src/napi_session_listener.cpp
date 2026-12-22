@@ -45,17 +45,23 @@ void NapiSessionListener::HandleEvent(int32_t event, std::string callBackName, c
         return;
     }
 
+    std::weak_ptr<NapiSessionListener> weakThis = shared_from_this();
     for (auto ref = callbacks_[event].begin(); ref != callbacks_[event].end(); ++ref) {
         SLOGI("callEvent:%{public}d", event);
         asyncCallback_->CallWithFunc(*ref, isValid_,
-            [this, ref, event]() {
-                std::lock_guard<std::mutex> lockGuard(lock_);
-                if (callbacks_[event].empty()) {
+            [weakThis, ref, event]() {
+                auto self = weakThis.lock();
+                if (self == nullptr) {
+                    SLOGE("checkCallbackValid: NapiSessionListener is destroyed for event %{public}d", event);
+                    return false;
+                }
+                std::lock_guard<std::mutex> lockGuard(self->lock_);
+                if (self->callbacks_[event].empty()) {
                     SLOGE("checkCallbackValid with empty list for event %{public}d", event);
                     return false;
                 }
                 bool hasFunc = false;
-                for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+                for (auto it = self->callbacks_[event].begin(); it != self->callbacks_[event].end(); ++it) {
                     hasFunc = (ref == it ? true : hasFunc);
                 }
                 SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
@@ -77,17 +83,23 @@ void NapiSessionListener::HandleEvent(int32_t event, std::string callBackName, c
         SLOGE("managerNotRegister:%{public}d", event);
         return;
     }
+    std::weak_ptr<NapiSessionListener> weakThis = shared_from_this();
     for (auto ref = callbacks_[event].begin(); ref != callbacks_[event].end(); ++ref) {
         SLOGI("callEventCheck:%{public}d", event);
         asyncCallback_->CallWithFunc(*ref, isValid_,
-            [this, ref, event]() {
-                std::lock_guard<std::mutex> lockGuard(lock_);
-                if (callbacks_[event].empty()) {
+            [weakThis, ref, event]() {
+                auto self = weakThis.lock();
+                if (self == nullptr) {
+                    SLOGE("checkCallbackValid: NapiSessionListener is destroyed for event %{public}d", event);
+                    return false;
+                }
+                std::lock_guard<std::mutex> lockGuard(self->lock_);
+                if (self->callbacks_[event].empty()) {
                     SLOGE("checkCallbackValid with empty list for event %{public}d", event);
                     return false;
                 }
                 bool hasFunc = false;
-                for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+                for (auto it = self->callbacks_[event].begin(); it != self->callbacks_[event].end(); ++it) {
                     hasFunc = (ref == it ? true : hasFunc);
                 }
                 SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
@@ -112,17 +124,23 @@ void NapiSessionListener::HandleEvent(int32_t event,
         return;
     }
 
+    std::weak_ptr<NapiSessionListener> weakThis = shared_from_this();
     for (auto ref = callbacks_[event].begin(); ref != callbacks_[event].end(); ++ref) {
         SLOGI("callEventSec:%{public}d", event);
         asyncCallback_->CallWithFunc(*ref, isValid_,
-            [this, ref, event]() {
-                std::lock_guard<std::mutex> lockGuard(lock_);
-                if (callbacks_[event].empty()) {
+            [weakThis, ref, event]() {
+                auto self = weakThis.lock();
+                if (self == nullptr) {
+                    SLOGE("checkCallbackValid: NapiSessionListener is destroyed for event %{public}d", event);
+                    return false;
+                }
+                std::lock_guard<std::mutex> lockGuard(self->lock_);
+                if (self->callbacks_[event].empty()) {
                     SLOGE("checkCallbackValid with empty list for event %{public}d", event);
                     return false;
                 }
                 bool hasFunc = false;
-                for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+                for (auto it = self->callbacks_[event].begin(); it != self->callbacks_[event].end(); ++it) {
                     hasFunc = (ref == it ? true : hasFunc);
                 }
                 SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
