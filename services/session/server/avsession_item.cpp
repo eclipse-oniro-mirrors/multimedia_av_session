@@ -2511,7 +2511,7 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
         descriptor_.outputDeviceInfo_ = outputDeviceInfo;
         ReportConnectFinish("AVSessionItem::OnCastStateChange", deviceInfo);
         AVRouter::GetInstance().SetCastSessionId(GetUserId(), GetSessionId());
-        if (!IsSinkCastSession()) {
+        if (IsCasting()) {
             RegisterVolumeProxy(castHandle_, outputDeviceInfo.deviceInfos_[0]);
         }
         if (callStartCallback_ && isNeedRemove && IsSinkCastSession()) {
@@ -2531,6 +2531,8 @@ void AVSessionItem::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo, 
         UnregisterVolumeProxy();
         DealDisconnect(outputDeviceInfo.deviceInfos_[0], isNeedRemove);
         UnregisterCastControllerListeners(); // clear A app castcontroller callback when B cast preempt A
+    } else if (castState == streamToMirror_) { // 12 is stream to mirror switch status
+        UnregisterVolumeProxy();
     }
     DealOutputDeviceChange(castState, outputDeviceInfo);
     ResetCastControlInfo(castState, reasonCode, outputDeviceInfo);
