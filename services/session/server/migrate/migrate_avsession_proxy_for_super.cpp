@@ -627,11 +627,14 @@ int32_t MigrateAVSessionProxy::ProcessPlaybackStateForSuper(cJSON* jsonValue)
     Parcel parcel;
     parcel.WriteBuffer(stateVec.data(), stateVec.size());
     parcel.RewindRead(0);
+    AVPlaybackState parsedState;
+    CHECK_AND_RETURN_RET_LOG(ParsePlaybackStateFromParcel(parcel, parsedState) == AVSESSION_SUCCESS,
+        AVSESSION_ERROR, "ParsePlaybackStateFromParcel fail");
     AVPlaybackState playbackState;
     CHECK_AND_RETURN_RET_LOG(AVSESSION_SUCCESS == sessionItem->GetAVPlaybackState(playbackState), AVSESSION_ERROR,
         "ProcessPlaybackStateForSuper GetAVPlaybackState fail");
-    CHECK_AND_RETURN_RET_LOG(ParsePlaybackStateFromParcel(parcel, playbackState) == AVSESSION_SUCCESS,
-        AVSESSION_ERROR, "ParsePlaybackStateFromParcel fail");
+    CHECK_AND_RETURN_RET_LOG(ApplyPlaybackState(parsedState, playbackState) == AVSESSION_SUCCESS,
+        AVSESSION_ERROR, "ApplyPlaybackState fail");
     CHECK_AND_RETURN_RET_LOG(sessionItem->SetAVPlaybackState(playbackState) == AVSESSION_SUCCESS,
         AVSESSION_ERROR, "SetAVPlaybackState fail:%{public}d.", playbackState.GetState());
     if (playbackState.GetState() == AVPlaybackState::PLAYBACK_STATE_PLAY && servicePtr_ != nullptr) {
@@ -801,6 +804,22 @@ int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelDualFrame(
         }
     }
     parcel.ReadInt32(); // Field 10: mExtras (writeBundle): -1=null
+    return AVSESSION_SUCCESS;
+}
+
+int32_t MigrateAVSessionProxy::ApplyPlaybackState(const AVPlaybackState& parsed, AVPlaybackState& playbackState)
+{
+    if (parsed.GetState() != AVPlaybackState::PLAYBACK_STATE_INITIAL) {
+        playbackState.SetState(parsed.GetState());
+    }
+    playbackState.SetSpeed(parsed.GetSpeed());
+    playbackState.SetPosition(parsed.GetPosition());
+    playbackState.SetBufferedTime(parsed.GetBufferedTime());
+    playbackState.SetActiveItemId(parsed.GetActiveItemId());
+    if (!isDualFrameMode_) {
+        playbackState.SetFavorite(parsed.GetFavorite());
+        playbackState.SetLoopMode(parsed.GetLoopMode());
+    }
     return AVSESSION_SUCCESS;
 }
 

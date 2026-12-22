@@ -157,6 +157,7 @@ private:
     int32_t ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState);
     int32_t ParsePlaybackStateFromParcelSingleFrame(Parcel& parcel, AVPlaybackState& playbackState);
     int32_t ParsePlaybackStateFromParcelDualFrame(Parcel& parcel, AVPlaybackState& playbackState);
+    int32_t ApplyPlaybackState(const AVPlaybackState& parsed, AVPlaybackState& playbackState);
     int32_t CleanMetadataForMigrateSession(sptr<AVSessionItem> sessionItem);
 
     int32_t userId_ = 0;
