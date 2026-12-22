@@ -2474,9 +2474,10 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_UnregisterVolumeProxy_RepeatSafe001, T
 
 /**
  * @tc.name: AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001
- * @tc.desc: Cast connected callback (OnCastStateChange with STREAM state, i.e. cast link
- *           established) triggers RegisterVolumeProxy; in unit test environment
- *           AudioZoneManager is unavailable so the registration degrades safely with state clean.
+ * @tc.desc: Normal cast connected callback (OnCastStateChange with STREAM state and a
+ *           non-mirror cast handle, i.e. IsCasting() is true) triggers RegisterVolumeProxy;
+ *           in unit test environment AudioZoneManager is unavailable so the registration
+ *           degrades safely with state clean.
  * @tc.type: FUNC
  */
 HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001, TestSize.Level0)
@@ -2486,8 +2487,11 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Stream_RegisterVolum
     DeviceInfo deviceInfo;
     deviceInfo.deviceId_ = "testCastDeviceId";
     deviceInfo.deviceName_ = "testCastDevice";
+    int64_t preCastHandle = g_AVSessionItem->castHandle_;
+    g_AVSessionItem->castHandle_ = (static_cast<int64_t>(100) << 32) | 1;
     g_AVSessionItem->OnCastStateChange(CastEngineConnectState::STREAM, deviceInfo, true, 0);
     EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
+    g_AVSessionItem->castHandle_ = preCastHandle;
     // the stream branch caches the cast session id; reset it so later cases start clean
     AVRouter::GetInstance().SetCastSessionId(g_AVSessionItem->GetUserId(), "");
     SLOGD("AVSessionItem_OnCastStateChange_Stream_RegisterVolumeProxySafe001 end!");
@@ -2509,6 +2513,26 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_Disconnected_Unregis
     g_AVSessionItem->OnCastStateChange(CastEngineConnectState::DISCONNECTED, deviceInfo, true, 0);
     EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
     SLOGD("AVSessionItem_OnCastStateChange_Disconnected_UnregisterVolumeProxySafe001 end!");
+}
+
+/**
+ * @tc.name: AVSessionItem_OnCastStateChange_StreamToMirror_UnregisterVolumeProxy001
+ * @tc.desc: Stream-to-mirror switch callback unregisters the registered cast volume proxy.
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVsessionItemTest, AVSessionItem_OnCastStateChange_StreamToMirror_UnregisterVolumeProxy001,
+    TestSize.Level0)
+{
+    SLOGD("AVSessionItem_OnCastStateChange_StreamToMirror_UnregisterVolumeProxy001 begin!");
+    ASSERT_NE(g_AVSessionItem, nullptr);
+    g_AVSessionItem->volumeProxy_ = std::make_shared<AVCastZoneVolumeProxy>();
+    ASSERT_NE(g_AVSessionItem->volumeProxy_, nullptr);
+    DeviceInfo deviceInfo;
+    deviceInfo.deviceId_ = "testCastDeviceId";
+    deviceInfo.deviceName_ = "testCastDevice";
+    g_AVSessionItem->OnCastStateChange(CastEngineConnectState::STREAM_TO_MIRROR, deviceInfo, true, 0);
+    EXPECT_EQ(g_AVSessionItem->volumeProxy_, nullptr);
+    SLOGD("AVSessionItem_OnCastStateChange_StreamToMirror_UnregisterVolumeProxy001 end!");
 }
 
 /**

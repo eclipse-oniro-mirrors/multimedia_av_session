@@ -611,6 +611,7 @@ private:
     int32_t connectStateFromCast_ = 6;
     int32_t authingStateFromCast_ = 10;
     int32_t mirrorToStream_ = 11;
+    int32_t streamToMirror_ = 12;
     int32_t castDisconnectStateInAVSession_ = 6;
     int32_t removeCmdStep_ = 1000;
     int32_t reasonShowTrustSelectUI_ = 10003;
