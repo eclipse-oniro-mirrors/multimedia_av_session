@@ -44,9 +44,8 @@ bool AVMediaDescription::Marshalling(Parcel& parcel) const
         parcel.WriteBool(pcmSrc_);
 
     std::vector<uint8_t> iconBuffer = (icon_ == nullptr) ? std::vector<uint8_t>() : icon_->GetInnerImgBuffer();
-    int32_t maxIconSize = 10 * 1024 * 1024;
-    if (iconBuffer.size() > static_cast<size_t>(maxIconSize)) {
-        SLOGW("icon size exceeds limit, marshall as no icon");
+    if (iconBuffer.size() > static_cast<size_t>(MAX_ICON_SIZE)) {
+        SLOGW("icon size %{public}zu exceeds limit , marshall as no icon", iconBuffer.size());
         iconBuffer.clear();
     }
     int32_t iconSize = static_cast<int32_t>(iconBuffer.size());
@@ -97,6 +96,11 @@ AVMediaDescription *AVMediaDescription::Unmarshalling(Parcel& data)
 
     int32_t iconSize = 0;
     data.ReadInt32(iconSize);
+    if (iconSize > MAX_ICON_SIZE) {
+        SLOGE("icon size %{public}d exceeds limit %{public}d, drop description", iconSize, MAX_ICON_SIZE);
+        delete result;
+        return nullptr;
+    }
     result->icon_ = (iconSize <= 0) ?
         std::shared_ptr<AVSessionPixelMap>(data.ReadParcelable<AVSessionPixelMap>()) : nullptr;
     CHECK_AND_RETURN_RET_LOG(iconSize > 0, result, "noIcon Unmarshalling");
@@ -107,9 +111,7 @@ AVMediaDescription *AVMediaDescription::Unmarshalling(Parcel& data)
     result->icon_ = std::make_shared<AVSessionPixelMap>();
     CHECK_AND_RETURN_RET_LOG(result->icon_ != nullptr, result, "icon get nullptr:%{public}d", iconSize);
     std::vector<uint8_t> iconImageBuffer;
-    for (int32_t i = 0; i < iconSize; i++) {
-        iconImageBuffer.push_back((uint8_t)buffer[i]);
-    }
+    iconImageBuffer.assign(buffer, buffer + iconSize);
     result->icon_->SetInnerImgBuffer(iconImageBuffer);
     SLOGI("read Icon rawdata:%{public}d", iconSize);
     return result;
