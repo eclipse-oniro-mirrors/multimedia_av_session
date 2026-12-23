@@ -30,7 +30,8 @@ namespace ANI::AVSession {
 using namespace taihe;
 using namespace ohos::multimedia::avsession::avSession;
 
-class TaiheAVSessionCallback : public OHOS::AVSession::AVSessionCallback {
+class TaiheAVSessionCallback : public OHOS::AVSession::AVSessionCallback,
+    public std::enable_shared_from_this<TaiheAVSessionCallback> {
 public:
     enum {
         EVENT_PLAY,

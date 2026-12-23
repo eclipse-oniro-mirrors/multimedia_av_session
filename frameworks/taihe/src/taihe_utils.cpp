@@ -855,15 +855,15 @@ int32_t TaiheUtils::GetAudioCapabilities(AudioCapabilities const &in, OHOS::AVSe
 static void GetKeyItem(keyEvent::Key const &in, OHOS::MMI::KeyEvent::KeyItem &out)
 {
     int32_t code = in.code.get_value();
-    SLOGI("code=%{public}d", code);
+    SLOGD("code=%{public}d", code);
     out.SetKeyCode(code);
 
     int64_t pressedTime = in.pressedTime;
-    SLOGI("pressedTime=%{public}" PRId64, pressedTime);
+    SLOGD("pressedTime=%{public}" PRId64, pressedTime);
     out.SetDownTime(pressedTime);
 
     int32_t deviceId = in.deviceId;
-    SLOGI("deviceId=%{public}d", deviceId);
+    SLOGD("deviceId=%{public}d", deviceId);
     out.SetDeviceId(deviceId);
     out.SetPressed(true);
 }
@@ -871,7 +871,7 @@ static void GetKeyItem(keyEvent::Key const &in, OHOS::MMI::KeyEvent::KeyItem &ou
 int32_t TaiheUtils::GetKeyEvent(keyEvent::KeyEvent const &in, OHOS::MMI::KeyEvent &out)
 {
     int32_t action = in.action.get_value();
-    SLOGI("action=%{public}d", action);
+    SLOGD("action=%{public}d", action);
     action += KEYEVENT_ACTION_JS_NATIVE_DELTA;
     out.SetKeyAction(action);
 

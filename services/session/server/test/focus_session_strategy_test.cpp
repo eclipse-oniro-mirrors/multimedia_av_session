@@ -293,6 +293,106 @@ static HWTEST_F(FocusSessionStrategyTest, UpdateFocusSession001, testing::ext::T
 }
 
 /**
+* @tc.name: UpdateFocusSession002
+* @tc.desc: Test UpdateFocusSession invokes callback with correct sessionInfo and true
+* @tc.type: FUNC
+*/
+static HWTEST_F(FocusSessionStrategyTest, UpdateFocusSession002, testing::ext::TestSize.Level0)
+{
+    SLOGD("UpdateFocusSession002 begin!");
+    FocusSessionStrategy focusSessionStrategy;
+    bool callbackCalled = false;
+    int32_t cbUid = 0;
+    int32_t cbPid = 0;
+    bool cbIsFocus = false;
+    auto callback = [&callbackCalled, &cbUid, &cbPid, &cbIsFocus](
+        const OHOS::AVSession::FocusSessionStrategy::FocusSessionChangeInfo& info, bool isFocus) {
+        callbackCalled = true;
+        cbUid = info.uid;
+        cbPid = info.pid;
+        cbIsFocus = isFocus;
+    };
+    focusSessionStrategy.RegisterFocusSessionChangeCallback(callback);
+    std::pair<int32_t, int32_t> key = std::make_pair(100, 200);
+    focusSessionStrategy.UpdateFocusSession(key);
+    EXPECT_TRUE(callbackCalled);
+    EXPECT_EQ(cbUid, 100);
+    EXPECT_EQ(cbPid, 200);
+    EXPECT_TRUE(cbIsFocus);
+    SLOGD("UpdateFocusSession002 end!");
+}
+
+/**
+* @tc.name: UpdateFocusSession003
+* @tc.desc: Test UpdateFocusSession invokes selector with correct sessionInfo
+* @tc.type: FUNC
+*/
+static HWTEST_F(FocusSessionStrategyTest, UpdateFocusSession003, testing::ext::TestSize.Level0)
+{
+    SLOGD("UpdateFocusSession003 begin!");
+    FocusSessionStrategy focusSessionStrategy;
+    bool selectorCalled = false;
+    int32_t selUid = 0;
+    int32_t selPid = 0;
+    auto selector = [&selectorCalled, &selUid, &selPid](
+        const OHOS::AVSession::FocusSessionStrategy::FocusSessionChangeInfo& info) {
+        selectorCalled = true;
+        selUid = info.uid;
+        selPid = info.pid;
+        return false;
+    };
+    focusSessionStrategy.RegisterFocusSessionSelector(selector);
+    std::pair<int32_t, int32_t> key = std::make_pair(100, 200);
+    focusSessionStrategy.UpdateFocusSession(key);
+    EXPECT_TRUE(selectorCalled);
+    EXPECT_EQ(selUid, 100);
+    EXPECT_EQ(selPid, 200);
+    SLOGD("UpdateFocusSession003 end!");
+}
+
+/**
+* @tc.name: UpdateFocusSession004
+* @tc.desc: Test UpdateFocusSession invokes both selector and callback when both registered
+* @tc.type: FUNC
+*/
+static HWTEST_F(FocusSessionStrategyTest, UpdateFocusSession004, testing::ext::TestSize.Level0)
+{
+    SLOGD("UpdateFocusSession004 begin!");
+    FocusSessionStrategy focusSessionStrategy;
+    bool selectorCalled = false;
+    bool callbackCalled = false;
+    auto selector = [&selectorCalled](const OHOS::AVSession::FocusSessionStrategy::FocusSessionChangeInfo&) {
+        selectorCalled = true;
+        return false;
+    };
+    auto callback = [&callbackCalled](const OHOS::AVSession::FocusSessionStrategy::FocusSessionChangeInfo&, bool) {
+        callbackCalled = true;
+    };
+    focusSessionStrategy.RegisterFocusSessionSelector(selector);
+    focusSessionStrategy.RegisterFocusSessionChangeCallback(callback);
+    std::pair<int32_t, int32_t> key = std::make_pair(1, 1);
+    focusSessionStrategy.UpdateFocusSession(key);
+    EXPECT_TRUE(selectorCalled);
+    EXPECT_TRUE(callbackCalled);
+    SLOGD("UpdateFocusSession004 end!");
+}
+
+/**
+* @tc.name: UpdateFocusSession005
+* @tc.desc: Test UpdateFocusSession does not crash when neither selector nor callback is registered
+* @tc.type: FUNC
+*/
+static HWTEST_F(FocusSessionStrategyTest, UpdateFocusSession005, testing::ext::TestSize.Level0)
+{
+    SLOGD("UpdateFocusSession005 begin!");
+    FocusSessionStrategy focusSessionStrategy;
+    std::pair<int32_t, int32_t> key = std::make_pair(1, 1);
+    focusSessionStrategy.UpdateFocusSession(key);
+    EXPECT_TRUE(true);
+    SLOGD("UpdateFocusSession005 end!");
+}
+
+/**
 * @tc.name: IsFocusSession003
 * @tc.desc: Test IsFocusSession
 * @tc.type: FUNC

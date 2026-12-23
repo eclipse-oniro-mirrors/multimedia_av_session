@@ -399,6 +399,7 @@ OutputDeviceInfo AVSessionControllerImpl::GetOutputDeviceSync()
 void AVSessionControllerImpl::SendAVKeyEventSync(keyEvent::KeyEvent const &event)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionControllerImpl::SendAVKeyEventSync");
+    std::lock_guard<std::mutex> lock(uvMutex_);
     if (controller_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_CONTROLLER_NOT_EXIST],
             "SendAVKeyEventSync failed : controller is nullptr");
@@ -434,13 +435,14 @@ void AVSessionControllerImpl::SendAVKeyEventSync(keyEvent::KeyEvent const &event
 uintptr_t AVSessionControllerImpl::GetLaunchAbilitySync()
 {
     uintptr_t undefinedAbility = reinterpret_cast<uintptr_t>(nullptr);
+    std::lock_guard<std::mutex> lock(uvMutex_);
     if (controller_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_CONTROLLER_NOT_EXIST],
             "GetLaunchAbilitySync failed : controller is nullptr");
         return undefinedAbility;
     }
 
-    OHOS::AbilityRuntime::WantAgent::WantAgent* ability;
+    OHOS::AbilityRuntime::WantAgent::WantAgent* ability = nullptr;
     int32_t ret = controller_->GetLaunchAbilityInner(ability);
     SLOGE("GetLaunchAbilityInner check:%{public}d", ability != nullptr);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
@@ -570,6 +572,7 @@ void AVSessionControllerImpl::SendControlCommandSync(AVControlCommand const &com
         return;
     }
 
+    std::lock_guard<std::mutex> lock(uvMutex_);
     if (controller_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_CONTROLLER_NOT_EXIST],
             "SendControlCommandSync failed : controller is nullptr");
@@ -844,6 +847,7 @@ array<string> AVSessionControllerImpl::GetMediaCenterControlTypeSync()
 {
     array<string> undefinedArray{};
     OHOS::AVSession::AVSessionTrace trace("AVSessionControllerImpl::GetMediaCenterControlTypeSync");
+    std::lock_guard<std::mutex> lock(uvMutex_);
     if (controller_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_CONTROLLER_NOT_EXIST],
             "GetMediaCenterControlTypeSync failed : controller is nullptr");
@@ -972,6 +976,7 @@ void AVSessionControllerImpl::OnCallMetadataChangeAll(callback_view<void(CallMet
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     if (OnEvent("callMetadataChange", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::lock_guard<std::mutex> lock(uvMutex_);
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         string filter("all");
         string_view filterView = filter;
@@ -1013,6 +1018,7 @@ void AVSessionControllerImpl::OnSessionDestroy(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     if (OnEvent("sessionDestroy", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::lock_guard<std::mutex> lock(uvMutex_);
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVControllerCallback::EVENT_SESSION_DESTROY, cacheCallback);
         CHECK_RETURN_VOID_THROW_ON_ERR(status == OHOS::AVSession::AVSESSION_SUCCESS, "AddCallback failed");
@@ -1044,6 +1050,7 @@ void AVSessionControllerImpl::OnOutputDeviceChange(
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     if (OnEvent("outputDeviceChange", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::lock_guard<std::mutex> lock(uvMutex_);
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVControllerCallback::EVENT_OUTPUT_DEVICE_CHANGE, cacheCallback);
         CHECK_RETURN_VOID_THROW_ON_ERR(status == OHOS::AVSession::AVSESSION_SUCCESS, "AddCallback failed");
@@ -1054,6 +1061,7 @@ void AVSessionControllerImpl::OnSessionEvent(callback_view<void(string_view, uin
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     if (OnEvent("sessionEvent", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::lock_guard<std::mutex> lock(uvMutex_);
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVControllerCallback::EVENT_SESSION_EVENT_CHANGE, cacheCallback);
         CHECK_RETURN_VOID_THROW_ON_ERR(status == OHOS::AVSession::AVSESSION_SUCCESS, "AddCallback failed");
@@ -1074,6 +1082,7 @@ void AVSessionControllerImpl::OnQueueTitleChange(callback_view<void(string_view)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     if (OnEvent("queueTitleChange", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::lock_guard<std::mutex> lock(uvMutex_);
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVControllerCallback::EVENT_QUEUE_TITLE_CHANGE, cacheCallback);
         CHECK_RETURN_VOID_THROW_ON_ERR(status == OHOS::AVSession::AVSESSION_SUCCESS, "AddCallback failed");
@@ -1538,6 +1547,7 @@ int32_t AVSessionControllerImpl::SetPlaybackStateFilter(AVSessionControllerImpl 
 {
     CHECK_AND_RETURN_RET_LOG(taiheController != nullptr, OHOS::AVSession::ERR_INVALID_PARAM,
         "taiheController is nullptr");
+    std::lock_guard<std::mutex> lock(uvMutex_);
     CHECK_AND_RETURN_RET_LOG(taiheController->controller_ != nullptr, OHOS::AVSession::ERR_CONTROLLER_NOT_EXIST,
         "controller is nullptr");
     OHOS::AVSession::AVPlaybackState::PlaybackStateMaskType playbackMask;

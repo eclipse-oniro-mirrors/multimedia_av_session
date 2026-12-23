@@ -2440,13 +2440,16 @@ void AVSessionItem::ListenCollaborationOnStop()
 void AVSessionItem::PublishAVCastHa(int32_t castState, DeviceInfo deviceInfo)
 {
     CHECK_AND_RETURN_LOG(!IsSinkCastSession(), "remote cast session, return");
+    DeviceInfo cachedDeviceInfo;
+    {
+        std::lock_guard lockGuard(castDeviceInfoMapMutex_);
+        cachedDeviceInfo = castDeviceInfoMap_[deviceInfo.deviceId_];
+    }
     if (castState == connectStateFromCast_) {
-        AVSessionHiAnalyticsReport::PublishCastEvent(GetBundleName(), connectStateFromCast_,
-            castDeviceInfoMap_[deviceInfo.deviceId_]);
+        AVSessionHiAnalyticsReport::PublishCastEvent(GetBundleName(), connectStateFromCast_, cachedDeviceInfo);
     } else if (castState == disconnectStateFromCast_) {
-        AVSessionHiAnalyticsReport::PublishCastEvent(GetBundleName(), disconnectStateFromCast_,
-            castDeviceInfoMap_[deviceInfo.deviceId_]);
-        AVSessionHiAnalyticsReport::PublishCastRecord(GetBundleName(), castDeviceInfoMap_[deviceInfo.deviceId_]);
+        AVSessionHiAnalyticsReport::PublishCastEvent(GetBundleName(), disconnectStateFromCast_, cachedDeviceInfo);
+        AVSessionHiAnalyticsReport::PublishCastRecord(GetBundleName(), cachedDeviceInfo);
     }
 }
 

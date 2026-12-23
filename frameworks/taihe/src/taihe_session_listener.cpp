@@ -57,7 +57,7 @@ void TaiheSessionListener::HandleEvent(int32_t event, TaiheFuncExecute execute)
     std::weak_ptr<TaiheSessionListener> weakThis = shared_from_this();
     for (auto callbackEntry = callbacks_[event].begin(); callbackEntry != callbacks_[event].end(); ++callbackEntry) {
         asyncCallback_->CallWithFunc(*callbackEntry, isValid_,
-            [weakThis, callbackEntry, event]() {
+            [weakThis, callback = *callbackEntry, event]() {
                 auto self = weakThis.lock();
                 if (self == nullptr) {
                     SLOGE("checkCallbackValid: TaiheSessionListener is destroyed for event %{public}d", event);
@@ -70,7 +70,7 @@ void TaiheSessionListener::HandleEvent(int32_t event, TaiheFuncExecute execute)
                 }
                 bool hasFunc = false;
                 for (auto it = self->callbacks_[event].begin(); it != self->callbacks_[event].end(); ++it) {
-                    hasFunc = (callbackEntry == it ? true : hasFunc);
+                    hasFunc = (*it == callback ? true : hasFunc);
                 }
                 SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
                 return hasFunc;
@@ -238,8 +238,8 @@ void TaiheSessionListener::OnActiveSessionChanged(
 {
     OHOS::AVSession::AVSessionTrace trace("TaiheSessionListener::OnActiveSessionChanged");
     SLOGI("Start handle active session changed event");
-    array_view<AVSessionDescriptor> descriptorsTaihe = TaiheUtils::ToTaiheAVSessionDescriptorArray(descriptors);
-    auto execute = [descriptorsTaihe](std::shared_ptr<uintptr_t> method) {
+    array<AVSessionDescriptor> descriptorsTaihe = TaiheUtils::ToTaiheAVSessionDescriptorArray(descriptors);
+    auto execute = [descriptorsTaihe = std::move(descriptorsTaihe)](std::shared_ptr<uintptr_t> method) {
         std::shared_ptr<taihe::callback<void(array_view<AVSessionDescriptor>)>> cacheCallback =
             std::reinterpret_pointer_cast<taihe::callback<void(array_view<AVSessionDescriptor>)>>(method);
         CHECK_RETURN_VOID(cacheCallback != nullptr, "cacheCallback is nullptr");
