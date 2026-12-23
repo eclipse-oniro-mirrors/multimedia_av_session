@@ -113,6 +113,7 @@ std::map<std::string, int32_t> convertEventType_ = {
 };
 
 std::mutex NapiAVSession::downloadAVQImgMutex_;
+std::mutex NapiAVSession::sessionSharedStateMutex_;
 std::mutex NapiAVSession::lock_;
 std::mutex NapiAVSession::setMetadataSecondCallMutex_;
 std::recursive_mutex registerEventLock_;
@@ -311,7 +312,7 @@ napi_status NapiAVSession::NewInstance(napi_env env, std::shared_ptr<AVSession>&
         napiAVSession_->sessionTag_ = tag;
         napiAVSession_->elementName_ = elementName;
         {
-            std::lock_guard<std::mutex> lockGuard(downloadAVQImgMutex_);
+            std::lock_guard<std::mutex> lockGuard(sessionSharedStateMutex_);
             bundleName_ = elementName.GetBundleName();
         }
         SLOGI("NapiAVSession NewInstance sessionId=%{public}s***, sessionType:%{public}s",
@@ -1432,13 +1433,13 @@ napi_value NapiAVSession::SetAVCallState(napi_env env, napi_callback_info info)
     return NapiAsyncWork::Enqueue(env, context, "SetAVCallState", executor, complete);
 }
 
-int32_t DoDownload(AVMetaData& meta, const std::string uri)
+int32_t DoDownload(AVMetaData& meta, const std::string& uri, const std::string& bundleName)
 {
     SLOGI("DoDownload with title %{public}s",
         AVSessionUtils::GetAnonyTitle(meta.GetTitle()).c_str());
 
     std::shared_ptr<Media::PixelMap> pixelMap = nullptr;
-    bool ret = NapiUtils::DoDownloadInCommon(pixelMap, uri, NapiAVSession::bundleName_);
+    bool ret = NapiUtils::DoDownloadInCommon(pixelMap, uri, bundleName);
     SLOGI("DoDownload with ret %{public}d, %{public}d", static_cast<int>(ret), static_cast<int>(pixelMap == nullptr));
     if (ret && pixelMap != nullptr) {
         SLOGI("DoDownload success and ResetToBaseMeta");
@@ -1487,10 +1488,12 @@ bool doMetaDataSetNapi(std::shared_ptr<ContextBase> context, std::shared_ptr<AVS
     } else if (isRepeatDownload) {
         SLOGI("do metadata set with repeat uriSize:%{public}d.", static_cast<int>(uri.size()));
     } else if (data.GetMediaImage() == nullptr) {
+        std::string bundleName;
         {
-            std::lock_guard<std::mutex> lockGuard(NapiAVSession::downloadAVQImgMutex_);
-            ret = DoDownload(data, uri);
+            std::lock_guard<std::mutex> lockGuard(NapiAVSession::sessionSharedStateMutex_);
+            bundleName = NapiAVSession::bundleName_;
         }
+        ret = DoDownload(data, uri, bundleName);
         SLOGI("DoDownload uriSize:%{public}d complete with ret:%{public}d|%{public}d",
             static_cast<int>(uri.size()), ret, data.GetMediaImageTopic());
         CHECK_AND_RETURN_RET_LOG(sessionPtr != nullptr, false, "doMetaDataSet without session");
@@ -1629,6 +1632,11 @@ std::function<void()> NapiAVSession::PlaybackStateAsyncExecutor(std::shared_ptr<
 void NapiAVSession::AVQueueImgDownloadSyncExecutor(std::weak_ptr<AVSession> sessionWeak,
     std::shared_ptr<std::string> latestDownloadedAVQueueId, OHOS::AVSession::AVMetaData metaData)
 {
+    std::string bundleName;
+    {
+        std::lock_guard<std::mutex> lockGuard(sessionSharedStateMutex_);
+        bundleName = bundleName_;
+    }
     std::lock_guard<std::mutex> lockGuard(downloadAVQImgMutex_);
     SLOGI("doAVQueueImgDownload:%{public}s", metaData.GetAssetId().c_str());
     AVQueueInfo info = AVQueueInfo();
@@ -1639,7 +1647,7 @@ void NapiAVSession::AVQueueImgDownloadSyncExecutor(std::weak_ptr<AVSession> sess
 
     CHECK_AND_RETURN_LOG(*latestDownloadedAVQueueId != metaData.GetAVQueueId(), "repeat avqId return");
     std::shared_ptr<Media::PixelMap> pixelMap = nullptr;
-    bool ret = NapiUtils::DoDownloadInCommon(pixelMap, metaData.GetAVQueueImageUri(), NapiAVSession::bundleName_);
+    bool ret = NapiUtils::DoDownloadInCommon(pixelMap, metaData.GetAVQueueImageUri(), bundleName);
     CHECK_AND_RETURN_LOG(ret && pixelMap != nullptr, "download avqImg fail");
     *latestDownloadedAVQueueId = metaData.GetAVQueueId();
     info.SetAVQueueImage(AVSessionPixelMapAdapter::ConvertToInnerWithLimitedSize(pixelMap, true));
