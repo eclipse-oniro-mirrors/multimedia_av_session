@@ -97,6 +97,16 @@ idl_gen_interface("idl_avsession_service_interface") {
     ":avsession_ipc_config",
   ]
 
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  if (target_cpu == "arm64") {
+    cflags = [ "-mbranch-protection=pac-ret+b-key" ]
+  }
+
   log_domainid = "0xD001315"
   log_tag = "UriPermMgr"
   subsystem_name = "multimedia"
