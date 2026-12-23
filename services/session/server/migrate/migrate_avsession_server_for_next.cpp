@@ -48,11 +48,8 @@ void MigrateAVSessionServer::LocalFrontSessionArrive(std::string &sessionId)
         SLOGE("LocalFrontSessionArrive with sessionId EMPTY");
         return;
     }
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        lastSessionId_ != sessionId ? CheckPostClean(true) : (void)0;
-        lastSessionId_ = sessionId;
-    }
+    lastSessionId_ != sessionId ? CheckPostClean(true) : (void)0;
+    lastSessionId_ = sessionId;
     SLOGI("LocalFrontSessionArrive in:%{public}s.", AVSessionUtils::GetAnonySessionId(sessionId).c_str());
     MigratePostTask(
         [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), sessionId]() {
@@ -69,10 +66,7 @@ void MigrateAVSessionServer::LocalFrontSessionArrive(std::string &sessionId)
             }
 
             controller->isFromSession_ = false;
-            {
-                std::lock_guard topGuard(sharedThis->topSessionLock_);
-                sharedThis->lastSessionId_ = sessionId;
-            }
+            sharedThis->lastSessionId_ = sessionId;
             if (sharedThis->isSoftbusConnecting_.load()) {
                 sharedThis->UpdateFrontSessionInfoToRemote(controller);
             } else {
@@ -86,70 +80,50 @@ void MigrateAVSessionServer::LocalFrontSessionArrive(std::string &sessionId)
 void MigrateAVSessionServer::LocalFrontSessionChange(std::string &sessionId)
 {
     SLOGI("LocalFrontSessionChange in:%{public}s.", AVSessionUtils::GetAnonySessionId(sessionId).c_str());
-    std::string lastSessionId;
-    {
-        std::lock_guard topGuard(topSessionLock_);
-        lastSessionId = lastSessionId_;
-        lastSessionId_ = "";
+    std::lock_guard lockGuard(migrateControllerLock_);
+    sptr<AVControllerItem> controller = playerIdToControllerMap_[lastSessionId_];
+    if (controller != nullptr) {
+        controller->UnregisterAVControllerCallback();
+    } else {
+        SLOGE("LocalFrontSessionChange but get controller null");
     }
-    {
-        std::lock_guard lockGuard(migrateControllerLock_);
-        sptr<AVControllerItem> controller = playerIdToControllerMap_[lastSessionId];
-        if (controller != nullptr) {
-            controller->UnregisterAVControllerCallback();
-        } else {
-            SLOGE("LocalFrontSessionChange but get controller null");
-        }
-        ClearCacheBySessionId(lastSessionId);
-        auto it = playerIdToControllerMap_.find(lastSessionId);
-        if (it != playerIdToControllerMap_.end()) {
-            playerIdToControllerMap_.erase(it);
-        } else {
-            SLOGE("LocalFrontSessionChange no find sessionId:%{public}s",
-                AVSessionUtils::GetAnonySessionId(lastSessionId).c_str());
-        }
+    ClearCacheBySessionId(lastSessionId_);
+    auto it = playerIdToControllerMap_.find(lastSessionId_);
+    if (it != playerIdToControllerMap_.end()) {
+        playerIdToControllerMap_.erase(it);
+    } else {
+        SLOGE("LocalFrontSessionChange no find sessionId:%{public}s",
+            AVSessionUtils::GetAnonySessionId(lastSessionId_).c_str());
     }
+    lastSessionId_ = "";
     LocalFrontSessionArrive(sessionId);
 }
 
 void MigrateAVSessionServer::LocalFrontSessionLeave(std::string &sessionId)
 {
     SLOGI("LocalFrontSessionLeave in:%{public}s.", AVSessionUtils::GetAnonySessionId(sessionId).c_str());
-    {
-        std::lock_guard topGuard(topSessionLock_);
-        lastSessionId_ = "";
-    }
+    lastSessionId_ = "";
     MigratePostTask(
         [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), sessionId]() {
             auto sharedThis = weakThis.lock();
             CHECK_AND_RETURN_LOG(sharedThis, "LocalFrontSessionLeave but MigrateAVSessionServer already destroyed");
-            std::string lastSessionId;
-            {
-                std::lock_guard topGuard(sharedThis->topSessionLock_);
-                lastSessionId = sharedThis->lastSessionId_;
+            std::lock_guard lockGuard(sharedThis->migrateControllerLock_);
+            sptr<AVControllerItem> controller = sharedThis->playerIdToControllerMap_[sharedThis->lastSessionId_];
+            if (controller != nullptr) {
+                controller->UnregisterAVControllerCallback();
+            } else {
+                SLOGE("LocalFrontSessionLeave but get controller null");
             }
-            {
-                std::lock_guard lockGuard(sharedThis->migrateControllerLock_);
-                sptr<AVControllerItem> controller = sharedThis->playerIdToControllerMap_[lastSessionId];
-                if (controller != nullptr) {
-                    controller->UnregisterAVControllerCallback();
-                } else {
-                    SLOGE("LocalFrontSessionLeave but get controller null");
-                }
-                sharedThis->ClearCacheBySessionId(sessionId);
-                auto it = sharedThis->playerIdToControllerMap_.find(sessionId);
-                if (it != sharedThis->playerIdToControllerMap_.end()) {
-                    sharedThis->playerIdToControllerMap_.erase(it);
-                } else {
-                    SLOGE("LocalFrontSessionLeave no find sessionId:%{public}s",
-                        AVSessionUtils::GetAnonySessionId(sessionId).c_str());
-                }
-                sharedThis->UpdateEmptyInfoToRemote();
+            sharedThis->ClearCacheBySessionId(sessionId);
+            auto it = sharedThis->playerIdToControllerMap_.find(sessionId);
+            if (it != sharedThis->playerIdToControllerMap_.end()) {
+                sharedThis->playerIdToControllerMap_.erase(it);
+            } else {
+                SLOGE("LocalFrontSessionLeave no find sessionId:%{public}s",
+                    AVSessionUtils::GetAnonySessionId(sessionId).c_str());
             }
-            {
-                std::lock_guard topGuard(sharedThis->topSessionLock_);
-                sharedThis->lastSessionId_ = "";
-            }
+            sharedThis->UpdateEmptyInfoToRemote();
+            sharedThis->lastSessionId_ = "";
             SLOGI("LocalFrontSessionLeave finish.");
         },
         "LocalFrontSessionChange");
@@ -715,13 +689,8 @@ void MigrateAVSessionServer::ProcControlCommandFromNext(cJSON* commandJsonValue)
 
     sptr<AVControllerItem> controller = nullptr;
     {
-        std::string lastSessionId;
-        {
-            std::lock_guard topGuard(topSessionLock_);
-            lastSessionId = lastSessionId_;
-        }
         std::lock_guard lockGuard(migrateControllerLock_);
-        controller = playerIdToControllerMap_[lastSessionId];
+        controller = playerIdToControllerMap_[lastSessionId_];
         CHECK_AND_RETURN_LOG(controller != nullptr, "ProcControlCommandFromNext but get controller null");
     }
     AVControlCommand command;
@@ -772,12 +741,7 @@ void MigrateAVSessionServer::ProcessMediaControlNeedStateFromNext(cJSON* command
             if (isNeedByRemote.compare_exchange_strong(expected, true)) {
                 SLOGI("isNeed refresh data");
                 SendPendingSessionInfoToRemote();
-                std::string lastSessionId;
-                {
-                    std::lock_guard topGuard(topSessionLock_);
-                    lastSessionId = lastSessionId_;
-                }
-                LocalFrontSessionArrive(lastSessionId);
+                LocalFrontSessionArrive(lastSessionId_);
                 TriggerAudioCallback();
             }
         } else {
@@ -796,12 +760,7 @@ void MigrateAVSessionServer::ProcessMediaControlTimerRequest(cJSON* commandJsonV
     bool expected = false;
     if (isNeedByRemote.compare_exchange_strong(expected, true)) {
         SendPendingSessionInfoToRemote();
-        std::string lastSessionId;
-        {
-            std::lock_guard topGuard(topSessionLock_);
-            lastSessionId = lastSessionId_;
-        }
-        LocalFrontSessionArrive(lastSessionId);
+        LocalFrontSessionArrive(lastSessionId_);
         TriggerAudioCallback();
     }
     auto timerCallback = [weakSelf = std::weak_ptr<MigrateAVSessionServer>(shared_from_this())]() {

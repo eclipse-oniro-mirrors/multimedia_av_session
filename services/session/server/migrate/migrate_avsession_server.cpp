@@ -114,12 +114,7 @@ void MigrateAVSessionServer::OnConnectProxy(const std::string &deviceId)
         SLOGI("connect process as next behavior.");
         CheckPostClean();
         SendProtocolVersionToNext();
-        std::string lastSessionId;
-        {
-            std::lock_guard lockGuard(topSessionLock_);
-            lastSessionId = lastSessionId_;
-        }
-        LocalFrontSessionArrive(lastSessionId);
+        LocalFrontSessionArrive(lastSessionId_);
         RegisterAudioCallbackAndTrigger();
         return;
     }
@@ -454,18 +449,13 @@ int32_t MigrateAVSessionServer::GetAllControllers(std::vector<sptr<AVControllerI
         SLOGW("GetAllSessionDescriptors failed");
         return AVSESSION_ERROR;
     }
-    std::string releaseSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId = releaseSessionId_;
-    }
-    std::lock_guard controllerLockGuard(migrateControllerLock_);
+    std::lock_guard lockGuard(migrateControllerLock_);
     for (auto iter = descriptors.begin(); iter != descriptors.end(); iter++) {
         if (iter->sessionType_ != AVSession::SESSION_TYPE_AUDIO ||
             iter->elementName_.GetBundleName().empty() ||
             iter->elementName_.GetBundleName() == ANCO_AUDIO_BUNDLE_NAME ||
             iter->sessionTag_ == ANCO_AUDIO_SESSION_TAG ||
-            releaseSessionId.compare(iter->sessionId_) == 0) {
+            releaseSessionId_.compare(iter->sessionId_) == 0) {
             continue;
         }
         auto it = playerIdToControllerMap_.find(iter->sessionId_);
@@ -540,19 +530,13 @@ void MigrateAVSessionServer::OnSessionRelease(const AVSessionDescriptor &descrip
     }
     SLOGI("OnSessionRelease : %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(sessionId).c_str());
     ClearCacheBySessionId(sessionId);
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId_ = sessionId;
-        releaseSessionBundleName_ = descriptor.elementName_.GetBundleName();
-        releaseSessionAbilityName_ = descriptor.elementName_.GetAbilityName();
-    }
+    releaseSessionId_ = sessionId;
+    releaseSessionBundleName_ = descriptor.elementName_.GetBundleName();
+    releaseSessionAbilityName_ = descriptor.elementName_.GetAbilityName();
     SendRemoteHistorySessionList(deviceId_);
     SendRemoteControllerList(deviceId_);
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId_ = "";
-        releaseSessionBundleName_ = "";
-    }
+    releaseSessionId_ = "";
+    releaseSessionBundleName_ = "";
 }
 
 void MigrateAVSessionServer::OnTopSessionChange(const AVSessionDescriptor &descriptor)
@@ -682,34 +666,25 @@ bool MigrateAVSessionServer::ConvertSessionDescriptorsToCJSON(cJSON* jsonArray, 
         return false;
     }
 
-    std::string releaseSessionId;
-    std::string releaseSessionBundleName;
-    std::string releaseSessionAbilityName;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId = releaseSessionId_;
-        releaseSessionBundleName = releaseSessionBundleName_;
-        releaseSessionAbilityName = releaseSessionAbilityName_;
-    }
     std::string supportModule;
     std::string profile;
-    if (BundleStatusAdapter::GetInstance().IsSupportPlayIntent(releaseSessionBundleName, supportModule, profile)) {
-        if (!SoftbusSessionUtils::AddStringToJson(releaseData, PLAYER_ID, releaseSessionId)) {
+    if (BundleStatusAdapter::GetInstance().IsSupportPlayIntent(releaseSessionBundleName_, supportModule, profile)) {
+        if (!SoftbusSessionUtils::AddStringToJson(releaseData, PLAYER_ID, releaseSessionId_)) {
             SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
-                PLAYER_ID, releaseSessionId.c_str());
+                PLAYER_ID, releaseSessionId_.c_str());
             cJSON_Delete(releaseData);
             return false;
         }
-        SLOGI("checkBundle:%{public}s", releaseSessionBundleName.c_str());
-        if (!SoftbusSessionUtils::AddStringToJson(releaseData, PACKAGE_NAME, releaseSessionBundleName)) {
+        SLOGI("checkBundle:%{public}s", releaseSessionBundleName_.c_str());
+        if (!SoftbusSessionUtils::AddStringToJson(releaseData, PACKAGE_NAME, releaseSessionBundleName_)) {
             SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
-                PACKAGE_NAME, releaseSessionBundleName.c_str());
+                PACKAGE_NAME, releaseSessionBundleName_.c_str());
             cJSON_Delete(releaseData);
             return false;
         }
-        if (!AddBundleImgForSuper(releaseData, releaseSessionBundleName, releaseSessionAbilityName)) {
+        if (!AddBundleImgForSuper(releaseData, releaseSessionBundleName_, releaseSessionAbilityName_)) {
             SLOGE("AddBundleImgForSuper with bundleName:%{public}s|abilityName:%{public}s fail",
-                releaseSessionBundleName.c_str(), releaseSessionAbilityName.c_str());
+                releaseSessionBundleName_.c_str(), releaseSessionAbilityName_.c_str());
             cJSON_Delete(releaseData);
             return false;
         }
@@ -728,17 +703,12 @@ bool MigrateAVSessionServer::ConvertSessionDescriptorsToCJSON(cJSON* jsonArray, 
 bool MigrateAVSessionServer::ConvertReleaseSessionToCJSON(cJSON* jsonArray,
     std::vector<AVSessionDescriptor>& sessionDescriptors, int32_t& descriptorNums)
 {
-    std::string releaseSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId = releaseSessionId_;
-    }
     for (auto iter = sessionDescriptors.begin(); iter != sessionDescriptors.end(); iter++) {
         if (iter->sessionType_ != AVSession::SESSION_TYPE_AUDIO ||
             iter->elementName_.GetBundleName().empty() ||
             iter->elementName_.GetBundleName() == ANCO_AUDIO_BUNDLE_NAME ||
             iter->sessionTag_ == ANCO_AUDIO_SESSION_TAG ||
-            releaseSessionId.compare(iter->sessionId_) == 0) {
+            releaseSessionId_.compare(iter->sessionId_) == 0) {
             continue;
         }
 
@@ -778,17 +748,12 @@ bool MigrateAVSessionServer::ConvertReleaseSessionToCJSON(cJSON* jsonArray,
 bool MigrateAVSessionServer::ConvertHisSessionDescriptorsToCJSON(cJSON* jsonArray,
     std::vector<AVSessionDescriptor>& hisSessionDescriptors, int32_t& descriptorNums)
 {
-    std::string releaseSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId = releaseSessionId_;
-    }
     for (auto iter = hisSessionDescriptors.begin(); iter != hisSessionDescriptors.end(); iter++) {
         if (iter->sessionType_ != AVSession::SESSION_TYPE_AUDIO ||
             iter->elementName_.GetBundleName().empty() ||
             iter->elementName_.GetBundleName() == ANCO_AUDIO_BUNDLE_NAME ||
             iter->sessionTag_ == ANCO_AUDIO_SESSION_TAG ||
-            releaseSessionId.compare(iter->sessionId_) == 0) {
+            releaseSessionId_.compare(iter->sessionId_) == 0) {
             continue;
         }
 
@@ -832,12 +797,7 @@ std::string MigrateAVSessionServer::ConvertHistorySessionListToStr(std::vector<A
     cJSON* jsonArray = SoftbusSessionUtils::GetNewCJSONArray();
     CHECK_AND_RETURN_RET_LOG(jsonArray != nullptr, "", "get jsonArray with nullptr");
     int32_t descriptorNums = 0;
-    std::string releaseSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        releaseSessionId = releaseSessionId_;
-    }
-    if (!releaseSessionId.empty()) {
+    if (!releaseSessionId_.empty()) {
         if (!ConvertSessionDescriptorsToCJSON(jsonArray, descriptorNums)) {
             SLOGE("ConvertSessionDescriptorsToCJSON fail");
         }
@@ -869,12 +829,7 @@ std::string MigrateAVSessionServer::ConvertHistorySessionListToStr(std::vector<A
 
 void MigrateAVSessionServer::DelaySendMetaData()
 {
-    std::string topSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        topSessionId = topSessionId_;
-    }
-    SendMetaDataForSession(topSessionId);
+    SendMetaDataForSession(topSessionId_);
 }
 
 void MigrateAVSessionServer::SendMetaDataForSession(const std::string &sessionId)
@@ -909,13 +864,8 @@ void MigrateAVSessionServer::OnMetaDataChanged(const std::string &playerId)
 
 int32_t MigrateAVSessionServer::DelaySendPlaybackState()
 {
-    std::string topSessionId;
-    {
-        std::lock_guard lockGuard(topSessionLock_);
-        topSessionId = topSessionId_;
-    }
     sptr<AVControllerItem> avcontroller{nullptr};
-    GetControllerById(topSessionId, avcontroller);
+    GetControllerById(topSessionId_, avcontroller);
     if (avcontroller != nullptr) {
         AVPlaybackState state;
         SLOGI("getPlayBackState");
