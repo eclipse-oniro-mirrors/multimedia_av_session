@@ -401,7 +401,8 @@ void AVSessionItem::UpdateRecommendInfo(bool needRecommend)
         isRecommendMediaChange_.load(), isFirstAddToFront_.load(), IsAppSupportCast(), meta.GetFilter(),
         static_cast<int>(meta.GetDuration()));
     if (needRecommend) {
-        if (isRecommendMediaChange_.load() && !isFirstAddToFront_.load() && IsAppSupportCast() && meta.GetDuration() != 0) {
+        if (isRecommendMediaChange_.load() && !isFirstAddToFront_.load() && IsAppSupportCast() &&
+            meta.GetDuration() != 0) {
             isRecommendMediaChange_.store(false);
             isRecommend_.store(true);
             AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), GetSessionId(),
