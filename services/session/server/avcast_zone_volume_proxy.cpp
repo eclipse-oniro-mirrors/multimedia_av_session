@@ -203,6 +203,8 @@ void AVCastZoneVolumeProxy::OnVolumeChanged(int volume)
 {
     SLOGI("OnVolumeChanged volume=%{public}d", volume);
     CHECK_AND_RETURN_LOG(volume >= 0 && volume <= maxVolumeDegree, "volume out of degree range");
+    CHECK_AND_RETURN_LOG(volume != lastBroadcastDegree_.load(), "skip repeated broadcast volume=%{public}d", volume);
+    lastBroadcastDegree_.store(volume);
     if (forwardEchoPendingCount_.fetch_sub(1, std::memory_order_relaxed) > 0) {
         SLOGI("skip forward echo volume=%{public}d, keep lastKnownDegree=%{public}d",
             volume, lastKnownDegree_.load());
@@ -316,6 +318,7 @@ void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
     SLOGI("SendDegreeToCast volumeDegree=%{public}d", volumeDegree);
     castController->SendControlCommand(command);
     forwardEchoPendingCount_.fetch_add(1, std::memory_order_relaxed);
+    lastBroadcastDegree_.store(-1);
 }
 } // namespace OHOS::AVSession
 #endif

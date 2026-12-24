@@ -254,6 +254,78 @@ static HWTEST(AVCastZoneVolumeProxyTest, SetDegreeToAudio_RouteThroughAudio001, 
 }
 
 /**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_SameDegreeNoSave001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_SameDegreeNoSave001
+ * @tc.desc  : Repeated sink broadcasts of the current degree carry no change: after a
+ *             source adjustment the first broadcast consumes the echo count, the repeats
+ *             of the same degree are not saved back to audio so the source-applied
+ *             degree stays, and a real sink change to a different degree still syncs.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SameDegreeNoSave001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // the source applies degree 8 and pushes it to the cast device, one echo armed
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 8);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 8);
+    // the sink reports the same degree several times: the first consumes the echo
+    // count, the repeats carry no change and must not save back to audio
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 8, 100);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 8);
+    // a real sink change to a different degree still syncs
+    BuildVolumeBroadcastState(state, 30, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 30);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_BurstKeepsEchoCounts001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_BurstKeepsEchoCounts001
+ * @tc.desc  : One sink event may broadcast the same volume several times: with two
+ *             pushes outstanding, the burst of the first volume consumes only its own
+ *             echo count, the repeats consume nothing and leak into no save, and the
+ *             echo of the second push is still skipped as an echo; a real sink change
+ *             afterwards still syncs.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_BurstKeepsEchoCounts001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // two pushes outstanding: degrees 6 and 13, two echo counts armed
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 6);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 13);
+    EXPECT_EQ(controller->receivedCount_, 2);
+    // the first volume bursts several broadcasts of the same degree: only the first
+    // consumes one echo count, the repeats must not eat the second push's count nor
+    // leak into the sink-sync path
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 13);
+    // the echo of the second push still has its count and is skipped as an echo
+    BuildVolumeBroadcastState(state, 13, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 13);
+    // a real sink change afterwards still syncs
+    BuildVolumeBroadcastState(state, 40, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 40);
+}
+
+/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a

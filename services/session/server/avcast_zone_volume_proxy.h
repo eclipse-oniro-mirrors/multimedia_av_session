@@ -89,7 +89,8 @@ private:
  *        first and lets the SetSystemVolumeDegree callback do the cast forwarding,
  *        so every degree change reaches the cast device through the same path;
  *        the cast broadcast echoed back from a push is matched by an echo count
- *        (each push arms one, each broadcast consumes one) and skipped;
+ *        (each push arms one and opens a new broadcast event, each new broadcast
+ *        value consumes one, repeats of the same value consume none) and skipped;
  *        sink-reported degrees are saved back through the silent SaveVolumeDegree
  *        so later keys step from the applied value.
  */
@@ -136,7 +137,9 @@ public:
         const AudioStandard::AudioVolumeType volumeType) override;
 
     /**
-     * @brief reverse sync entry from cast sink volume change, degree passed through.
+     * @brief reverse sync entry from cast sink volume change, degree passed through;
+     *        repeats of one sink broadcast consume no echo count and carry no state
+     *        change.
      * @param { int } volume - The cast volume (0~100) reported by the sink side.
      */
     void OnVolumeChanged(int volume);
@@ -265,6 +268,9 @@ private:
     std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
     std::atomic<int32_t> forwardEchoPendingCount_ { 0 };
+    // the last degree seen from a sink broadcast: repeats of it belong to the same
+    // sink event and consume no echo count; each push resets it to open a new event
+    std::atomic<int32_t> lastBroadcastDegree_ { -1 };
     std::mutex castControllerMutex_;
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
