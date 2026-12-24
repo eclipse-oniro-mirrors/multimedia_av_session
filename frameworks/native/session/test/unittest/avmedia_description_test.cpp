@@ -21,6 +21,7 @@
 #include "av_session.h"
 #include "avsession_errors.h"
 #include "avsession_pixel_map.h"
+#include "message_parcel.h"
 
 using namespace testing::ext;
 using namespace OHOS::AVSession;
@@ -30,6 +31,40 @@ namespace AVSession {
 static AVMediaDescription g_mediaDescriptionCloneTest;
 static AVMediaDescription g_mediaDescription;
 static OHOS::Parcel g_parcel;
+
+namespace {
+void WriteMediaDescriptionForUnmarshalling(OHOS::MessageParcel& parcel, int32_t iconSize)
+{
+    parcel.WriteString("mediaId");
+    parcel.WriteString("title");
+    parcel.WriteString("subtitle");
+    parcel.WriteString("description");
+    parcel.WriteString("iconUri");
+    parcel.WriteString("mediaType");
+    parcel.WriteInt32(0);
+    parcel.WriteString("albumTitle");
+    parcel.WriteString("albumCoverUri");
+    parcel.WriteString("lyricContent");
+    parcel.WriteString("lyricUri");
+    parcel.WriteString("artist");
+    parcel.WriteString("mediaUri");
+    parcel.WriteInt32(0);
+    parcel.WriteInt64(0);
+    parcel.WriteInt64(0);
+    parcel.WriteInt32(0);
+    parcel.WriteInt32(0);
+    parcel.WriteInt32(0);
+    parcel.WriteString("appName");
+    parcel.WriteString("launchClientData");
+    std::shared_ptr<AAFwk::WantParams> extras;
+    parcel.WriteParcelable(extras.get());
+    parcel.WriteString("drmScheme");
+    parcel.WriteInt64(0);
+    parcel.WriteBool(false);
+    parcel.WriteBool(false);
+    parcel.WriteInt32(iconSize);
+}
+}
 
 class AVMediaDescriptionTest : public testing::Test {
 public:
@@ -167,15 +202,58 @@ HWTEST_F(AVMediaDescriptionTest, AVmediaDescriptionUnmarshalling001, TestSize.Le
 HWTEST_F(AVMediaDescriptionTest, AVmediaDescriptionMarshalling002, TestSize.Level0)
 {
     SLOGI("AVmediaDescriptionMarshalling002 Begin");
-    OHOS::Parcel parcel;
+    OHOS::MessageParcel parcel;
     auto pixelMap = std::make_shared<AVSessionPixelMap>();
-    std::vector<uint8_t> bigBuffer(10 * 1024 * 1024 + 1, 0x01);
+    std::vector<uint8_t> bigBuffer(AVMediaDescription::MAX_ICON_SIZE + 1, 0x01);
     pixelMap->SetInnerImgBuffer(bigBuffer);
     AVMediaDescription mediaDescription;
     mediaDescription.SetIcon(pixelMap);
     auto ret = mediaDescription.Marshalling(parcel);
     EXPECT_EQ(ret, true);
+    parcel.RewindRead(0);
+    std::unique_ptr<AVMediaDescription> unmarshallingPtr(AVMediaDescription::Unmarshalling(parcel));
+    ASSERT_NE(unmarshallingPtr, nullptr);
+    EXPECT_EQ(unmarshallingPtr->GetIcon(), nullptr);
     SLOGI("AVmediaDescriptionMarshalling002 End");
+}
+
+/**
+ * @tc.name: AVmediaDescriptionMarshalling003
+ * @tc.desc: icon within limit is preserved after marshalling and unmarshalling
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVMediaDescriptionTest, AVmediaDescriptionMarshalling003, TestSize.Level0)
+{
+    SLOGI("AVmediaDescriptionMarshalling003 Begin");
+    OHOS::MessageParcel parcel;
+    auto pixelMap = std::make_shared<AVSessionPixelMap>();
+    std::vector<uint8_t> iconBuffer = {0x01, 0x02, 0x03, 0x04};
+    pixelMap->SetInnerImgBuffer(iconBuffer);
+    AVMediaDescription mediaDescription;
+    mediaDescription.SetIcon(pixelMap);
+    EXPECT_TRUE(mediaDescription.Marshalling(parcel));
+    parcel.RewindRead(0);
+    std::unique_ptr<AVMediaDescription> unmarshallingPtr(AVMediaDescription::Unmarshalling(parcel));
+    ASSERT_NE(unmarshallingPtr, nullptr);
+    auto icon = unmarshallingPtr->GetIcon();
+    ASSERT_NE(icon, nullptr);
+    EXPECT_EQ(icon->GetInnerImgBuffer(), iconBuffer);
+    SLOGI("AVmediaDescriptionMarshalling003 End");
+}
+
+/**
+ * @tc.name: AVmediaDescriptionUnmarshalling002
+ * @tc.desc: unmarshalling with icon size exceeding limit returns nullptr
+ * @tc.type: FUNC
+ */
+HWTEST_F(AVMediaDescriptionTest, AVmediaDescriptionUnmarshalling002, TestSize.Level0)
+{
+    SLOGI("AVmediaDescriptionUnmarshalling002 Begin");
+    OHOS::MessageParcel parcel;
+    WriteMediaDescriptionForUnmarshalling(parcel, AVMediaDescription::MAX_ICON_SIZE + 1);
+    std::unique_ptr<AVMediaDescription> unmarshallingPtr(AVMediaDescription::Unmarshalling(parcel));
+    EXPECT_EQ(unmarshallingPtr, nullptr);
+    SLOGI("AVmediaDescriptionUnmarshalling002 End");
 }
 } // namespace AVSession
 } // namespace OHOS
