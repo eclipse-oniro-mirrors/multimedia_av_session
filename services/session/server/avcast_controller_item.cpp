@@ -45,7 +45,8 @@ AVCastControllerItem::~AVCastControllerItem()
 void AVCastControllerItem::Init(std::shared_ptr<IAVCastControllerProxy> castControllerProxy,
     const std::function<void(int32_t, std::vector<int32_t>&)>& validCommandsChangecallback,
     const std::function<void()>& preparecallback,
-    const std::function<void(int32_t, const std::string&)>& playerErrorCallback)
+    const std::function<void(int32_t, const std::string&)>& playerErrorCallback,
+    const std::function<int32_t(int32_t)>& volumeDegreeCallback)
 {
     std::lock_guard lockGuard(castControllerLock_);
     castControllerProxy_ = castControllerProxy;
@@ -55,6 +56,7 @@ void AVCastControllerItem::Init(std::shared_ptr<IAVCastControllerProxy> castCont
     validCommandsChangecallback_ = validCommandsChangecallback;
     preparecallback_ = preparecallback;
     playerErrorCallback_ = playerErrorCallback;
+    volumeDegreeCallback_ = volumeDegreeCallback;
     {
         std::lock_guard<std::mutex> lock(callbackToSessionLock_);
         isSessionCallbackAvailable_ = true;
@@ -214,7 +216,9 @@ int32_t AVCastControllerItem::SendControlCommand(const AVCastControlCommand& cmd
     CHECK_AND_RETURN_RET_LOG(castControllerProxy_ != nullptr, AVSESSION_ERROR, "streamPlayer null");
     AVSessionRadarInfo info("AVCastControllerItem::SendControlCommand");
     AVSessionRadar::GetInstance().SendControlCommandBegin(info);
-    castControllerProxy_->SendControlCommand(cmd);
+    if (!RouteVolumeDegreeToAudio(cmd)) {
+        castControllerProxy_->SendControlCommand(cmd);
+    }
     AVSessionRadar::GetInstance().SendControlCommandEnd(info);
     std::string API_PARAM_STRING = "cmd: " + std::to_string(cmd.GetCommand());
     HISYSEVENT_BEHAVIOR("SESSION_API_BEHAVIOR",
@@ -224,6 +228,21 @@ int32_t AVCastControllerItem::SendControlCommand(const AVCastControlCommand& cmd
         "ERROR_CODE", AVSESSION_SUCCESS,
         "ERROR_MSG", "SUCCESS");
     return AVSESSION_SUCCESS;
+}
+
+bool AVCastControllerItem::RouteVolumeDegreeToAudio(const AVCastControlCommand& cmd)
+{
+    if (cmd.GetCommand() != AVCastControlCommand::CAST_CONTROL_CMD_SET_VOLUME) {
+        return false;
+    }
+    CHECK_AND_RETURN_RET_LOG(volumeDegreeCallback_ != nullptr, false, "volume degree route unavailable");
+    int32_t volumeDegree = 0;
+    CHECK_AND_RETURN_RET_LOG(cmd.GetVolume(volumeDegree) == AVSESSION_SUCCESS, false, "GetVolume failed");
+    int32_t ret = volumeDegreeCallback_(volumeDegree);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, false,
+        "route volume degree through audio failed ret=%{public}d, forward directly", ret);
+    SLOGI("volume degree=%{public}d routed through audio zone", volumeDegree);
+    return true;
 }
 
 int32_t AVCastControllerItem::SendCustomData(const AAFwk::WantParams& data)

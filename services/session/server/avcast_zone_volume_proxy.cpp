@@ -43,14 +43,20 @@ void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerP
 {
     SLOGI("SetCastController");
     CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr, sink volume sync inactive");
-    CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
+    }
     UnbindCastController();
     // commit members only after the listener registers, a failed bind stays unbound for retry
     auto listener = std::make_shared<CastVolumeSyncListener>(weak_from_this());
     auto ret = castController->RegisterControllerListener(listener);
     CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "RegisterControllerListener failed ret=%{public}d", ret);
-    castController_ = castController;
-    castVolumeListener_ = listener;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController_ = castController;
+        castVolumeListener_ = listener;
+    }
 }
 
 int32_t AVCastZoneVolumeProxy::BindAudioZone(int64_t castHandle, const DeviceInfo& deviceInfo,
@@ -264,11 +270,27 @@ void AVCastZoneVolumeProxy::SyncStreamStatusFromCastState(const AVPlaybackState&
 
 void AVCastZoneVolumeProxy::UnbindCastController()
 {
-    if (castVolumeListener_ != nullptr && castController_ != nullptr) {
-        castController_->UnRegisterControllerListener(castVolumeListener_);
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    std::shared_ptr<CastVolumeSyncListener> castVolumeListener;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+        castVolumeListener = castVolumeListener_;
+        castVolumeListener_ = nullptr;
+        castController_ = nullptr;
     }
-    castVolumeListener_ = nullptr;
-    castController_ = nullptr;
+    if (castVolumeListener != nullptr && castController != nullptr) {
+        castController->UnRegisterControllerListener(castVolumeListener);
+    }
+}
+
+void AVCastZoneVolumeProxy::SetDegreeToAudio(int32_t volumeDegree)
+{
+    // SetVolumeDegree is loud: it applies the degree in the audio zone and triggers the
+    // SetSystemVolumeDegree callback, which forwards the degree to the cast device
+    int32_t ret = AudioAdapter::GetInstance().SetVolumeDegreeForZone(volumeDegree, uid_.load(), zoneId_.load());
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS,
+        "SetVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_.load());
 }
 
 void AVCastZoneVolumeProxy::SaveDegreeToAudio(int32_t volumeDegree)
@@ -285,7 +307,11 @@ void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
     CHECK_AND_RETURN_LOG(command.SetCommand(AVCastControlCommand::CAST_CONTROL_CMD_SET_VOLUME)
         == AVSESSION_SUCCESS, "SetCommand failed");
     CHECK_AND_RETURN_LOG(command.SetVolume(volumeDegree) == AVSESSION_SUCCESS, "SetVolume failed");
-    auto castController = castController_;
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+    }
     CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr");
     SLOGI("SendDegreeToCast volumeDegree=%{public}d", volumeDegree);
     castController->SendControlCommand(command);

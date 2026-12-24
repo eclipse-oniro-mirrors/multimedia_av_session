@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
 
 #include "audio_zone_types.h"
 #include "avcast_control_command.h"
@@ -83,9 +84,12 @@ private:
  * @brief volume proxy bound to a cast session: passes 0~100 degree volume between
  *        audio_framework and the cast device without conversion. Key-triggered
  *        degrees are only forwarded to the cast device because audio_framework
- *        has already applied the key itself; the cast broadcast echoed back from
- *        that push is matched by an echo count (each push arms one, each broadcast
- *        consumes one) and skipped;
+ *        has already applied the key itself; app command degrees are routed through
+ *        SetDegreeToAudio, which writes the degree into the audio zone
+ *        first and lets the SetSystemVolumeDegree callback do the cast forwarding,
+ *        so every degree change reaches the cast device through the same path;
+ *        the cast broadcast echoed back from a push is matched by an echo count
+ *        (each push arms one, each broadcast consumes one) and skipped;
  *        sink-reported degrees are saved back through the silent SaveVolumeDegree
  *        so later keys step from the applied value.
  */
@@ -228,6 +232,15 @@ public:
      */
     void SyncStreamStatusFromCastState(const AVPlaybackState& state);
 
+    /**
+     * @brief routes the app command degree into the cast audio zone through the loud
+     *        SetVolumeDegree, which triggers the SetSystemVolumeDegree callback to
+     *        forward the degree to the cast device, so the command never sends to
+     *        cast directly.
+     * @param { int32_t } volumeDegree - The degree volume (0~100) commanded by the app.
+     */
+    void SetDegreeToAudio(int32_t volumeDegree);
+
 private:
     /**
      * @brief collects the zone data for Bind: queries the cast network id and remote device
@@ -252,6 +265,7 @@ private:
     std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
     std::atomic<int32_t> forwardEchoPendingCount_ { 0 };
+    std::mutex castControllerMutex_;
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;

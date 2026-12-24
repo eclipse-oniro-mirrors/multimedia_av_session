@@ -383,6 +383,9 @@ public:
 
     sptr<IRemoteObject> GetAVCastControllerInner() override;
 
+    void SetCastControllerCallbacks(std::shared_ptr<AVCastControllerItem> castController,
+        std::shared_ptr<IAVCastControllerProxy> castControllerProxy);
+
     void SetCastControllerCallbackForCastCap(std::shared_ptr<IAVCastControllerProxy> castControllerProxy);
 
     void ReleaseAVCastControllerInner();
@@ -441,6 +444,8 @@ public:
     void SetSupportExtendedScreen(bool isSupport, bool isHotSwitch = false);
 
     void UpdateAdjustVolumeZone(bool isForeground);
+
+    int32_t SetCastVolumeDegree(int32_t volumeDegree);
 #endif
 
 #ifdef ENABLE_AVSESSION_SYSEVENT_CONTROL

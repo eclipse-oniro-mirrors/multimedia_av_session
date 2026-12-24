@@ -1464,6 +1464,24 @@ sptr<IRemoteObject> AVSessionItem::GetAVCastControllerInner()
         [holder = castController](const auto*) {});
     CHECK_AND_RETURN_RET_LOG(sharedPtr != nullptr, nullptr, "malloc AVCastControllerItem failed");
     ReportAVCastControllerInfo();
+    SetCastControllerCallbacks(sharedPtr, castControllerProxy);
+    {
+        std::lock_guard lockGuard(castControllersLock_);
+        castControllers_.emplace_back(sharedPtr);
+    }
+    sptr<IRemoteObject> remoteObject = castController;
+    sharedPtr->SetSessionTag(descriptor_.sessionTag_);
+    sharedPtr->SetSessionId(descriptor_.sessionId_);
+    sharedPtr->SetUserId(userId_);
+    SetCastControllerCallbackForCastCap(castControllerProxy);
+    InitializeCastCommands();
+    if (SearchSpidInCapability(castHandleDeviceId_)) { castControllerProxy->SetSpid(GetSpid()); }
+    return remoteObject;
+}
+
+void AVSessionItem::SetCastControllerCallbacks(std::shared_ptr<AVCastControllerItem> castController,
+    std::shared_ptr<IAVCastControllerProxy> castControllerProxy)
+{
     auto weakThis = wptr<AVSessionItem>(this);
     auto validCallback = [weakThis](int32_t cmd, std::vector<int32_t>& supportedCastCmds) {
         auto sharedThis = weakThis.promote();
@@ -1485,19 +1503,13 @@ sptr<IRemoteObject> AVSessionItem::GetAVCastControllerInner()
         CHECK_AND_RETURN_LOG(sharedThis != nullptr, "AVSessionItem is already destroyed");
         sharedThis->ReportOnPlayerError(errorCode, errorMsg);
     };
-    sharedPtr->Init(castControllerProxy, validCallback, preparecallback, playerErrorCallback);
-    {
-        std::lock_guard lockGuard(castControllersLock_);
-        castControllers_.emplace_back(sharedPtr);
-    }
-    sptr<IRemoteObject> remoteObject = castController;
-    sharedPtr->SetSessionTag(descriptor_.sessionTag_);
-    sharedPtr->SetSessionId(descriptor_.sessionId_);
-    sharedPtr->SetUserId(userId_);
-    SetCastControllerCallbackForCastCap(castControllerProxy);
-    InitializeCastCommands();
-    if (SearchSpidInCapability(castHandleDeviceId_)) { castControllerProxy->SetSpid(GetSpid()); }
-    return remoteObject;
+    auto volumeDegreeCallback = [weakThis](int32_t volumeDegree) -> int32_t {
+        auto sharedThis = weakThis.promote();
+        CHECK_AND_RETURN_RET_LOG(sharedThis != nullptr, AVSESSION_ERROR, "AVSessionItem is already destroyed");
+        return sharedThis->SetCastVolumeDegree(volumeDegree);
+    };
+    castController->Init(castControllerProxy, validCallback, preparecallback, playerErrorCallback,
+        volumeDegreeCallback);
 }
 
 void AVSessionItem::SetCastControllerCallbackForCastCap(std::shared_ptr<IAVCastControllerProxy> castControllerProxy)
@@ -2269,6 +2281,14 @@ void AVSessionItem::UpdateAdjustVolumeZone(bool isForeground)
     std::lock_guard lockGuard(castLock_);
     CHECK_AND_RETURN_LOG(volumeProxy_ != nullptr, "cast volume proxy is not registered");
     volumeProxy_->UpdateAdjustVolumeZone(isForeground);
+}
+
+int32_t AVSessionItem::SetCastVolumeDegree(int32_t volumeDegree)
+{
+    std::lock_guard lockGuard(castLock_);
+    CHECK_AND_RETURN_RET_LOG(volumeProxy_ != nullptr, AVSESSION_ERROR, "cast volume proxy is not registered");
+    volumeProxy_->SetDegreeToAudio(volumeDegree);
+    return AVSESSION_SUCCESS;
 }
 
 void AVSessionItem::UnregisterVolumeProxy()

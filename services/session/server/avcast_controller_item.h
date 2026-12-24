@@ -33,7 +33,8 @@ public:
     void Init(std::shared_ptr<IAVCastControllerProxy> castControllerProxy,
         const std::function<void(int32_t, std::vector<int32_t>&)>& validCommandsChangecallback,
         const std::function<void()>& preparecallback,
-        const std::function<void(int32_t, const std::string&)>& playerErrorCallback);
+        const std::function<void(int32_t, const std::string&)>& playerErrorCallback,
+        const std::function<int32_t(int32_t)>& volumeDegreeCallback = nullptr);
 
     void OnCastPlaybackStateChange(const AVPlaybackState& state) override;
 
@@ -125,6 +126,7 @@ private:
     bool IsStopState(int32_t playbackState);
     void CheckIfCancelCastCapsule();
     void ReportPrepare(int32_t preRet, const AVQueueItem& avQueueItem);
+    bool RouteVolumeDegreeToAudio(const AVCastControlCommand& cmd);
 
     std::shared_ptr<IAVCastControllerProxy> castControllerProxy_;
     sptr<IAVCastControllerCallback> callback_;
@@ -132,6 +134,7 @@ private:
     std::function<void(int32_t, std::vector<int32_t>&)> validCommandsChangecallback_;
     std::function<void()> preparecallback_;
     std::function<void(int32_t, const std::string&)> playerErrorCallback_;
+    std::function<int32_t(int32_t)> volumeDegreeCallback_;
     int32_t removeCmdStep_ = 1000;
     int32_t currentState_ = AVPlaybackState::PLAYBACK_STATE_INITIAL;
     std::string sessionTag_;

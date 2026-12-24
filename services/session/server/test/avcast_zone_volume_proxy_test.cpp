@@ -201,6 +201,59 @@ static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SilentSave001, TestSize
 }
 
 /**
+ * @tc.name  : AVCastZoneVolumeProxy_SetDegreeToAudio_NoDirectCastSend001
+ * @tc.number: AVCastZoneVolumeProxy_SetDegreeToAudio_NoDirectCastSend001
+ * @tc.desc  : The command routing entry never sends to cast directly: out-of-range
+ *             degrees and a missing audio zone are dropped by audio_framework, so no
+ *             cast command leaves the proxy.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetDegreeToAudio_NoDirectCastSend001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    // out-of-range degrees are rejected by audio_framework, never forwarded directly
+    proxy->SetDegreeToAudio(-1);
+    proxy->SetDegreeToAudio(AVCastZoneVolumeProxy::maxVolumeDegree + 1);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    // no audio zone registered: the audio call fails, still no direct cast send
+    proxy->SetDegreeToAudio(50);
+    EXPECT_EQ(controller->receivedCount_, 0);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetDegreeToAudio_RouteThroughAudio001
+ * @tc.number: AVCastZoneVolumeProxy_SetDegreeToAudio_RouteThroughAudio001
+ * @tc.desc  : The command routing entry only writes the degree into the cast audio zone
+ *             (SetVolumeDegree), never sends to cast directly; the SetSystemVolumeDegree
+ *             callback audio_framework triggers afterwards forwards the degree and arms
+ *             the forward echo count, so the sink echo of the command is skipped without
+ *             SaveDegreeToAudio, exactly like a volume key press.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetDegreeToAudio_RouteThroughAudio001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetZoneInfo(1, 100);
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // routing delegates to audio and sends no cast command itself, whatever audio returns
+    proxy->SetDegreeToAudio(50);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    // audio_framework applied the degree in the zone and called back: forwarded to cast
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 50);
+    // the sink echo of that forward is consumed by the armed echo count, not saved
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 47, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+}
+
+/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a
