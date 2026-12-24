@@ -602,8 +602,8 @@ private:
     std::atomic<bool> isMediaKeySupport = false;
     bool isNotShowNotification_ = false;
     bool isMediaChange_ = true;
-    bool isRecommendMediaChange_ = false;
-    bool isRecommend_ = false;
+    std::atomic<bool> isRecommendMediaChange_ = false;
+    std::atomic<bool> isRecommend_ = false;
     std::atomic<bool> isPlayingState_ {false};
     std::atomic<bool> isSetLaunchAbility_ {false};
 

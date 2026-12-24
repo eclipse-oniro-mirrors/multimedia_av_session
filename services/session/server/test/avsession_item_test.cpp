@@ -618,9 +618,9 @@ HWTEST_F(AVsessionItemTest, AVSessionItem_DelRecommend_001, TestSize.Level1)
 {
     SLOGD("AVSessionItem_DelRecommend_001 begin!");
     EXPECT_NE(g_AVSessionItem, nullptr);
-    g_AVSessionItem->isRecommend_ = true;
+    g_AVSessionItem->isRecommend_.store(true);
     g_AVSessionItem->DelRecommend();
-    EXPECT_EQ(g_AVSessionItem->isRecommend_, false);
+    EXPECT_EQ(g_AVSessionItem->isRecommend_.load(), false);
     SLOGD("AVSessionItem_DelRecommend_001 end!");
 }
 

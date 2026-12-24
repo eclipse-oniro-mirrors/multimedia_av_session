@@ -234,9 +234,9 @@ int32_t AVSessionItem::Destroy()
 void AVSessionItem::DelRecommend()
 {
     CHECK_AND_RETURN_LOG(!IsSinkCastSession(), "remote cast session, return");
-    if (isRecommend_) {
+    if (isRecommend_.load()) {
         AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), "", "", "", -1);
-        isRecommend_ = false;
+        isRecommend_.store(false);
     }
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     CHECK_AND_RETURN_LOG(castHandle_ > 0, "delete recommend without casthandler");
@@ -398,18 +398,18 @@ void AVSessionItem::UpdateRecommendInfo(bool needRecommend)
         extra = extras_;
     }
     SLOGI("assetChange:%{public}d AddFront:%{public}d supportCast:%{public}d filter:%{public}d duration:%{public}d",
-        isRecommendMediaChange_, isFirstAddToFront_.load(), IsAppSupportCast(), meta.GetFilter(),
+        isRecommendMediaChange_.load(), isFirstAddToFront_.load(), IsAppSupportCast(), meta.GetFilter(),
         static_cast<int>(meta.GetDuration()));
     if (needRecommend) {
-        if (isRecommendMediaChange_ && !isFirstAddToFront_.load() && IsAppSupportCast() && meta.GetDuration() != 0) {
-            isRecommendMediaChange_ = false;
-            isRecommend_ = true;
+        if (isRecommendMediaChange_.load() && !isFirstAddToFront_.load() && IsAppSupportCast() && meta.GetDuration() != 0) {
+            isRecommendMediaChange_.store(false);
+            isRecommend_.store(true);
             AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), GetSessionId(),
                 GetSessionType(), meta.GetAssetId(), meta.GetDuration());
         }
     } else {
-        if (isRecommend_) {
-            isRecommendMediaChange_ = true;
+        if (isRecommend_.load()) {
+            isRecommendMediaChange_.store(true);
             AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), GetSessionId(), GetSessionType(),
                 metaData_.GetAssetId(), -1);
         }
@@ -592,7 +592,7 @@ void AVSessionItem::UpdateMetaData(const AVMetaData& meta)
     ReportSetAVMetaDataInfo(meta);
     if ((metaData_.GetAssetId() != meta.GetAssetId()) || CheckTitleChange(meta)) {
         isMediaChange_ = true;
-        isRecommendMediaChange_ = true;
+        isRecommendMediaChange_.store(true);
         SetLyricTitle(meta.GetTitle());
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
         if (AVRouter::GetInstance().IsStreamToMirrorFromSink()) {
@@ -1299,10 +1299,10 @@ int32_t AVSessionItem::SetExtras(const AAFwk::WantParams& extras)
             SetExtrasInner(list);
         }
     }
-    if (isRecommendMediaChange_ && !isFirstAddToFront_.load() && IsAppSupportCast() &&
+    if (isRecommendMediaChange_.load() && !isFirstAddToFront_.load() && IsAppSupportCast() &&
         GetMetaDataWithoutImg().GetDuration() != 0) {
-        isRecommendMediaChange_ = false;
-        isRecommend_ = true;
+        isRecommendMediaChange_.store(false);
+        isRecommend_.store(true);
         AVSessionHiAnalyticsReport::PublishRecommendInfo(GetBundleName(), GetSessionId(),
             GetSessionType(), GetMetaDataWithoutImg().GetAssetId(), GetMetaDataWithoutImg().GetDuration());
     }

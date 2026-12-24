@@ -684,6 +684,13 @@ int32_t MigrateAVSessionProxy::ColdStartForSuper(AAFwk::WantParams& extras)
     auto value = extras.GetParam(MIGRATE_BUNDLE_NAME);
     AAFwk::IString* stringValue = AAFwk::IString::Query(value);
     CHECK_AND_RETURN_RET_LOG(stringValue != nullptr, AVSESSION_ERROR, "extras have no bundleName value");
+    std::string deviceId;
+    {
+        std::lock_guard deviceIdLockGuard(migrateProxyDeviceIdLock_);
+        deviceId = deviceId_;
+    }
+    CHECK_AND_RETURN_RET_LOG(!deviceId.empty(), AVSESSION_ERROR,
+        "ColdStartForSuper deviceId is empty");
     std::string bundleName = AAFwk::String::Unbox(stringValue);
     std::string playerId = isDualFrameMode_ ? std::to_string(JavaStringHashCode(bundleName)) : bundleName;
     cJSON* controlMsg = SoftbusSessionUtils::GetNewCJSONObject();
@@ -697,7 +704,7 @@ int32_t MigrateAVSessionProxy::ColdStartForSuper(AAFwk::WantParams& extras)
     std::string msg = std::string({mMode_, COLD_START});
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
     cJSON_Delete(controlMsg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(deviceId, msg);
     return AVSESSION_SUCCESS;
 }
 
