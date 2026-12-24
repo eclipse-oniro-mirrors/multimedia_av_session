@@ -71,6 +71,7 @@ void MigrateAVSessionProxyForSuperTest::SetUp()
         g_migrateAVSessionProxyForSuper->controllerStackForMigrateIn_.clear();
         g_migrateAVSessionProxyForSuper->orderedSessionRefreshList_.clear();
         g_migrateAVSessionProxyForSuper->sessionRefreshList_.clear();
+        g_migrateAVSessionProxyForSuper->deviceId_ = "test_device_id";
     }
 }
 
