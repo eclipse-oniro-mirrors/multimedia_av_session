@@ -84,6 +84,12 @@ int32_t MigrateAVSessionProxy::GetUserId() const
     return userId_;
 }
 
+std::string MigrateAVSessionProxy::GetDeviceId()
+{
+    std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
+    return deviceId_;
+}
+
 bool MigrateAVSessionProxy::UseSendMessageForConnect() const
 {
     return isDualFrameMode_;
@@ -479,11 +485,7 @@ void MigrateAVSessionProxy::SetVolume(const AAFwk::WantParams& extras)
     AAFwk::IInteger* ao = AAFwk::IInteger::Query(volume);
     CHECK_AND_RETURN_LOG(ao != nullptr, "extras have no value");
 
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     CHECK_AND_RETURN_LOG(!deviceId.empty(), "SetVolume deviceId is empty");
     volumeNum_.store(OHOS::AAFwk::Integer::Unbox(ao));
     cJSON* value = SoftbusSessionUtils::GetNewCJSONObject();
@@ -510,11 +512,7 @@ void MigrateAVSessionProxy::SelectOutputDevice(const AAFwk::WantParams& extras)
     AAFwk::IString* stringValue = AAFwk::IString::Query(value);
     CHECK_AND_RETURN_LOG(stringValue != nullptr, "extras have no value");
 
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     CHECK_AND_RETURN_LOG(!deviceId.empty(), "SelectOutputDevice deviceId is empty");
     std::string deviceValue = AAFwk::String::Unbox(stringValue);
     std::string msg = std::string({mMode_, SYNC_SWITCH_AUDIO_DEVICE_COMMAND});
@@ -593,11 +591,7 @@ void MigrateAVSessionProxy::GetPreferredOutputDeviceForRendererInfo(AAFwk::WantP
 
 void MigrateAVSessionProxy::GetVersion(AAFwk::WantParams& extras)
 {
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     std::lock_guard<std::mutex> lock(versionMapMtx_);
     auto it = deviceVersionMap_.find(deviceId);
     if (it != deviceVersionMap_.end()) {
@@ -612,11 +606,7 @@ void MigrateAVSessionProxy::GetVersion(AAFwk::WantParams& extras)
 void MigrateAVSessionProxy::ColdStartFromProxy()
 {
     SLOGI("proxy send in ColdStartFromProxy case with bundleName:%{public}s", elementName_.GetAbilityName().c_str());
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     CHECK_AND_RETURN_LOG(!deviceId.empty(), "ColdStartFromProxy deviceId is empty");
     std::string msg = std::string({mMode_, COLD_START});
 
@@ -1018,11 +1008,7 @@ void MigrateAVSessionProxy::ProcessLongPauseNotify(cJSON* jsonValue)
 void MigrateAVSessionProxy::SendControlCommandMsg(int32_t commandCode, std::string commandArgsStr)
 {
     SLOGI("SendControlCommandMsg with code:%{public}d", commandCode);
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     CHECK_AND_RETURN_LOG(!deviceId.empty(), "SendControlCommandMsg deviceId is empty");
     std::string msg = std::string({mMode_, SYNC_COMMAND});
 
@@ -1050,11 +1036,7 @@ void MigrateAVSessionProxy::SendControlCommandMsg(int32_t commandCode, std::stri
 void MigrateAVSessionProxy::SendMediaControlNeedStateMsg(bool isMock)
 {
     SLOGI("SendMediaControlNeedStateMsg with state:%{public}d|mock:%{public}d", isNeedByMediaControl.load(), isMock);
-    std::string deviceId;
-    {
-        std::lock_guard lockGuard(migrateProxyDeviceIdLock_);
-        deviceId = deviceId_;
-    }
+    std::string deviceId = GetDeviceId();
     CHECK_AND_RETURN_LOG(!deviceId.empty(), "SendMediaControlNeedStateMsg deviceId is empty");
     std::string msg = std::string({mMode_, SYNC_MEDIA_CONTROL_NEED_STATE});
 
