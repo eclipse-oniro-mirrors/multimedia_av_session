@@ -15,7 +15,6 @@ import("//build/ohos.gni")
 import("//build/ohos/cli/ohos_cli_executable.gni")
 
 ohos_cli_executable("ohos-avsession-manager") {
-  branch_protector_ret = "pac_ret"
   cli_config_file = "config.json"
 
   sanitize = {
@@ -29,7 +28,11 @@ ohos_cli_executable("ohos-avsession-manager") {
     "-g",
     "-Wall",
   ]
-  
+
+  if (target_cpu == "arm64") {
+    cflags += [ "-mbranch-protection=pac-ret+b-key" ]
+  }
+
   if (target_cpu == "arm") {
     cflags += [ "-DBINDER_IPC_32BIT" ]
   }
