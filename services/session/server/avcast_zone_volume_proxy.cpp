@@ -199,6 +199,18 @@ int32_t AVCastZoneVolumeProxy::GetSystemVolume(const AudioStandard::DeviceType d
     return lastKnownDegree_.load();
 }
 
+int32_t AVCastZoneVolumeProxy::SetMute(const AudioStandard::DeviceType deviceType,
+    const AudioStandard::AudioVolumeType volumeType, const bool mute)
+{
+    SLOGI("SetMute volumeType=%{public}d mute=%{public}d", static_cast<int32_t>(volumeType), mute);
+    if (volumeType != AudioStandard::STREAM_MUSIC) {
+        SLOGI("volumeType=%{public}d is not media volume, skip cast mute forwarding", volumeType);
+        return AVSESSION_SUCCESS;
+    }
+    SendMuteToCast();
+    return AVSESSION_SUCCESS;
+}
+
 void AVCastZoneVolumeProxy::OnVolumeChanged(int volume)
 {
     SLOGI("OnVolumeChanged volume=%{public}d", volume);
@@ -319,6 +331,20 @@ void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
     castController->SendControlCommand(command);
     forwardEchoPendingCount_.fetch_add(1, std::memory_order_relaxed);
     lastBroadcastDegree_.store(-1);
+}
+
+void AVCastZoneVolumeProxy::SendMuteToCast()
+{
+    AVCastControlCommand command;
+    CHECK_AND_RETURN_LOG(command.SetCommand(AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE)
+        == AVSESSION_SUCCESS, "SetCommand failed");
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+    }
+    CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr");
+    castController->SendControlCommand(command);
 }
 } // namespace OHOS::AVSession
 #endif

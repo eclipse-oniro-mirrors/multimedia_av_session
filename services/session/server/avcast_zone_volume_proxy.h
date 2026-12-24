@@ -92,7 +92,9 @@ private:
  *        (each push arms one and opens a new broadcast event, each new broadcast
  *        value consumes one, repeats of the same value consume none) and skipped;
  *        sink-reported degrees are saved back through the silent SaveVolumeDegree
- *        so later keys step from the applied value.
+ *        so later keys step from the applied value; audio mute changes toggle the
+ *        cast mute state once per change, cast+ reports no mute callback and the
+ *        volume broadcast after unmute flows through the sink sync path.
  */
 class AVCastZoneVolumeProxy : public AudioStandard::AudioZoneVolumeProxy,
     public std::enable_shared_from_this<AVCastZoneVolumeProxy> {
@@ -135,6 +137,19 @@ public:
      */
     int32_t GetSystemVolume(const AudioStandard::DeviceType deviceType,
         const AudioStandard::AudioVolumeType volumeType) override;
+
+    /**
+     * @brief mute entry from audio_framework: toggles the cast mute state once per
+     *        audio mute change, so the flip always lands on the state audio asks for;
+     *        cast+ reports no mute callback, the volume broadcast after unmute flows
+     *        through the normal sink sync path.
+     * @param { DeviceType } deviceType - The device type of the mute event.
+     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
+     * @param { bool } mute - The mute state audio_framework applied.
+     * @return { int32_t } SUCCESS when the proxy handled the mute event.
+     */
+    int32_t SetMute(const AudioStandard::DeviceType deviceType,
+        const AudioStandard::AudioVolumeType volumeType, const bool mute) override;
 
     /**
      * @brief reverse sync entry from cast sink volume change, degree passed through;
@@ -264,6 +279,11 @@ private:
      * @brief sends degree to the cast device without conversion.
      */
     void SendDegreeToCast(int32_t volumeDegree);
+
+    /**
+     * @brief sends the toggle mute command to the cast device.
+     */
+    void SendMuteToCast();
 
     std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };

@@ -326,6 +326,60 @@ static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_BurstKeepsEchoCounts001
 }
 
 /**
+ * @tc.name  : AVCastZoneVolumeProxy_SetMute_ForwardToCast001
+ * @tc.number: AVCastZoneVolumeProxy_SetMute_ForwardToCast001
+ * @tc.desc  : Audio mute and unmute each send one toggle mute command to the cast
+ *             device: the mute command reports no callback so no volume sync happens,
+ *             and the volume broadcast after unmute carries the current degree and
+ *             flows through the normal sink sync path.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetMute_ForwardToCast001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    // mute: one toggle command, cast+ reports no callback so the degree stays unknown
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedCmd_, AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), -1);
+    // unmute: another toggle command
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, false),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 2);
+    EXPECT_EQ(controller->receivedCmd_, AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE);
+    // the volume broadcast after unmute carries the current degree and syncs normally
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 8, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 8);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetMute_NonMusicType_NoForward001
+ * @tc.number: AVCastZoneVolumeProxy_SetMute_NonMusicType_NoForward001
+ * @tc.desc  : Non-media volume types are not forwarded to the cast device: the mute
+ *             event is acknowledged without any cast command.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetMute_NonMusicType_NoForward001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_RING, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_VOICE_CALL, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 1);
+}
+
+/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a
