@@ -688,6 +688,28 @@ int32_t AVSessionServiceProxy::SendSystemControlCommand(const AVControlCommand& 
     return reply.ReadInt32(res) ? res : AVSESSION_ERROR;
 }
 
+int32_t AVSessionServiceProxy::SendSystemControlCommandForUid(const AVControlCommand& command,
+                                                              const std::vector<int32_t>& uidList)
+{
+    MessageParcel data;
+    CHECK_AND_RETURN_RET_LOG(data.WriteInterfaceToken(GetDescriptor()), ERR_MARSHALLING,
+                             "write interface token failed");
+    SLOGI("try SendSystemControlCommandForUid with cmd=%{public}d, uidList size=%{public}zu",
+          command.GetCommand(), uidList.size());
+    CHECK_AND_RETURN_RET_LOG(data.WriteParcelable(&command), ERR_MARSHALLING, "write command failed");
+    CHECK_AND_RETURN_RET_LOG(data.WriteInt32Vector(uidList), ERR_MARSHALLING, "write uidList failed");
+
+    auto remote = Remote();
+    CHECK_AND_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST, "get remote service failed");
+    MessageParcel reply;
+    MessageOption option;
+    CHECK_AND_RETURN_RET_LOG(remote->SendRequest(
+        static_cast<uint32_t>(AvsessionSeviceInterfaceCode::SERVICE_CMD_SEND_SYSTEM_CONTROL_COMMAND_FOR_UID),
+        data, reply, option) == 0, ERR_IPC_SEND_REQUEST, "send request failed");
+    int32_t res = AVSESSION_ERROR;
+    return reply.ReadInt32(res) ? res : AVSESSION_ERROR;
+}
+
 int32_t AVSessionServiceProxy::SendSystemCommonCommand(const std::string& commonCommand,
     const AAFwk::WantParams& commandArgs)
 {

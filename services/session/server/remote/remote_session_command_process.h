@@ -120,6 +120,12 @@ public:
         return AVSESSION_SUCCESS;
     }
 
+    int32_t SendSystemControlCommandForUid(const AVControlCommand& command,
+        const std::vector<int32_t>& uidList) override
+    {
+        return AVSESSION_SUCCESS;
+    }
+
     int32_t SendSystemCommonCommand(const std::string& commonCommand, const AAFwk::WantParams& commandArgs) override
     {
         return AVSESSION_SUCCESS;

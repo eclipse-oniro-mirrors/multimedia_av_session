@@ -59,6 +59,7 @@ enum class AvsessionSeviceInterfaceCode {
     SERVICE_CMD_START_AV_PLAYBACK_FOR_ZONE,
 #endif
     SERVICE_CMD_START_CAST_WITH_ARGS,
+    SERVICE_CMD_SEND_SYSTEM_CONTROL_COMMAND_FOR_UID,
     SERVICE_CMD_MAX
 };
 } // namespace OHOS::AVSession

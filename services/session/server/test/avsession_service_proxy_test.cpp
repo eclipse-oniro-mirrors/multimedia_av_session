@@ -167,6 +167,34 @@ static HWTEST_F(AVSessionServiceProxyTest, GetSessionDescriptors001, testing::ex
     SLOGI("GetSessionDescriptors001, end");
 }
 
+/**
+ * @tc.name: SendSystemControlCommandForUid001
+ * @tc.desc: Test SendSystemControlCommandForUid returns success when uid list matches a front session
+ * @tc.type: FUNC
+ */
+static HWTEST_F(AVSessionServiceProxyTest, SendSystemControlCommandForUid001, testing::ext::TestSize.Level0)
+{
+    SLOGI("SendSystemControlCommandForUid001, start");
+
+    sptr<ISystemAbilityManager> mgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    ASSERT_NE(mgr, nullptr);
+    sptr<IRemoteObject> sessionService = mgr->GetSystemAbility(AVSESSION_SERVICE_ID);
+    ASSERT_NE(sessionService, nullptr);
+
+    std::shared_ptr<AVSessionServiceProxy> avSessionServiceProxy =
+        std::make_shared<AVSessionServiceProxy>(sessionService);
+
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    std::vector<int32_t> uidList { 100001, 100002 };
+    int32_t ret = avSessionServiceProxy->SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+
+    sessionService = nullptr;
+    avSessionServiceProxy = nullptr;
+    SLOGI("SendSystemControlCommandForUid001, end");
+}
+
 #ifdef CAR_FEATURE_ENABLE
 /**
  * @tc.name: GetSessionDescriptorsForAudioZone001

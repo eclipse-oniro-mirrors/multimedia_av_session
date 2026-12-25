@@ -274,6 +274,27 @@ public:
     virtual int32_t SendSystemControlCommand(const AVControlCommand& command) = 0;
 
     /**
+     * Send system control command to a front session whose uid is in the specified list.
+     *
+     * Use this API only when routing control commands from an external media source
+     * (e.g., Bluetooth, NearLink) to a specific app by uid; uidList must be non-empty.
+     * When uidList is empty, use {@link SendSystemControlCommand} instead.
+     *
+     * @param command Relevant commands and parameters of AVSession {@AVControlCommand}
+     * @param uidList Non-empty uid list used to match front sessions
+     * @return Returns AVSESSION_SUCCESS if a matched session is found and the command is sent;
+     *         returns ERR_COMMAND_NOT_SUPPORT if the command is invalid;
+     *         returns ERR_INVALID_PARAM if uidList is empty;
+     *         returns ERR_SESSION_NOT_EXIST if no front session matches the uidList;
+     *         returns ERR_COMMAND_SEND_EXCEED_MAX if a matched session is found but the command
+     *         send rate limit is exceeded;
+     *         returns ERR_SERVICE_NOT_EXIST if the AVSession service is not available;
+     *         returns AVSESSION_ERROR on service exception.
+     */
+    virtual int32_t SendSystemControlCommandForUid(const AVControlCommand& command,
+        const std::vector<int32_t>& uidList) = 0;
+
+    /**
      * Send system common command.
      *
      * @param commonCommand The command name to be sent.

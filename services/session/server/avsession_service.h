@@ -249,6 +249,9 @@ public:
 
     int32_t SendSystemControlCommand(const AVControlCommand& command) override;
 
+    int32_t SendSystemControlCommandForUid(const AVControlCommand& command,
+        const std::vector<int32_t>& uidList) override;
+
     int32_t SendSystemCommonCommand(const std::string& commonCommand, const AAFwk::WantParams& commandArgs) override;
 
     int32_t RegisterClientDeathObserver(const sptr<IClientDeath>& observer) override;
@@ -807,6 +810,8 @@ private:
 
     bool CheckSessionHandleKeyEvent(bool procCmd, AVControlCommand cmd, const MMI::KeyEvent& keyEvent,
         sptr<AVSessionItem> session, const std::string& deviceId = "");
+
+    void FillCallerTypeByUid(CommandInfo& cmdInfo, int32_t uid) const;
 
     bool IsAncoValid();
 

@@ -2659,6 +2659,99 @@ static HWTEST_F(AVSessionServiceTest, SendSystemControlCommand003, TestSize.Leve
 }
 
 /**
+* @tc.name: SendSystemControlCommandForUid001
+* @tc.desc: Send control command for uid list, the front session uid is in the list.
+* @tc.type: FUNC
+* @tc.require: AR000H31JB
+*/
+static HWTEST_F(AVSessionServiceTest, SendSystemControlCommandForUid001, TestSize.Level0)
+{
+    SLOGI("SendSystemControlCommandForUid001 begin!");
+    OHOS::AppExecFwk::ElementName elementName;
+    elementName.SetBundleName(g_testAnotherBundleName);
+    elementName.SetAbilityName(g_testAnotherAbilityName);
+    OHOS::sptr<AVSessionItem> avsessionHere =
+        avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO, false, elementName);
+    ASSERT_TRUE(avsessionHere != nullptr);
+    avservice_->UpdateFrontSession(avsessionHere, true);
+    std::vector<int32_t> uidList { static_cast<int32_t>(avsessionHere->GetUid()) };
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    int32_t ret = avservice_->SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+    avservice_->HandleSessionRelease(avsessionHere->GetSessionId());
+    avsessionHere->Destroy();
+    SLOGI("SendSystemControlCommandForUid001 end!");
+}
+
+/**
+* @tc.name: SendSystemControlCommandForUid002
+* @tc.desc: No matching uid in the front session list returns session not exist.
+* @tc.type: FUNC
+* @tc.require: AR000H31JB
+*/
+static HWTEST_F(AVSessionServiceTest, SendSystemControlCommandForUid002, TestSize.Level0)
+{
+    SLOGI("SendSystemControlCommandForUid002 begin!");
+    OHOS::AppExecFwk::ElementName elementName;
+    elementName.SetBundleName(g_testAnotherBundleName);
+    elementName.SetAbilityName(g_testAnotherAbilityName);
+    OHOS::sptr<AVSessionItem> avsessionHere =
+        avservice_->CreateSessionInner(g_testSessionTag, AVSession::SESSION_TYPE_AUDIO, false, elementName);
+    ASSERT_TRUE(avsessionHere != nullptr);
+    avservice_->UpdateFrontSession(avsessionHere, true);
+    std::vector<int32_t> uidList { static_cast<int32_t>(avsessionHere->GetUid()) + 9999 };
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    int32_t ret = avservice_->SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(ret, OHOS::AVSession::ERR_SESSION_NOT_EXIST);
+    avservice_->HandleSessionRelease(avsessionHere->GetSessionId());
+    avsessionHere->Destroy();
+    SLOGI("SendSystemControlCommandForUid002 end!");
+}
+
+/**
+* @tc.name: SendSystemControlCommandForUid003
+* @tc.desc: Top session does not match uidList, a front list session matches.
+* @tc.type: FUNC
+* @tc.require: AR000H31JB
+*/
+static HWTEST_F(AVSessionServiceTest, SendSystemControlCommandForUid003, TestSize.Level0)
+{
+    SLOGI("SendSystemControlCommandForUid003 begin!");
+    int32_t userId = avservice_->GetUsersManager().GetCurrentUserId();
+    auto sessionListForFront = avservice_->GetUsersManager().GetCurSessionListForFront(userId);
+    size_t originalSize = sessionListForFront->size();
+
+    // A null entry exercises the CHECK_AND_CONTINUE guard inside the for loop.
+    sessionListForFront->push_back(nullptr);
+
+    AVSessionDescriptor descriptor;
+    descriptor.sessionTag_ = g_testSessionTag;
+    descriptor.sessionType_ = AVSession::SESSION_TYPE_AUDIO;
+    descriptor.elementName_.SetBundleName(g_testAnotherBundleName);
+    descriptor.elementName_.SetAbilityName(g_testAnotherAbilityName);
+    OHOS::sptr<AVSessionItem> avsessionFront = new AVSessionItem(descriptor, userId);
+    static constexpr int32_t FRONT_UID = 5557;
+    avsessionFront->SetUid(FRONT_UID);
+    sessionListForFront->push_back(avsessionFront);
+
+    // The top session (if any) does not own FRONT_UID, so the else-branch iterates
+    // the front list, skips the null entry, and matches avsessionFront.
+    std::vector<int32_t> uidList { FRONT_UID };
+    AVControlCommand command;
+    command.SetCommand(AVControlCommand::SESSION_CMD_STOP);
+    int32_t ret = avservice_->SendSystemControlCommandForUid(command, uidList);
+    EXPECT_EQ(ret, AVSESSION_SUCCESS);
+
+    while (sessionListForFront->size() > originalSize) {
+        sessionListForFront->pop_back();
+    }
+    avsessionFront->Destroy();
+    SLOGI("SendSystemControlCommandForUid003 end!");
+}
+
+/**
 * @tc.name: SendSystemCommonCommand001
 * @tc.desc: valid command and args
 * @tc.type: FUNC
