@@ -648,6 +648,9 @@ int32_t MigrateAVSessionProxy::ProcessPlaybackStateForSuper(cJSON* jsonValue)
 int32_t MigrateAVSessionProxy::SendControlCommandMsgForSuper(int32_t commandCode, const std::string& sessionId,
     std::string commandArgsStr)
 {
+    std::string deviceId = GetDeviceId();
+    CHECK_AND_RETURN_RET_LOG(!deviceId.empty(), AVSESSION_ERROR,
+        "SendControlCommandMsgForSuper deviceId is empty");
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
     CHECK_AND_RETURN_RET_LOG(
         !sessionId.empty() && sessionStackForMigrateIn_.find(sessionId) != sessionStackForMigrateIn_.end(),
@@ -675,7 +678,7 @@ int32_t MigrateAVSessionProxy::SendControlCommandMsgForSuper(int32_t commandCode
     std::string msg = std::string({mMode_, SYNC_COMMAND});
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
     cJSON_Delete(controlMsg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(deviceId, msg);
     return AVSESSION_SUCCESS;
 }
 
@@ -695,6 +698,9 @@ int32_t MigrateAVSessionProxy::ColdStartForSuper(AAFwk::WantParams& extras)
     auto value = extras.GetParam(MIGRATE_BUNDLE_NAME);
     AAFwk::IString* stringValue = AAFwk::IString::Query(value);
     CHECK_AND_RETURN_RET_LOG(stringValue != nullptr, AVSESSION_ERROR, "extras have no bundleName value");
+    std::string deviceId = GetDeviceId();
+    CHECK_AND_RETURN_RET_LOG(!deviceId.empty(), AVSESSION_ERROR,
+        "ColdStartForSuper deviceId is empty");
     std::string bundleName = AAFwk::String::Unbox(stringValue);
     std::string playerId = isDualFrameMode_ ? std::to_string(JavaStringHashCode(bundleName)) : bundleName;
     cJSON* controlMsg = SoftbusSessionUtils::GetNewCJSONObject();
@@ -708,7 +714,7 @@ int32_t MigrateAVSessionProxy::ColdStartForSuper(AAFwk::WantParams& extras)
     std::string msg = std::string({mMode_, COLD_START});
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
     cJSON_Delete(controlMsg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(deviceId, msg);
     return AVSESSION_SUCCESS;
 }
 
