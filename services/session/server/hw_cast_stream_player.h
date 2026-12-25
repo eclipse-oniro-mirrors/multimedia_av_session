@@ -17,6 +17,7 @@
 #define HW_CAST_STREAM_PLAYER_H
 
 #include <mutex>
+#include <atomic>
 #include <algorithm>
 
 #include "cJSON.h"
@@ -122,7 +123,7 @@ private:
     uint32_t spid_ = 0;
     int32_t castMinTime = 1000;
     const int32_t cancelTimeout = 5000;
-    bool isPlayingState_ = false;
+    std::atomic<bool> isPlayingState_ { false };
     std::recursive_mutex streamPlayerLock_;
     std::recursive_mutex curItemLock_;
     std::shared_ptr<CastEngine::IStreamPlayer> streamPlayer_;

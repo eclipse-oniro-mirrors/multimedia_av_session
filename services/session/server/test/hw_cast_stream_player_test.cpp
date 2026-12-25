@@ -1904,6 +1904,22 @@ HWTEST_F(HwCastStreamPlayerTest, CheckCastTime002, TestSize.Level0)
 }
 
 /**
+ * @tc.name: CheckCastTime003
+ * @tc.desc: castTime is zero or negative
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(HwCastStreamPlayerTest, CheckCastTime003, TestSize.Level0)
+{
+    SLOGI("CheckCastTime003 begin!");
+    int32_t ret = hwCastStreamPlayer->CheckCastTime(0);
+    EXPECT_EQ(ret, 0);
+    ret = hwCastStreamPlayer->CheckCastTime(-100);
+    EXPECT_EQ(ret, 0);
+    SLOGI("CheckCastTime003 end!");
+}
+
+/**
  * @tc.name: RepeatPrepare001
  * @tc.desc: test RepeatPrepare
  * @tc.type: FUNC

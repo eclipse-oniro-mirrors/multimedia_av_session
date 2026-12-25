@@ -158,8 +158,7 @@ int32_t AVSessionControllerStub::HandleGetAVMetaData(MessageParcel& data, Messag
     CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ret), ERR_NONE, "write int32 failed");
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ERR_NONE, "GetAVMetaData failed");
 
-    ret = reply.WriteParcelable(&metaData);
-    SLOGD("controllerStub getRes %{public}d", ret);
+    CHECK_AND_RETURN_RET_LOG(reply.WriteParcelable(&metaData), AVSESSION_ERROR, "write metaData failed");
     metaData.SetMediaImageUri(uri);
     DoMetadataImgClean(metaData);
     return ERR_NONE;

@@ -19,14 +19,14 @@ namespace OHOS::AVSession {
 std::shared_ptr<CollaborationManagerHiPlay> CollaborationManagerHiPlay::instance_;
 std::recursive_mutex CollaborationManagerHiPlay::instanceLock_;
 
-__attribute__((no_sanitize("cfi")))static int32_t OnStopHiPlay(const char* peerNetworkId)
+__attribute__((no_sanitize("cfi"))) int32_t CollaborationManagerHiPlay::OnStop(const char* peerNetworkId)
 {
     SLOGE("enter OnStopHiPlay");
+    auto instance = CollaborationManagerHiPlay::GetInstance();
     std::function<void(void)> callback;
     {
-        std::lock_guard<std::mutex> lockGuard(
-            CollaborationManagerHiPlay::GetInstance().collaborationCallbackMutex_);
-        callback = CollaborationManagerHiPlay::GetInstance().sendCollaborationOnStop_;
+        std::lock_guard<std::mutex> lockGuard(instance->collaborationCallbackMutex_);
+        callback = instance->sendCollaborationOnStop_;
     }
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
         AVSESSION_ERROR, "sendCollaborationOnStop_ function ptr is nullptr");
@@ -34,18 +34,18 @@ __attribute__((no_sanitize("cfi")))static int32_t OnStopHiPlay(const char* peerN
     return AVSESSION_SUCCESS;
 }
 
-__attribute__((no_sanitize("cfi")))static int32_t ApplyResultHiPlay(int32_t errorcode,
+__attribute__((no_sanitize("cfi"))) int32_t CollaborationManagerHiPlay::ApplyResult(int32_t errorcode,
     int32_t result, const char* reason)
 {
     SLOGI("enter ApplyResultHiPlay");
     if (result == ServiceCollaborationManagerResultCode::REJECT) {
         SLOGE("return connect reject");
     }
+    auto instance = CollaborationManagerHiPlay::GetInstance();
     std::function<void(const int32_t code)> callback;
     {
-        std::lock_guard<std::mutex> lockGuard(
-            CollaborationManagerHiPlay::GetInstance().collaborationCallbackMutex_);
-        callback = CollaborationManagerHiPlay::GetInstance().sendCollaborationApplyResult_;
+        std::lock_guard<std::mutex> lockGuard(instance->collaborationCallbackMutex_);
+        callback = instance->sendCollaborationApplyResult_;
     }
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
         AVSESSION_ERROR, "sendCollaborationApplyResult_ function ptr is nullptr");
@@ -54,19 +54,19 @@ __attribute__((no_sanitize("cfi")))static int32_t ApplyResultHiPlay(int32_t erro
 }
 
 static ServiceCollaborationManager_Callback serviceCollaborationHiPlayCallback {
-    .OnStop = OnStopHiPlay,
-    .ApplyResult = ApplyResultHiPlay
+    .OnStop = &CollaborationManagerHiPlay::OnStop,
+    .ApplyResult = &CollaborationManagerHiPlay::ApplyResult
 };
 
-CollaborationManagerHiPlay& CollaborationManagerHiPlay::GetInstance()
+std::shared_ptr<CollaborationManagerHiPlay> CollaborationManagerHiPlay::GetInstance()
 {
     std::lock_guard lockGuard(instanceLock_);
     if (instance_ != nullptr) {
-        return *instance_;
+        return instance_;
     }
     SLOGI("CollaborationManagerHiPlay GetInstance in");
     instance_ = std::make_shared<CollaborationManagerHiPlay>();
-    return *instance_;
+    return instance_;
 }
 
 void CollaborationManagerHiPlay::ReleaseInstance()

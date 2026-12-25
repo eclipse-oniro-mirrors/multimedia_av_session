@@ -692,6 +692,7 @@ std::shared_ptr<AVSessionController> AVSessionProxy::GetController()
     sptr <IRemoteObject> object = GetControllerInner();
     CHECK_AND_RETURN_RET_LOG(object != nullptr, nullptr, "get object failed");
     auto controller = iface_cast<IAVSessionController>(object);
+    CHECK_AND_RETURN_RET_LOG(controller != nullptr, nullptr, "iface_cast failed");
     controller_ = std::shared_ptr<AVSessionController>(controller.GetRefPtr(), [holder = controller](const auto*) {});
     return controller_;
 }
@@ -880,22 +881,22 @@ int32_t AVSessionProxy::Deactivate()
 
 bool AVSessionProxy::IsActive()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroyed_, ERR_SESSION_NOT_EXIST,
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroyed_, false,
         AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SESSION_NOT_EXIST_LOCAL_GET, "session is destroyed", false),
         "session is destroyed");
     MessageParcel data;
     CHECK_AND_RETURN_RET_LOG(data.WriteInterfaceToken(GetDescriptor()),
-        ERR_MARSHALLING, "write interface token failed");
+        false, "write interface token failed");
     MessageParcel reply;
     MessageOption option;
     auto remote = Remote();
-    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, false,
         AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_LOCAL_GET, "get remote service failed", false),
         "get remote service failed");
     CHECK_AND_RETURN_RET_LOG(remote->SendRequest(SESSION_CMD_ISACTIVE, data, reply, option) == 0,
-        ERR_IPC_SEND_REQUEST, "send request failed");
+        false, "send request failed");
 
     bool ret = false;
     return reply.ReadBool(ret) ? ret : false;

@@ -535,18 +535,11 @@ private:
 
     void HandleEvent(int32_t event, TaiheFuncExecute callback);
 
-    struct DataContext {
-        array<uint8_t> keyRequestData;
-        string assetId;
-        array<string>cmds;
-    };
-
     std::mutex lock_;
     std::list<std::shared_ptr<uintptr_t>> callbacks_[EVENT_CAST_TYPE_MAX] {};
     std::shared_ptr<std::atomic<bool>> isValid_;
     std::shared_ptr<TaiheAsyncCallback> asyncCallback_;
     std::shared_ptr<OHOS::AppExecFwk::EventHandler> mainHandler_ = nullptr;
-    DataContext dataContext_ {};
 };
 } // namespace ANI::AVSession
 #endif // TAIHE_AVCAST_CONTROLLER_CALLBACK_H

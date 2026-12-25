@@ -21,6 +21,7 @@
 #include "avsession_manager.h"
 #include "taihe_avcast_controller_callback.h"
 #include "taihe_utils.h"
+#include <mutex>
 
 namespace ANI::AVSession {
 using namespace taihe;
@@ -105,6 +106,7 @@ private:
     std::shared_ptr<OHOS::AVSession::AVCastController> castController_;
     std::shared_ptr<TaiheAVCastControllerCallback> callback_;
     OHOS::AVSession::AVQueueItem lastUpdateItem_;
+    std::mutex updateMutex_;
 
     static std::set<std::string> eventHandlers_;
 };

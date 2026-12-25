@@ -34,8 +34,8 @@ AVCastControllerProxy::~AVCastControllerProxy()
 {
     std::lock_guard<std::recursive_mutex> lock(controllerProxyLock_);
     SLOGI("AVCastControllerProxy destroy");
-    isDestroy_ = true;
     Destroy();
+    isDestroy_ = true;
 }
 
 int32_t AVCastControllerProxy::SendCustomData(const AAFwk::WantParams& data)
@@ -588,26 +588,34 @@ int32_t AVCastControllerProxy::RegisterCallbackInner(const sptr<IRemoteObject>& 
 
 int32_t AVCastControllerProxy::Destroy()
 {
-    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(!isDestroy_.load(), ERR_CONTROLLER_NOT_EXIST,
+    bool expected = false;
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(isDestroy_.compare_exchange_strong(expected, true),
+        ERR_CONTROLLER_NOT_EXIST,
         AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_CONTROLLER_NOT_EXIST_CAST_SET, "controller is destroy", false),
         "controller is destroy");
+    auto rollbackDestroy = [this]() { isDestroy_.store(false); };
     MessageParcel parcel;
-    CHECK_AND_RETURN_RET_LOG(parcel.WriteInterfaceToken(GetDescriptor()), ERR_MARSHALLING,
-        "write interface token failed");
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(parcel.WriteInterfaceToken(GetDescriptor()), ERR_MARSHALLING,
+        rollbackDestroy(), "write interface token failed");
 
     auto remote = Remote();
     CHECK_AND_CALL_FUNC_RETURN_RET_LOG(remote != nullptr, ERR_SERVICE_NOT_EXIST,
-        AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
+        (AudioStandard::StreamDfxManager::GetInstance().SendAudioErrorEvent(static_cast<int32_t>(getappuid()),
         AudioStandard::AVSESSION_CONTROL_SERVICE_NOT_EXIST_CAST_SET, "get remote service failed", false),
-        "get remote service failed");
+        rollbackDestroy()), "get remote service failed");
     MessageParcel reply;
     MessageOption option;
-    CHECK_AND_RETURN_RET_LOG(remote->SendRequest(CAST_CONTROLLER_CMD_DESTROY, parcel, reply, option) == 0,
-        ERR_IPC_SEND_REQUEST, "send request failed");
-    isDestroy_.store(true);
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(
+        remote->SendRequest(CAST_CONTROLLER_CMD_DESTROY, parcel, reply, option) == 0,
+        ERR_IPC_SEND_REQUEST, rollbackDestroy(), "send request failed");
 
     int32_t ret = AVSESSION_ERROR;
-    return reply.ReadInt32(ret) ? ret : AVSESSION_ERROR;
+    CHECK_AND_CALL_FUNC_RETURN_RET_LOG(reply.ReadInt32(ret), AVSESSION_ERROR,
+        rollbackDestroy(), "read int32 failed");
+    if (ret != AVSESSION_SUCCESS) {
+        rollbackDestroy();
+    }
+    return ret;
 }
 }

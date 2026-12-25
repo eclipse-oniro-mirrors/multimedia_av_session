@@ -82,14 +82,19 @@ void TaiheAVCastControllerCallback::HandleEvent(int32_t event, TaiheFuncExecute 
 std::function<bool()> TaiheAVCastControllerCallback::CheckCallbackValid(int32_t event,
     const std::list<std::shared_ptr<uintptr_t>>::iterator &ref)
 {
-    return [this, event, ref]() {
-        std::lock_guard<std::mutex> lockGuard(lock_);
-        if (callbacks_[event].empty()) {
+    std::weak_ptr<TaiheAVCastControllerCallback> weakPtr = shared_from_this();
+    return [weakPtr, event, ref]() {
+        auto sharedPtr = weakPtr.lock();
+        if (sharedPtr == nullptr) {
+            return false;
+        }
+        std::lock_guard<std::mutex> lockGuard(sharedPtr->lock_);
+        if (sharedPtr->callbacks_[event].empty()) {
             SLOGE("checkCallbackValid with empty list for event %{public}d", event);
             return false;
         }
         bool hasFunc = false;
-        for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+        for (auto it = sharedPtr->callbacks_[event].begin(); it != sharedPtr->callbacks_[event].end(); ++it) {
             hasFunc = (ref == it ? true : hasFunc);
         }
         SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
@@ -306,10 +311,8 @@ void TaiheAVCastControllerCallback::OnKeyRequest(const std::string &assetId,
     OHOS::AVSession::AVSessionTrace trace("TaiheAVCastControllerCallback::OnKeyRequest");
     SLOGI("Start handle OnKeyRequest event");
 
-    dataContext_.keyRequestData = TaiheUtils::ToTaiheUint8Array(keyRequestData);
-    dataContext_.assetId = string(assetId);
-    array_view<uint8_t> dataTaihe = dataContext_.keyRequestData;
-    string_view assetIdTaihe = dataContext_.assetId;
+    array<uint8_t> dataTaihe = TaiheUtils::ToTaiheUint8Array(keyRequestData);
+    string assetIdTaihe(assetId);
     auto execute = [assetIdTaihe, dataTaihe](std::shared_ptr<uintptr_t> method) {
         std::shared_ptr<taihe::callback<void(string_view, array_view<uint8_t>)>> cacheCallback =
             std::reinterpret_pointer_cast<taihe::callback<void(string_view, array_view<uint8_t>)>>(method);
@@ -323,8 +326,7 @@ void TaiheAVCastControllerCallback::OnCastValidCommandChanged(const std::vector<
 {
     SLOGI("Start handle OnValidCommandChanged event. cmd size:%{public}zd", cmds.size());
     std::vector<std::string> stringCmds = TaiheCastControlCommand::ConvertCommands(cmds);
-    dataContext_.cmds = TaiheUtils::ToTaiheStringArray(stringCmds);
-    array_view<string> cmdsTaihe = dataContext_.cmds;
+    array<string> cmdsTaihe = TaiheUtils::ToTaiheStringArray(stringCmds);
     auto execute = [cmdsTaihe](std::shared_ptr<uintptr_t> method) {
         std::shared_ptr<taihe::callback<void(array_view<string>)>> cacheCallback =
             std::reinterpret_pointer_cast<taihe::callback<void(array_view<string>)>>(method);

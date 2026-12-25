@@ -23,8 +23,11 @@ namespace OHOS::AVSession {
 class CollaborationManagerURLCasting : public CollaborationManager {
 public:
     CollaborationManagerURLCasting();
-    static CollaborationManagerURLCasting& GetInstance();
+    static std::shared_ptr<CollaborationManagerURLCasting> GetInstance();
     static void ReleaseInstance();
+    __attribute__((no_sanitize("cfi"))) static int32_t OnStop(const char* peerNetworkId);
+    __attribute__((no_sanitize("cfi"))) static int32_t ApplyResult(int32_t errorcode,
+        int32_t result, const char* reason);
 
 private:
     static std::shared_ptr<CollaborationManagerURLCasting> instance_;

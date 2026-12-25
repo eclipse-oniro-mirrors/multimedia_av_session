@@ -251,10 +251,10 @@ void AVSessionItem::DestroyCast(bool continuePlay)
         if (serviceCallbackForPhotoCast_ && descriptor_.sessionType_ == AVSession::SESSION_TYPE_PHOTO) {
             serviceCallbackForPhotoCast_(descriptor_.sessionId_, false);
         }
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
         if (!collaborationNeedNetworkId_.empty()) {
-            CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+            CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
                 ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
         }
         AVRouter::GetInstance().UnRegisterCallback(castHandle_, cssListener_, GetSessionId());
@@ -1044,7 +1044,7 @@ int32_t AVSessionItem::EnableDesktopLyric(bool isEnabled)
         "SESSION_ID", AVSessionUtils::GetAnonySessionId(GetSessionId()),
         "SESSION_TAG", descriptor_.sessionTag_, "SESSION_TYPE", GetSessionType(),
         "API_PARAM", "isEnabled: " + std::to_string(isEnabled),
-        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance().GetAppVersion(GetBundleName()),
+        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance()->GetAppVersion(GetBundleName()),
         "COST_TIME", 0,
         "OS_VERSION", AVSessionSysEvent::GetInstance().GetOsVersion(),
         "SDK_VERSION", AVSessionSysEvent::GetInstance().GetSdkVersion(),
@@ -1414,7 +1414,7 @@ void AVSessionItem::ReportOnPlayerError(int32_t errorCode, const std::string& er
         "BUNDLE_NAME", GetBundleName(), "SESSION_ID", AVSessionUtils::GetAnonySessionId(GetSessionId()),
         "SESSION_TAG", descriptor_.sessionTag_, "SESSION_TYPE", GetSessionType(),
         "API_PARAM", "default", "ERROR_CODE", errorCode, "ERROR_MSG", errorMsg,
-        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance().GetAppVersion(GetBundleName()),
+        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance()->GetAppVersion(GetBundleName()),
         "COST_TIME", 0, "OS_VERSION", AVSessionSysEvent::GetInstance().GetOsVersion(),
         "SDK_VERSION", AVSessionSysEvent::GetInstance().GetSdkVersion());
 }
@@ -2172,7 +2172,7 @@ int32_t AVSessionItem::CastAddToCollaboration(const OutputDeviceInfo& outputDevi
     CHECK_AND_RETURN_RET_LOG(castDeviceInfoMap_.count(outputDeviceInfo.deviceInfos_[0].deviceId_),
         AVSESSION_ERROR, "deviceId map deviceinfo is not exit");
     DeviceInfo deviceInfo = castDeviceInfoMap_[outputDeviceInfo.deviceInfos_[0].deviceId_];
-    return CollaborationManagerURLCasting::GetInstance().CastAddToCollaboration(deviceInfo);
+    return CollaborationManagerURLCasting::GetInstance()->CastAddToCollaboration(deviceInfo);
 }
 
 int32_t AVSessionItem::StartCast(const OutputDeviceInfo& outputDeviceInfo)
@@ -2233,7 +2233,7 @@ int32_t AVSessionItem::StartCast(const OutputDeviceInfo& outputDeviceInfo)
 int32_t AVSessionItem::SubStartCast(const OutputDeviceInfo& outputDeviceInfo)
 {
     AVSessionSysEvent::GetInstance().updateStartCastTime(GetSessionId(), GetBundleName(),
-        BundleStatusAdapter::GetInstance().GetAppVersion(GetBundleName()), GetSessionType());
+        BundleStatusAdapter::GetInstance()->GetAppVersion(GetBundleName()), GetSessionType());
     int64_t castHandle = AVRouter::GetInstance().StartCast(outputDeviceInfo, castServiceNameStatePair_, GetSessionId());
     CHECK_AND_RETURN_RET_LOG(castHandle != AVSESSION_ERROR, AVSESSION_ERROR, "StartCast failed");
 
@@ -2349,11 +2349,11 @@ void AVSessionItem::DealCollaborationPublishState(int32_t castState, DeviceInfo 
         "session casted already publish service state");
 
     if (castState == authingStateFromCast_) {
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_CONNECTING);
     }
     if (castState == connectStateFromCast_) { // 6 is connected status (stream)
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_CONNECTED);
     }
     if (castState == disconnectStateFromCast_) { // 5 is disconnected status
@@ -2362,9 +2362,9 @@ void AVSessionItem::DealCollaborationPublishState(int32_t castState, DeviceInfo 
                 AVSessionUtils::GetAnonyNetworkId(deviceInfo.GetRealDeviceId()).c_str());
             collaborationNeedNetworkId_ = deviceInfo.GetRealDeviceId();
         }
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
     }
 }
@@ -2421,7 +2421,7 @@ void AVSessionItem::ListenCollaborationOnStop()
 {
     SLOGI("enter ListenCollaborationOnStop");
     auto weakSelf = wptr<AVSessionItem>(this);
-    CollaborationManagerURLCasting::GetInstance().SendCollaborationOnStop([weakSelf](void) {
+    CollaborationManagerURLCasting::GetInstance()->SendCollaborationOnStop([weakSelf](void) {
         auto sharedPtr = weakSelf.promote();
         CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "AVSessionItem is null in ListenCollaborationOnStop");
         {
@@ -2545,7 +2545,7 @@ void AVSessionItem::ResetCastControlInfo(int32_t castState, int32_t reasonCode,
     }
     if (castState == mirrorToStream_) {
         AVSessionSysEvent::GetInstance().updateStartCastTime(GetSessionId(), GetBundleName(),
-            BundleStatusAdapter::GetInstance().GetAppVersion(GetBundleName()), GetSessionType());
+            BundleStatusAdapter::GetInstance()->GetAppVersion(GetBundleName()), GetSessionType());
         AVSessionSysEvent::GetInstance().ReportSessionCastControl(mirrorToStreamCast_,
             GetSessionId(), outputDeviceInfo.deviceInfos_[0]);
     }
@@ -2626,9 +2626,9 @@ int32_t AVSessionItem::StopCast(const DeviceRemoveAction deviceRemoveAction)
     }
     std::lock_guard lockGuard(castLock_);
     if (IsSinkCastSession()) {
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
-        CollaborationManagerURLCasting::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerURLCasting::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
         AVRouter::GetInstance().UnRegisterCallback(castHandle_, cssListener_, GetSessionId());
         int32_t ret = AVRouter::GetInstance().StopCastSession(castHandle_);
@@ -2646,7 +2646,7 @@ int32_t AVSessionItem::StopCast(const DeviceRemoveAction deviceRemoveAction)
 
     CHECK_AND_RETURN_RET_LOG(castHandle_ != 0 && castHandle_ != -1, AVSESSION_SUCCESS, "Not cast session, return");
     std::string callingBundleName =
-        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
+        BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(IPCSkeleton::GetCallingAppUid());
     bool isMediaOrSceneBoard = (callingBundleName == MEDIA_CONTROL_BUNDLENAME) ||
                                 (callingBundleName == SCENE_BOARD_BUNDLENAME);
     SLOGI("Stop cast process %{public}lld with rm device %{public}d", (long long)castHandle_, isMediaOrSceneBoard);
@@ -2865,7 +2865,7 @@ void AVSessionItem::SubSetExtrasInner()
         "SESSION_ID", AVSessionUtils::GetAnonySessionId(GetSessionId()),
         "SESSION_TAG", descriptor_.sessionTag_, "SESSION_TYPE", GetSessionType(),
         "API_PARAM", "requireAbilityList: url-cast",
-        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance().GetAppVersion(GetBundleName()),
+        "APP_VERSION_NAME", BundleStatusAdapter::GetInstance()->GetAppVersion(GetBundleName()),
         "COST_TIME", 0,
         "OS_VERSION", AVSessionSysEvent::GetInstance().GetOsVersion(),
         "SDK_VERSION", AVSessionSysEvent::GetInstance().GetSdkVersion(),
@@ -3262,7 +3262,7 @@ void AVSessionItem::ExecuteControllerCommand(const AVControlCommand& cmd)
             cmdInfo.SetCallerDeviceId(castDeviceId);
         }
     } else {
-        std::string callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(callingUid);
+        std::string callerBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(callingUid);
         cmdInfo.SetCallerBundleName(callerBundleName);
     }
 
@@ -3948,7 +3948,7 @@ int32_t AVSessionItem::DoContinuousTaskRegister()
     }
     int32_t uid = GetUid();
     int32_t pid = GetPid();
-    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    std::string bundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     CHECK_AND_RETURN_RET_LOG(bundleName != "", AVSESSION_ERROR, "GetBundleNameFromUid failed");
 
     void *handle_ = dlopen("libsuspend_manager_client.z.so", RTLD_NOW);
@@ -3982,7 +3982,7 @@ int32_t AVSessionItem::DoContinuousTaskUnregister()
     }
     int32_t uid = GetUid();
     int32_t pid = GetPid();
-    std::string bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    std::string bundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     CHECK_AND_RETURN_RET_LOG(bundleName != "", AVSESSION_ERROR, "GetBundleNameFromUid failed");
 
     void *handle_ = dlopen("libsuspend_manager_client.z.so", RTLD_NOW);
@@ -4128,7 +4128,7 @@ void AVSessionItem::ReportSessionControl(const std::string& bundleName, int32_t 
         cmd == AVControlCommand::SESSION_CMD_PAUSE ||
         cmd == CONTROL_COLD_START) {
         auto uid = IPCSkeleton::GetCallingAppUid();
-        auto callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+        auto callerBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
         AVSessionSysEvent::GetInstance().UpdateControl(bundleName, cmd,
             callerBundleName.empty() ? std::to_string(uid) : callerBundleName);
     }

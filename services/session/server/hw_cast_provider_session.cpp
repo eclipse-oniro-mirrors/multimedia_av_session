@@ -437,10 +437,14 @@ void HwCastProviderSession::OnEvent(const CastEngine::EventId &eventId, const st
         eventId, static_cast<int32_t>(jsonParam.length()));
     int32_t castEventId = static_cast<int>(eventId);
     if (castEventId >= eventIdStart && castEventId <= eventIdEnd) {
-        std::lock_guard lockGuard(mutex_);
-        SLOGI("trigger the OnCastEventRecv for ListSize %{public}d",
-            static_cast<int>(castSessionStateListenerList_.size()));
-        for (auto listener : castSessionStateListenerList_) {
+        std::vector<std::shared_ptr<IAVCastSessionStateListener>> listeners;
+        {
+            std::lock_guard lockGuard(mutex_);
+            SLOGI("trigger the OnCastEventRecv for ListSize %{public}d",
+                static_cast<int>(castSessionStateListenerList_.size()));
+            listeners = castSessionStateListenerList_;
+        }
+        for (const auto& listener : listeners) {
             CHECK_AND_CONTINUE(listener != nullptr);
             std::string param = jsonParam;
             listener->OnCastEventRecv(castEventId, param);

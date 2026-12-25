@@ -17,6 +17,7 @@
 #define OHOS_NAPI_AVCAST_CONTROLLER_CALLBACK_H
 
 #include <list>
+#include <memory>
 #include "avsession_info.h"
 #include "avsession_log.h"
 #include "napi/native_api.h"
@@ -26,7 +27,8 @@
 
 namespace OHOS::AVSession {
 using MSErrCode = ErrCode;
-class NapiAVCastControllerCallback : public AVCastControllerCallback {
+class NapiAVCastControllerCallback : public AVCastControllerCallback,
+    public std::enable_shared_from_this<NapiAVCastControllerCallback> {
 public:
     enum {
         EVENT_CAST_PLAYBACK_STATE_CHANGE,
@@ -546,7 +548,7 @@ private:
     static void threadSafeReadDataSrcCb(napi_env env, napi_value js_cb, void* context, void* data);
 
     struct DataContextForThreadSafe {
-        napi_ref& callback;
+        napi_ref callback;
         std::shared_ptr<AVSharedMemoryBase> mem;
         uint32_t length;
         int64_t pos;
@@ -559,6 +561,7 @@ private:
     std::list<napi_ref> callbacks_[EVENT_CAST_TYPE_MAX] {};
     std::shared_ptr<std::atomic<bool>> isValid_;
 
+    std::mutex dataSrcLock_;
     std::mutex dataSrcSyncLock_;
     std::condition_variable dataSrcSyncCond_;
     napi_threadsafe_function threadSafeReadDataSrcFunc_ = nullptr;

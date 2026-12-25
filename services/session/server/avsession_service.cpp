@@ -321,9 +321,9 @@ void AVSessionService::OnStop()
 #endif
     }
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    CollaborationManagerURLCasting::GetInstance().UnRegisterLifecycleCallback();
+    CollaborationManagerURLCasting::GetInstance()->UnRegisterLifecycleCallback();
     CollaborationManagerURLCasting::ReleaseInstance();
-    CollaborationManagerHiPlay::GetInstance().UnRegisterLifecycleCallback();
+    CollaborationManagerHiPlay::GetInstance()->UnRegisterLifecycleCallback();
     CollaborationManagerHiPlay::ReleaseInstance();
 #endif
     CommandSendLimit::GetInstance().StopTimer();
@@ -1344,7 +1344,7 @@ void AVSessionService::InitBMS()
 {
     std::lock_guard sortFileLockGuard(sessionFileLock_);
     SLOGI("enter");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     int userId = GetUsersManager().GetCurrentUserId();
     if (userId < 0) {
         SLOGE("InitBMS with userId: %{public}d, not valid, return and wait for InitAccountMgr", userId);
@@ -1373,10 +1373,10 @@ void AVSessionService::InitCollaboration()
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     std::shared_ptr<PluginLib> pluginLib = std::make_shared<PluginLib>("/system/lib64/libcfwk_allconnect_client.z.so");
     CHECK_AND_RETURN_LOG((pluginLib != nullptr), "dlopen lib err");
-    CollaborationManagerURLCasting::GetInstance().ReadCollaborationManagerSo(pluginLib);
-    CollaborationManagerURLCasting::GetInstance().RegisterLifecycleCallback();
-    CollaborationManagerHiPlay::GetInstance().ReadCollaborationManagerSo(pluginLib);
-    CollaborationManagerHiPlay::GetInstance().RegisterLifecycleCallback();
+    CollaborationManagerURLCasting::GetInstance()->ReadCollaborationManagerSo(pluginLib);
+    CollaborationManagerURLCasting::GetInstance()->RegisterLifecycleCallback();
+    CollaborationManagerHiPlay::GetInstance()->ReadCollaborationManagerSo(pluginLib);
+    CollaborationManagerHiPlay::GetInstance()->RegisterLifecycleCallback();
 #endif
 }
 
@@ -1419,7 +1419,7 @@ void AVSessionService::RegisterBundleDeleteEventForHistory(int32_t userId)
             CHECK_AND_CONTINUE(bundleNameItem != nullptr &&
                 !cJSON_IsInvalid(bundleNameItem) && cJSON_IsString(bundleNameItem));
             std::string bundleNameStr(bundleNameItem->valuestring);
-            if (!BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleNameStr, callback, userId)) {
+            if (!BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleNameStr, callback, userId)) {
                 SLOGE("SubscribeBundleStatusEvent failed for bundle:%{public}s", bundleNameStr.c_str());
             }
         }
@@ -2246,7 +2246,7 @@ AppExecFwk::ElementName AVSessionService::CorrectElementForThirdPartyCaller(bool
     CHECK_AND_RETURN_RET_LOG(thirdPartyApp, elementName, "not thirdPartyApp, no need correct element");
     int32_t callingUid = IPCSkeleton::GetCallingAppUid();
     std::string identity = IPCSkeleton::ResetCallingIdentity();
-    std::string realBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(callingUid);
+    std::string realBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(callingUid);
     IPCSkeleton::SetCallingIdentity(identity);
     CHECK_AND_RETURN_RET_LOG(!realBundleName.empty(), elementName,
         "get real bundleName failed, uid:%{public}d, keep origin element", callingUid);
@@ -2256,7 +2256,7 @@ AppExecFwk::ElementName AVSessionService::CorrectElementForThirdPartyCaller(bool
     AppExecFwk::ElementName corrected = elementName;
     corrected.SetBundleName(realBundleName);
     identity = IPCSkeleton::ResetCallingIdentity();
-    std::string defaultAbilityName = BundleStatusAdapter::GetInstance().GetDefaultAbilityName(realBundleName,
+    std::string defaultAbilityName = BundleStatusAdapter::GetInstance()->GetDefaultAbilityName(realBundleName,
         GetUserIdFromCallingUid(callingUid));
     IPCSkeleton::SetCallingIdentity(identity);
     CHECK_AND_RETURN_RET_LOG(!defaultAbilityName.empty(), corrected,
@@ -2406,7 +2406,7 @@ int32_t AVSessionService::CreateSessionInner(const std::string& tag, int32_t typ
 
     std::string supportModule;
     std::string profile;
-    if (BundleStatusAdapter::GetInstance().IsSupportPlayIntent(elementName.GetBundleName(), supportModule, profile)) {
+    if (BundleStatusAdapter::GetInstance()->IsSupportPlayIntent(elementName.GetBundleName(), supportModule, profile)) {
         {
             std::lock_guard lockGuard(controlListLock_);
             CHECK_AND_RETURN_RET_LOG(
@@ -2501,7 +2501,7 @@ void AVSessionService::SubscribeBundleStatusIfNeeded(const std::string& oldSortC
             DeleteHistoricalRecord(bundleName, userId);
             NotifyHistoricalRecordChange(bundleName, userId);
         };
-        if (!BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName,
+        if (!BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName,
             callback, GetUsersManager().GetCurrentUserId())) {
             SLOGE("SubscribeBundleStatusEvent failed");
         }
@@ -3026,7 +3026,7 @@ void AVSessionService::AddAvQueueInfoToFile(AVSessionItem& session)
     std::string bundleName = session.GetBundleName();
     std::string supportModule;
     std::string profile;
-    if (!BundleStatusAdapter::GetInstance().IsSupportPlayIntent(bundleName, supportModule, profile)) {
+    if (!BundleStatusAdapter::GetInstance()->IsSupportPlayIntent(bundleName, supportModule, profile)) {
         SLOGE("bundleName=%{public}s does not support play intent", bundleName.c_str());
         return;
     }
@@ -3101,7 +3101,7 @@ int32_t AVSessionService::StartAVPlayback(const std::string& bundleName, const s
         return result;
     }
     auto uid = IPCSkeleton::GetCallingAppUid();
-    auto CallerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    auto CallerBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     StartPlayType startPlayType = StartPlayType::APP;
     if (uid == BLUETOOTH_UID) {
         startPlayType = StartPlayType::BLUETOOTH;
@@ -3139,7 +3139,7 @@ int32_t AVSessionService::StartAVPlayback(const std::string& bundleName, const s
         return result;
     }
     auto uid = IPCSkeleton::GetCallingAppUid();
-    auto CallerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    auto CallerBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     StartPlayType startPlayType = StartPlayType::APP;
     if (uid == BLUETOOTH_UID) {
         startPlayType = StartPlayType::BLUETOOTH;
@@ -3878,6 +3878,7 @@ int32_t AVSessionService::SendSystemCommonCommand(const std::string& commonComma
         commonCommand.c_str(), commandArgs.ToString().c_str());
     if (commonCommand == "updateMediaSessionList") {
         SLOGI("Receive updateMediaSessionList command");
+        std::lock_guard lockGuard(sessionServiceLock_);
         mediaSessionListParams_ = commandArgs;
         return AVSESSION_SUCCESS;
     }
@@ -3887,8 +3888,13 @@ int32_t AVSessionService::SendSystemCommonCommand(const std::string& commonComma
     }
 #endif
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
-    CHECK_AND_RETURN_RET_LOG(pcmCastSession_ != nullptr, ERR_SESSION_NOT_EXIST, "Session not exist");
-    pcmCastSession_->ExecuteCommonCommand(commonCommand, commandArgs);
+    std::shared_ptr<PcmCastSession> pcmCastSession;
+    {
+        std::lock_guard lockGuard(sessionServiceLock_);
+        pcmCastSession = pcmCastSession_;
+    }
+    CHECK_AND_RETURN_RET_LOG(pcmCastSession != nullptr, ERR_SESSION_NOT_EXIST, "Session not exist");
+    pcmCastSession->ExecuteCommonCommand(commonCommand, commandArgs);
     return AVSESSION_SUCCESS;
 #else
     return AVSESSION_SUCCESS;
@@ -4019,13 +4025,13 @@ void AVSessionService::OnClientDied(pid_t pid, pid_t uid)
         std::lock_guard lockGuard(checkEnableCastLock_);
         cacheEnableCastPids_.erase(pid);
     }
-    if (BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid) == MEDIA_CONTROL_BUNDLENAME) {
+    if (BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid) == MEDIA_CONTROL_BUNDLENAME) {
         SLOGI("mediacontroller on client die");
     }
 #endif // CASTPLUS_CAST_ENGINE_ENABLE
 #ifdef ENABLE_AVSESSION_SYSEVENT_CONTROL
     AVSessionSysEvent::GetInstance().ReportPlayingState(
-        BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid));
+        BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid));
 #endif
     NotifyClientDieForMigrateProxy(pid);
 }
@@ -5210,7 +5216,7 @@ void GetBundlePixelMap(sptr<AVSessionItem> photoSession, std::shared_ptr<Media::
 {
     CHECK_AND_RETURN_LOG(photoSession != nullptr, "GetBundlePixelMap photoSession nullptr error");
     std::string icon;
-    BundleStatusAdapter::GetInstance().GetBundleIcon(photoSession->GetBundleName(),
+    BundleStatusAdapter::GetInstance()->GetBundleIcon(photoSession->GetBundleName(),
         photoSession->GetAbilityName(), icon);
     CHECK_AND_RETURN_LOG(!icon.empty(), "icon is empty");
     Media::SourceOptions opts;
@@ -5371,7 +5377,7 @@ void AVSessionService::NotifySystemUI(sptr<AVSessionItem> photoSession, bool add
         GetTargetUserId(userId);
     sptr<AVSessionItem> userTopSession = GetUsersManager().GetTopSession(targetUserId);
     auto uid = userTopSession ? (userTopSession->GetUid() == audioBrokerUid ?
-        BundleStatusAdapter::GetInstance().GetUidFromBundleName(userTopSession->GetBundleName(), targetUserId) :
+        BundleStatusAdapter::GetInstance()->GetUidFromBundleName(userTopSession->GetBundleName(), targetUserId) :
         userTopSession->GetUid()) : -1;
     SLOGI("NotifySystemUI photoSession %{public}d addCapsule %{public}d isCapsuleUpdate %{public}d topSessionId "
         "%{public}s", static_cast<int>(photoSession != nullptr), addCapsule, isCapsuleUpdate,
@@ -5814,7 +5820,7 @@ int32_t AVSessionService::StartAVPlaybackForAudioZone(int32_t userId, const std:
         return result;
     }
     
-    auto uid = BundleStatusAdapter::GetInstance().GetUidFromBundleName(bundleName, userId);
+    auto uid = BundleStatusAdapter::GetInstance()->GetUidFromBundleName(bundleName, userId);
     
     StartPlayType startPlayType = StartPlayType::APP;
     if (uid == BLUETOOTH_UID) {
@@ -5826,7 +5832,7 @@ int32_t AVSessionService::StartAVPlaybackForAudioZone(int32_t userId, const std:
     
     std::string moduleName;
     std::string profile;
-    if (!BundleStatusAdapter::GetInstance().IsSupportPlayIntentForAudioZone(bundleName, userId, moduleName, profile)) {
+    if (!BundleStatusAdapter::GetInstance()->IsSupportPlayIntentForAudioZone(bundleName, userId, moduleName, profile)) {
         return AVSESSION_ERROR;
     }
     StartPlayInfo startPlayInfo;
@@ -5955,7 +5961,7 @@ void AVSessionService::ReportSessionState(const sptr<AVSessionItem>& session, Se
     }
     std::string bundleName = session->GetBundleName();
     AVSessionSysEvent::GetInstance().UpdateState(bundleName,
-        BundleStatusAdapter::GetInstance().GetAppVersion(bundleName), state, session->GetSessionType());
+        BundleStatusAdapter::GetInstance()->GetAppVersion(bundleName), state, session->GetSessionType());
 }
 
 void AVSessionService::ReportSessionControl(const std::string& bundleName, int32_t cmd)
@@ -5966,7 +5972,7 @@ void AVSessionService::ReportSessionControl(const std::string& bundleName, int32
         cmd == AVControlCommand::SESSION_CMD_PAUSE ||
         cmd == CONTROL_COLD_START) {
         auto uid = IPCSkeleton::GetCallingAppUid();
-        auto callerBundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+        auto callerBundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
         AVSessionSysEvent::GetInstance().UpdateControl(bundleName, cmd,
             callerBundleName.empty() ? std::to_string(uid) : callerBundleName);
     }

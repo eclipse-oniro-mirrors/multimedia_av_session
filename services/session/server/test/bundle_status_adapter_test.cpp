@@ -115,7 +115,7 @@ static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent001, testing:
         SLOGI("SubscribeBundleStatusEvent001: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    bool ret = BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
+    bool ret = BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
     EXPECT_EQ(ret, true);
     SLOGI("SubscribeBundleStatusEvent001, end");
 }
@@ -128,13 +128,13 @@ static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent001, testing:
 static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent002, testing::ext::TestSize.Level0)
 {
     SLOGI("SubscribeBundleStatusEvent002, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "";
     auto callback = [bundleName](const std::string& capturedBundleName, int32_t userId) {
         SLOGI("SubscribeBundleStatusEvent002: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    bool ret = BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
+    bool ret = BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
     EXPECT_EQ(ret, false);
     SLOGI("SubscribeBundleStatusEvent002, end");
 }
@@ -147,13 +147,13 @@ static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent002, testing:
 static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent003, testing::ext::TestSize.Level1)
 {
     SLOGI("SubscribeBundleStatusEvent003, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "com.ohos.sceneboard";
     auto callback = [bundleName](const std::string& capturedBundleName, int32_t userId) {
         SLOGI("SubscribeBundleStatusEvent003: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    bool ret = BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
+    bool ret = BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
     EXPECT_EQ(ret, true);
     SLOGI("SubscribeBundleStatusEvent003, end");
 }
@@ -166,9 +166,9 @@ static HWTEST_F(BundleStatusAdapterTest, SubscribeBundleStatusEvent003, testing:
 static HWTEST_F(BundleStatusAdapterTest, GetBundleNameFromUid001, testing::ext::TestSize.Level0)
 {
     SLOGI("GetBundleNameFromUid001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     const int32_t uid = 0;
-    auto bundleName = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    auto bundleName = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     EXPECT_EQ(bundleName, "");
     SLOGI("GetBundleNameFromUid001, end");
 }
@@ -181,9 +181,9 @@ static HWTEST_F(BundleStatusAdapterTest, GetBundleNameFromUid001, testing::ext::
 static HWTEST_F(BundleStatusAdapterTest, GetUidFromBundleName001, testing::ext::TestSize.Level1)
 {
     SLOGI("GetUidFromBundleName001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     const std::string bundleName = "TestBundleName";
-    auto uid = BundleStatusAdapter::GetInstance().GetUidFromBundleName(bundleName, 0);
+    auto uid = BundleStatusAdapter::GetInstance()->GetUidFromBundleName(bundleName, 0);
     EXPECT_EQ(uid, -1);
     SLOGI("GetUidFromBundleName001, end");
 }
@@ -196,9 +196,9 @@ static HWTEST_F(BundleStatusAdapterTest, GetUidFromBundleName001, testing::ext::
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport001, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = "";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, false);
     SLOGI("CheckBundleSupport001, end");
 }
@@ -211,7 +211,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport001, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport002, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport002, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = R"({
         "insightIntents": [
             {
@@ -222,7 +222,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport002, testing::ext::Te
             }
         ]
     })";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, false);
     SLOGI("CheckBundleSupport002, end");
 }
@@ -235,7 +235,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport002, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport003, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport003, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = R"({
         "insightIntents": [
             {
@@ -246,7 +246,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport003, testing::ext::Te
             }
         ]
     })";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, false);
     SLOGI("CheckBundleSupport003, end");
 }
@@ -259,7 +259,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport003, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport004, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport004, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = R"({
         "insightIntents": [
             {
@@ -270,7 +270,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport004, testing::ext::Te
             }
         ]
     })";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, false);
     SLOGI("CheckBundleSupport004, end");
 }
@@ -283,10 +283,10 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport004, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, IsAudioPlayback001, testing::ext::TestSize.Level0)
 {
     SLOGI("IsAudioPlayback001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "";
     std::string abilityName = "";
-    bool ret = BundleStatusAdapter::GetInstance().IsAudioPlayback(bundleName, abilityName);
+    bool ret = BundleStatusAdapter::GetInstance()->IsAudioPlayback(bundleName, abilityName);
     EXPECT_EQ(ret, false);
     SLOGI("IsAudioPlayback001, end");
 }
@@ -299,15 +299,15 @@ static HWTEST_F(BundleStatusAdapterTest, IsAudioPlayback001, testing::ext::TestS
 static HWTEST_F(BundleStatusAdapterTest, IsAudioPlayback002, testing::ext::TestSize.Level0)
 {
     SLOGI("IsAudioPlayback002, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "com.ohos.screenshot";
     std::string abilityName = "MainAbility";
     auto callback = [bundleName](const std::string& capturedBundleName, int32_t userId) {
         SLOGI("SubscribeBundleStatusEvent003: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
-    bool ret = BundleStatusAdapter::GetInstance().IsAudioPlayback(bundleName, abilityName);
+    BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
+    bool ret = BundleStatusAdapter::GetInstance()->IsAudioPlayback(bundleName, abilityName);
     EXPECT_EQ(ret, false);
     SLOGI("IsAudioPlayback002, end");
 }
@@ -320,15 +320,15 @@ static HWTEST_F(BundleStatusAdapterTest, IsAudioPlayback002, testing::ext::TestS
 static HWTEST_F(BundleStatusAdapterTest, NotifyBundleRemoved001, testing::ext::TestSize.Level0)
 {
     SLOGI("NotifyBundleRemoved001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "com.ohos.screenshot";
     std::string abilityName = "MainAbility";
     auto callback = [bundleName](const std::string& capturedBundleName, int32_t userId) {
         SLOGI("SubscribeBundleStatusEvent004: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
-    BundleStatusAdapter::GetInstance().NotifyBundleRemoved(bundleName, 100);
+    BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
+    BundleStatusAdapter::GetInstance()->NotifyBundleRemoved(bundleName, 100);
     EXPECT_EQ(bundleName, "com.ohos.screenshot");
     SLOGI("NotifyBundleRemoved001, end");
 }
@@ -341,10 +341,10 @@ static HWTEST_F(BundleStatusAdapterTest, NotifyBundleRemoved001, testing::ext::T
 static HWTEST_F(BundleStatusAdapterTest, NotifyBundleRemoved002, testing::ext::TestSize.Level0)
 {
     SLOGI("NotifyBundleRemoved002, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "com.ohos.test";
     std::string abilityName = "MainAbility";
-    BundleStatusAdapter::GetInstance().NotifyBundleRemoved(bundleName, 100);
+    BundleStatusAdapter::GetInstance()->NotifyBundleRemoved(bundleName, 100);
     EXPECT_EQ(bundleName, "com.ohos.test");
     SLOGI("NotifyBundleRemoved002, end");
 }
@@ -357,11 +357,11 @@ static HWTEST_F(BundleStatusAdapterTest, NotifyBundleRemoved002, testing::ext::T
 static HWTEST_F(BundleStatusAdapterTest, IsSupportPlayIntent001, testing::ext::TestSize.Level0)
 {
     SLOGI("IsSupportPlayIntent001, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "";
     std::string supportModule = "";
     std::string profile = "";
-    bool ret = BundleStatusAdapter::GetInstance().IsSupportPlayIntent(bundleName, supportModule, profile);
+    bool ret = BundleStatusAdapter::GetInstance()->IsSupportPlayIntent(bundleName, supportModule, profile);
     EXPECT_EQ(ret, false);
     SLOGI("IsSupportPlayIntent001, end");
 }
@@ -374,7 +374,7 @@ static HWTEST_F(BundleStatusAdapterTest, IsSupportPlayIntent001, testing::ext::T
 static HWTEST_F(BundleStatusAdapterTest, IsSupportPlayIntent002, testing::ext::TestSize.Level0)
 {
     SLOGI("IsSupportPlayIntent002, start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "com.IsSupportPlayIntent.test";
     std::string supportModule = "";
     std::string profile = "";
@@ -382,8 +382,8 @@ static HWTEST_F(BundleStatusAdapterTest, IsSupportPlayIntent002, testing::ext::T
         SLOGI("IsSupportPlayIntent002: get bundle name: %{public}s, userId: %{public}d",
             capturedBundleName.c_str(), userId);
     };
-    BundleStatusAdapter::GetInstance().SubscribeBundleStatusEvent(bundleName, callback);
-    bool ret = BundleStatusAdapter::GetInstance().IsSupportPlayIntent(bundleName, supportModule, profile);
+    BundleStatusAdapter::GetInstance()->SubscribeBundleStatusEvent(bundleName, callback);
+    bool ret = BundleStatusAdapter::GetInstance()->IsSupportPlayIntent(bundleName, supportModule, profile);
     EXPECT_EQ(ret, false);
     SLOGI("IsSupportPlayIntent002, end");
 }
@@ -432,12 +432,12 @@ static HWTEST_F(BundleStatusAdapterTest, OnBundleStateChanged002, testing::ext::
  */
 static HWTEST_F(BundleStatusAdapterTest, GetBundleIcon001, testing::ext::TestSize.Level0)
 {
-    BundleStatusAdapter::GetInstance().bundleMgrProxy = nullptr;
-    BundleStatusAdapter::GetInstance().bundleResourceProxy = nullptr;
+    BundleStatusAdapter::GetInstance()->bundleMgrProxy = nullptr;
+    BundleStatusAdapter::GetInstance()->bundleResourceProxy = nullptr;
     std::string bundleName = "test";
     std::string abilityName = "testAbility";
     std::string icon = "test";
-    bool ret = BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, abilityName, icon);
+    bool ret = BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, abilityName, icon);
     EXPECT_FALSE(ret);
 }
 
@@ -451,12 +451,12 @@ static HWTEST_F(BundleStatusAdapterTest, GetBundleIcon002, testing::ext::TestSiz
     auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
     ASSERT_TRUE(remoteObject != nullptr);
-    BundleStatusAdapter::GetInstance().bundleMgrProxy = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    BundleStatusAdapter::GetInstance().bundleResourceProxy = nullptr;
+    BundleStatusAdapter::GetInstance()->bundleMgrProxy = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
+    BundleStatusAdapter::GetInstance()->bundleResourceProxy = nullptr;
     std::string bundleName = "test";
     std::string abilityName = "testAbility";
     std::string icon = "test";
-    bool ret = BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, abilityName, icon);
+    bool ret = BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, abilityName, icon);
     EXPECT_FALSE(ret);
 }
 
@@ -471,12 +471,12 @@ static HWTEST_F(BundleStatusAdapterTest, GetBundleIcon003, testing::ext::TestSiz
     auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
     ASSERT_TRUE(remoteObject != nullptr);
     auto proxy = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    BundleStatusAdapter::GetInstance().bundleMgrProxy = proxy;
-    BundleStatusAdapter::GetInstance().bundleResourceProxy = proxy->GetBundleResourceProxy();
+    BundleStatusAdapter::GetInstance()->bundleMgrProxy = proxy;
+    BundleStatusAdapter::GetInstance()->bundleResourceProxy = proxy->GetBundleResourceProxy();
     std::string bundleName = "test";
     std::string abilityName = "";
     std::string icon = "test";
-    bool ret = BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, abilityName, icon);
+    bool ret = BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, abilityName, icon);
     EXPECT_FALSE(ret);
 }
 
@@ -488,7 +488,7 @@ static HWTEST_F(BundleStatusAdapterTest, GetBundleIcon003, testing::ext::TestSiz
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport005, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport005 start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = R"({
         "insightIntents": [
             {
@@ -499,7 +499,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport005, testing::ext::Te
             }
         ]
     })";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, true);
     SLOGI("CheckBundleSupport005 end");
 }
@@ -512,7 +512,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport005, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport006, testing::ext::TestSize.Level0)
 {
     SLOGI("CheckBundleSupport006 start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string profile = R"({
         "insightIntents": [
             {
@@ -523,7 +523,7 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport006, testing::ext::Te
             }
         ]
     })";
-    bool ret = BundleStatusAdapter::GetInstance().CheckBundleSupport("default", profile);
+    bool ret = BundleStatusAdapter::GetInstance()->CheckBundleSupport("default", profile);
     EXPECT_EQ(ret, true);
     SLOGI("CheckBundleSupport006 end");
 }
@@ -536,9 +536,9 @@ static HWTEST_F(BundleStatusAdapterTest, CheckBundleSupport006, testing::ext::Te
 static HWTEST_F(BundleStatusAdapterTest, GetAppVersion001, testing::ext::TestSize.Level0)
 {
     SLOGI("GetAppVersion001 start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "";
-    std::string version = BundleStatusAdapter::GetInstance().GetAppVersion(bundleName);
+    std::string version = BundleStatusAdapter::GetInstance()->GetAppVersion(bundleName);
     EXPECT_EQ(version, "default");
     SLOGI("GetAppVersion001 end");
 }
@@ -551,9 +551,9 @@ static HWTEST_F(BundleStatusAdapterTest, GetAppVersion001, testing::ext::TestSiz
 static HWTEST_F(BundleStatusAdapterTest, GetAppVersion002, testing::ext::TestSize.Level0)
 {
     SLOGI("GetAppVersion002 start");
-    BundleStatusAdapter::GetInstance().Init();
+    BundleStatusAdapter::GetInstance()->Init();
     std::string bundleName = "invalid.bundle.name";
-    std::string version = BundleStatusAdapter::GetInstance().GetAppVersion(bundleName);
+    std::string version = BundleStatusAdapter::GetInstance()->GetAppVersion(bundleName);
     EXPECT_EQ(version, "default");
     SLOGI("GetAppVersion002 end");
 }

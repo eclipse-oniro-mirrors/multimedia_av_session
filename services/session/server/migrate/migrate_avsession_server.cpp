@@ -668,7 +668,7 @@ bool MigrateAVSessionServer::ConvertSessionDescriptorsToCJSON(cJSON* jsonArray, 
 
     std::string supportModule;
     std::string profile;
-    if (BundleStatusAdapter::GetInstance().IsSupportPlayIntent(releaseSessionBundleName_, supportModule, profile)) {
+    if (BundleStatusAdapter::GetInstance()->IsSupportPlayIntent(releaseSessionBundleName_, supportModule, profile)) {
         if (!SoftbusSessionUtils::AddStringToJson(releaseData, PLAYER_ID, releaseSessionId_)) {
             SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
                 PLAYER_ID, releaseSessionId_.c_str());
@@ -1532,7 +1532,7 @@ bool MigrateAVSessionServer::AddBundleImgForSuper(cJSON* jsonObj,
     const std::string& bundleName, const std::string& abilityName)
 {
     std::string iconStr;
-    if (!BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, abilityName, iconStr)) {
+    if (!BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, abilityName, iconStr)) {
         SLOGE("DoBundleInfoSyncToRemote get bundle icon fail for bundleName:%{public}s", bundleName.c_str());
         return false;
     }

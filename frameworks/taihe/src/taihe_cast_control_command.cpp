@@ -107,12 +107,12 @@ static taihe::optional<AVCastParameterType> ToTaiheParameterPlaybackSpeed(int32_
     CHECK_RETURN(env != nullptr, "env is nullptr", undefinedResult);
 
     ani_enum aniEnum {};
-    CHECK_RETURN(env->FindEnum("@ohos.multimedia.media.media.PlaybackSpeed", &aniEnum),
+    CHECK_RETURN(env->FindEnum("@ohos.multimedia.media.media.PlaybackSpeed", &aniEnum) == ANI_OK,
         "FindEnum PlaybackSpeed Failed", undefinedResult);
 
     ani_int enumIndex = static_cast<ani_int>(in);
     ani_enum_item aniEnumItem {};
-    CHECK_RETURN(env->Enum_GetEnumItemByIndex(aniEnum, enumIndex, &aniEnumItem),
+    CHECK_RETURN(env->Enum_GetEnumItemByIndex(aniEnum, enumIndex, &aniEnumItem) == ANI_OK,
         "Enum_GetEnumItemByIndex PlaybackSpeed Failed", undefinedResult);
 
     uintptr_t speed = reinterpret_cast<uintptr_t>(aniEnumItem);
