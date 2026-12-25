@@ -278,7 +278,11 @@ void AVSessionService::NotifyHistoricalRecordChange(const std::string& bundleNam
 void AVSessionService::NotifySessionChange(std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront,
     int32_t userId)
 {
+#ifdef CAR_FEATURE_ENABLE
+    CHECK_AND_RETURN_LOG(userId == 0 || GetUsersManager().IsUserAlive(userId), "Notify alive user only");
+#else
     CHECK_AND_RETURN_LOG(userId == 0 || userId == GetUsersManager().GetCurrentUserId(), "Notify current user only");
+#endif
     CHECK_AND_RETURN_LOG(sessionListForFront != nullptr, "sessionListForFront ptr nullptr!");
     std::vector<AVSessionDescriptor> descriptors;
     for (const auto &session : *sessionListForFront) {
