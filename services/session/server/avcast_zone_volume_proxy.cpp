@@ -63,12 +63,12 @@ int32_t AVCastZoneVolumeProxy::BindAudioZone(int64_t castHandle, const DeviceInf
     std::shared_ptr<IAVCastControllerProxy> castController, int32_t uid, CastVolumeZoneInfo& zoneInfo)
 {
     std::string networkId;
-    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteNetWorkId(castHandle, deviceInfo.deviceId_,
+    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteNetWorkId(castHandle, deviceInfo.GetRealDeviceId(),
         networkId) == AVSESSION_SUCCESS && !networkId.empty(), AVSESSION_ERROR,
         "GetRemoteNetWorkId failed deviceId=%{public}s",
-        AVSessionUtils::GetAnonyNetworkId(deviceInfo.deviceId_).c_str());
+        AVSessionUtils::GetAnonyNetworkId(deviceInfo.GetRealDeviceId()).c_str());
     uint16_t castRemoteDeviceType = 0;
-    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.deviceId_,
+    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.GetRealDeviceId(),
         castRemoteDeviceType) == AVSESSION_SUCCESS, AVSESSION_ERROR, "GetRemoteDeviceType failed");
 
     zoneInfo.zoneId = AudioAdapter::GetInstance().CreateAudioZone(castVolumeZoneName);
