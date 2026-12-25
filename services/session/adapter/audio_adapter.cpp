@@ -318,7 +318,6 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     uint16_t remoteDeviceType, int32_t controlInitVolume)
 {
     auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
-    descriptor->isFake_ = true;
     descriptor->networkId_ = networkId;
     descriptor->deviceRole_ = AudioStandard::OUTPUT_DEVICE;
     descriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
@@ -384,7 +383,7 @@ int32_t AudioAdapter::BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDes
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager::GetInstance nullptr");
-    return zoneManager->BindDeviceToAudioZone(zoneId, devices);
+    return zoneManager->BindDeviceToAudioZone(zoneId, devices, true);
 }
 
 int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices)
@@ -392,7 +391,7 @@ int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceD
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager::GetInstance nullptr");
-    return zoneManager->UnBindDeviceToAudioZone(zoneId, devices);
+    return zoneManager->UnBindDeviceToAudioZone(zoneId, devices, true);
 }
 
 int32_t AudioAdapter::AddUidToAudioZone(int32_t zoneId, int32_t uid)
