@@ -123,6 +123,9 @@ private:
         std::shared_ptr<std::string> latestDownloadedAVQueueId, OHOS::AVSession::AVMetaData metaData);
 
     static bool GetSessionHolder(void* native, std::shared_ptr<AVSession>& out);
+    static bool GetSessionAndCallbackHolder(NapiAVSession* napiSession,
+        std::shared_ptr<AVSession>& sessionOut, std::shared_ptr<NapiAVSessionCallback>& callbackOut);
+    static bool GetCallbackHolder(NapiAVSession* napiSession, std::shared_ptr<NapiAVSessionCallback>& out);
     static void BuildErrorContext(std::shared_ptr<ContextBase> context, int32_t ret);
     static void TryReuseCallback(NapiAVSession* napiSession, const AAFwk::WantParams& extras);
     static napi_status OnPlay(napi_env env, NapiAVSession* napiSession, napi_value callback);
