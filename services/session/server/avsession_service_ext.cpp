@@ -289,15 +289,20 @@ void AVSessionService::NotifySessionChange(std::shared_ptr<std::list<sptr<AVSess
         CHECK_AND_CONTINUE(session != nullptr);
         descriptors.push_back(session->GetDescriptor());
     }
-    NotifyActiveSessionChange(descriptors);
+    NotifyActiveSessionChange(descriptors, userId);
 }
 
-void AVSessionService::NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors)
+void AVSessionService::NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors,
+    int32_t userId)
 {
     std::map<pid_t, sptr<ISessionListener>> listenerMap;
     {
         std::lock_guard lockGuard(sessionListenersLock_);
+#ifdef CAR_FEATURE_ENABLE
+        listenerMap = GetUsersManager().GetSessionListener(userId);
+#else
         listenerMap = GetUsersManager().GetSessionListener();
+#endif
     }
     for (const auto& [pid, listener] : listenerMap) {
         SLOGI("notify active session change with pid %{public}d", static_cast<int>(pid));

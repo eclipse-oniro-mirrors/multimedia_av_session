@@ -1164,7 +1164,7 @@ static HWTEST_F(AVSessionServiceTestExt, NotifyActiveSessionChange001, TestSize.
     CHECK_AND_RETURN(sessionListForFront != nullptr);
     sessionListForFront->push_front(avsessionHere);
 
-    int32_t curUserId = 100;
+    int32_t curUserId = 0;
     g_AVSessionService->NotifySessionChange(sessionListForFront, curUserId);
     EXPECT_EQ(g_isCallOnActiveSessionChanged, true);
     avsessionHere->Destroy();

@@ -773,7 +773,7 @@ private:
     void NotifySessionChange(std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront,
         int32_t userId = 0);
 
-    void NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors);
+    void NotifyActiveSessionChange(const std::vector<AVSessionDescriptor> &descriptors, int32_t userId = 0);
 
     std::string GetLocalTitle(sptr<AVSessionItem> session);
 
