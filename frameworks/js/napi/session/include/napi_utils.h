@@ -40,6 +40,18 @@
 #include "av_data_src_descriptor.h"
 #include "curl/curl.h"
 
+/* Set error info on context with errorCode log format, then return. */
+#define CHECK_AND_SET_ERROR_FMT_RETURN(context, condition, message, code, napiStatus)  \
+    do {                                                                   \
+        if (!(condition)) {                                                \
+            (context)->status = napiStatus;                                \
+            (context)->errMessage = std::string(message);                  \
+            (context)->errCode = code;                                     \
+            SLOGE("errorCode %{public}d, errorMsg : %{public}s (" #condition ")", code, message); \
+            return;                                                        \
+        }                                                                  \
+    } while (0)
+
 /* check condition related to argc/argv, return and logging. */
 #define CHECK_ARGS_RETURN_VOID(context, condition, message, code)               \
     do {                                                               \
@@ -47,7 +59,7 @@
             (context)->status = napi_invalid_arg;                         \
             (context)->errMessage = std::string(message);                      \
             (context)->errCode = code;                      \
-            SLOGE("test (" #condition ") failed: " message);           \
+            SLOGE("errorCode %{public}d, errorMsg : %{public}s (" #condition ")", code, message); \
             return;                                                    \
         }                                                              \
     } while (0)
@@ -57,7 +69,7 @@
         if ((context)->status != napi_ok) {                               \
             (context)->errMessage = std::string(message);                      \
             (context)->errCode = code;                      \
-            SLOGE("test (context->status == napi_ok) failed: " message);  \
+            SLOGE("errorCode %{public}d, errorMsg : %{public}s (status != napi_ok)", code, message); \
             return;                                                    \
         }                                                              \
     } while (0)
