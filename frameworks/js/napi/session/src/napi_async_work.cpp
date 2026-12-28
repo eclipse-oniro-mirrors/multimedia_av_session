@@ -45,14 +45,16 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
     size_t argc = ARGC_MAX;
     napi_value argv[ARGC_MAX] = {nullptr};
     status = napi_get_cb_info(env, info, &argc, argv, &self, nullptr);
-    CHECK_STATUS_RETURN_VOID(this, "napi_get_cb_info failed!", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
-    CHECK_ARGS_RETURN_VOID(this, argc <= ARGC_MAX, "too many arguments!",
+    CHECK_STATUS_RETURN_VOID(this, "Service exception: napi_get_cb_info failed",
+        NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+    CHECK_ARGS_RETURN_VOID(this, argc <= ARGC_MAX, "Parameter error: too many arguments",
         NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
-    CHECK_ARGS_RETURN_VOID(this, self != nullptr, "no JavaScript this argument!",
+    CHECK_ARGS_RETURN_VOID(this, self != nullptr, "Parameter error: no JavaScript this argument",
         NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     napi_create_reference(env, self, 1, &selfRef);
     status = napi_unwrap(env, self, &native);
-    CHECK_STATUS_RETURN_VOID(this, "self unwrap failed!", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+    CHECK_STATUS_RETURN_VOID(this, "Service exception: self unwrap failed",
+        NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
 
     if (!sync && (argc > 0)) {
         // get the last arguments :: <callback>
@@ -61,7 +63,8 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
         napi_status tyst = napi_typeof(env, argv[index], &type);
         if ((tyst == napi_ok) && (type == napi_function)) {
             status = napi_create_reference(env, argv[index], 1, &callbackRef);
-            CHECK_STATUS_RETURN_VOID(this, "ref callback failed!", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            CHECK_STATUS_RETURN_VOID(this, "Service exception: ref callback failed",
+                NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
             argc = index;
             SLOGD("async callback, no promise");
         } else {
@@ -72,7 +75,7 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
     if (parser) {
         parser(argc, argv);
     } else {
-        CHECK_ARGS_RETURN_VOID(this, argc == 0, "required no arguments!",
+        CHECK_ARGS_RETURN_VOID(this, argc == 0, "Parameter error: required no arguments",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     }
 }

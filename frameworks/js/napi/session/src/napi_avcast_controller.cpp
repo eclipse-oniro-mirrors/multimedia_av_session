@@ -438,20 +438,14 @@ static bool IsAVQueueItemEqual(const AVQueueItem& lhs, const AVQueueItem& rhs)
 void NapiAVCastController::UpdateAsyncExecutor(ContextBase& context, const AVQueueItem& avQueueItem)
 {
     auto* napiCastController = reinterpret_cast<NapiAVCastController*>(context.native);
-    if (napiCastController == nullptr || napiCastController->castController_ == nullptr) {
-        SLOGE("Update failed : controller is nullptr");
-        context.status = napi_generic_failure;
-        context.errMessage = "Update failed : castController_ is nullptr";
-        context.errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
-        return;
-    }
+    CHECK_AND_SET_ERROR_FMT_RETURN(&context,
+        napiCastController != nullptr && napiCastController->castController_ != nullptr,
+        "The session controller does not exist: castController_ is nullptr",
+        NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST], napi_generic_failure);
     std::shared_ptr<AVMediaDescription> description = avQueueItem.GetDescription();
-    if (description == nullptr) {
-        SLOGE("Update failed : description is nullptr");
-        context.status = napi_generic_failure;
-        context.errCode = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
-        return;
-    }
+    CHECK_AND_SET_ERROR_FMT_RETURN(&context, description != nullptr,
+        "Parameter error: description is nullptr",
+        NapiAVSessionManager::errcode_[ERR_INVALID_PARAM], napi_generic_failure);
     auto uri = description->GetIconUri() == "" ?
         description->GetAlbumCoverUri() : description->GetIconUri();
     if (description->GetIcon() == nullptr && !uri.empty()) {
@@ -459,12 +453,9 @@ void NapiAVCastController::UpdateAsyncExecutor(ContextBase& context, const AVQue
         SLOGI("DownloadCastImg complete with ret %{public}d", ret);
     }
     int32_t ret = napiCastController->castController_->Update(avQueueItem);
-    if (ret != AVSESSION_SUCCESS) {
-        ErrCodeToMessage(ret, context.errMessage);
-        SLOGE("CastController Update failed:%{public}d", ret);
-        context.status = napi_generic_failure;
-        context.errCode = NapiAVSessionManager::errcode_[ret];
-    }
+    CHECK_AND_SET_ERROR_FMT_RETURN(&context, ret == AVSESSION_SUCCESS,
+        "Session service exception: Update failed",
+        NapiAVSessionManager::errcode_[ret], napi_generic_failure);
 }
 
 napi_value NapiAVCastController::Update(napi_env env, napi_callback_info info)
@@ -475,17 +466,23 @@ napi_value NapiAVCastController::Update(napi_env env, napi_callback_info info)
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
-        SLOGE("Update failed : no memory");
-        NapiUtils::ThrowError(env, "Update failed : no memory",
+        SLOGE("errorCode %{public}d, errorMsg : Session service exception: no memory",
+            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "Session service exception: no memory",
             NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
         return NapiUtils::GetUndefinedValue(env);
     }
 
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
-        CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "Invalid arguments",
+        CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE,
+            "Parameter error: Invalid arguments",
+            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_ARGS_RETURN_VOID(context, NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_object),
+            "Parameter error: Invalid arguments",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->avQueueItem_);
-        CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get play queue item failed",
+        CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok,
+            "Parameter error: Get play queue item failed",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
     };
     context->GetCbInfo(env, info, inputParser);
