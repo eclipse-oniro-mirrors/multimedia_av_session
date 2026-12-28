@@ -17,6 +17,7 @@
 #include "json_utils.h"
 #include "avsession_trace.h"
 #include "avsession_sysevent.h"
+#include "softbus/softbus_session_utils.h"
 
 namespace OHOS::AVSession {
 RemoteSessionSourceImpl::RemoteSessionSourceImpl()
