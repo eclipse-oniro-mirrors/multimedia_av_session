@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
 
 #include "audio_zone_types.h"
 #include "avcast_control_command.h"
@@ -83,11 +84,17 @@ private:
  * @brief volume proxy bound to a cast session: passes 0~100 degree volume between
  *        audio_framework and the cast device without conversion. Key-triggered
  *        degrees are only forwarded to the cast device because audio_framework
- *        has already applied the key itself; the cast broadcast echoed back from
- *        that push is matched by an echo count (each push arms one, each broadcast
- *        consumes one) and skipped;
+ *        has already applied the key itself; app command degrees are routed through
+ *        SetDegreeToAudio, which writes the degree into the audio zone
+ *        first and lets the SetSystemVolumeDegree callback do the cast forwarding,
+ *        so every degree change reaches the cast device through the same path;
+ *        the cast broadcast echoed back from a push is matched by an echo count
+ *        (each push arms one and opens a new broadcast event, each new broadcast
+ *        value consumes one, repeats of the same value consume none) and skipped;
  *        sink-reported degrees are saved back through the silent SaveVolumeDegree
- *        so later keys step from the applied value.
+ *        so later keys step from the applied value; audio mute changes toggle the
+ *        cast mute state once per change, cast+ reports no mute callback and the
+ *        volume broadcast after unmute flows through the sink sync path.
  */
 class AVCastZoneVolumeProxy : public AudioStandard::AudioZoneVolumeProxy,
     public std::enable_shared_from_this<AVCastZoneVolumeProxy> {
@@ -132,7 +139,22 @@ public:
         const AudioStandard::AudioVolumeType volumeType) override;
 
     /**
-     * @brief reverse sync entry from cast sink volume change, degree passed through.
+     * @brief mute entry from audio_framework: toggles the cast mute state once per
+     *        audio mute change, so the flip always lands on the state audio asks for;
+     *        cast+ reports no mute callback, the volume broadcast after unmute flows
+     *        through the normal sink sync path.
+     * @param { DeviceType } deviceType - The device type of the mute event.
+     * @param { AudioVolumeType } volumeType - The volume type, non-media types are ignored.
+     * @param { bool } mute - The mute state audio_framework applied.
+     * @return { int32_t } SUCCESS when the proxy handled the mute event.
+     */
+    int32_t SetMute(const AudioStandard::DeviceType deviceType,
+        const AudioStandard::AudioVolumeType volumeType, const bool mute) override;
+
+    /**
+     * @brief reverse sync entry from cast sink volume change, degree passed through;
+     *        repeats of one sink broadcast consume no echo count and carry no state
+     *        change.
      * @param { int } volume - The cast volume (0~100) reported by the sink side.
      */
     void OnVolumeChanged(int volume);
@@ -212,20 +234,30 @@ public:
     void SetZoneInfo(int32_t zoneId, int32_t uid);
 
     /**
-     * @brief keeps the cast virtual device used to report stream status to audio_framework,
-     *        set before the cast controller is bound so callbacks never see a missing device.
+     * @brief keeps the cast virtual device used to unbind the device from the audio zone,
+     *        set before the cast controller is bound so Unbind never sees a missing device.
      * @param { shared_ptr<AudioDeviceDescriptor> } deviceDesc - The cast virtual device descriptor.
      */
     void SetCastDeviceDescriptor(std::shared_ptr<AudioStandard::AudioDeviceDescriptor> deviceDesc);
 
     /**
-     * @brief reports the cast playing status to audio_framework through SetStreamStatusForFakeDevice,
-     *        shared by the sink listener callback and the registration-time initial sync; only real
-     *        play/pause broadcasts drive the sync, per-second progress broadcasts carry the default
-     *        INITIAL state and are filtered.
+     * @brief reports the cast playing status to audio_framework through SetAudioZonePlayState with
+     *        the registered zone id, shared by the sink listener callback and the registration-time
+     *        initial sync; only real play/pause broadcasts drive the sync, per-second progress
+     *        broadcasts carry the default INITIAL state and are filtered; broadcasts before the
+     *        zone is registered are skipped.
      * @param { AVPlaybackState } state - The cast playback state.
      */
     void SyncStreamStatusFromCastState(const AVPlaybackState& state);
+
+    /**
+     * @brief routes the app command degree into the cast audio zone through the loud
+     *        SetVolumeDegree, which triggers the SetSystemVolumeDegree callback to
+     *        forward the degree to the cast device, so the command never sends to
+     *        cast directly.
+     * @param { int32_t } volumeDegree - The degree volume (0~100) commanded by the app.
+     */
+    void SetDegreeToAudio(int32_t volumeDegree);
 
 private:
     /**
@@ -248,9 +280,18 @@ private:
      */
     void SendDegreeToCast(int32_t volumeDegree);
 
+    /**
+     * @brief sends the toggle mute command to the cast device.
+     */
+    void SendMuteToCast();
+
     std::atomic<int32_t> lastKnownDegree_ { -1 };
     std::atomic<bool> initialAudioPushGuardActive_ { true };
     std::atomic<int32_t> forwardEchoPendingCount_ { 0 };
+    // the last degree seen from a sink broadcast: repeats of it belong to the same
+    // sink event and consume no echo count; each push resets it to open a new event
+    std::atomic<int32_t> lastBroadcastDegree_ { -1 };
+    std::mutex castControllerMutex_;
     std::shared_ptr<IAVCastControllerProxy> castController_;
     std::shared_ptr<CastVolumeSyncListener> castVolumeListener_;
     std::shared_ptr<AudioStandard::AudioDeviceDescriptor> castDeviceDescriptor_;

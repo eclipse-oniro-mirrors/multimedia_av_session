@@ -43,26 +43,32 @@ void AVCastZoneVolumeProxy::SetCastController(std::shared_ptr<IAVCastControllerP
 {
     SLOGI("SetCastController");
     CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr, sink volume sync inactive");
-    CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        CHECK_AND_RETURN_LOG(castController_ != castController, "same cast controller, skip rebind");
+    }
     UnbindCastController();
     // commit members only after the listener registers, a failed bind stays unbound for retry
     auto listener = std::make_shared<CastVolumeSyncListener>(weak_from_this());
     auto ret = castController->RegisterControllerListener(listener);
     CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "RegisterControllerListener failed ret=%{public}d", ret);
-    castController_ = castController;
-    castVolumeListener_ = listener;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController_ = castController;
+        castVolumeListener_ = listener;
+    }
 }
 
 int32_t AVCastZoneVolumeProxy::BindAudioZone(int64_t castHandle, const DeviceInfo& deviceInfo,
     std::shared_ptr<IAVCastControllerProxy> castController, int32_t uid, CastVolumeZoneInfo& zoneInfo)
 {
     std::string networkId;
-    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteNetWorkId(castHandle, deviceInfo.deviceId_,
+    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteNetWorkId(castHandle, deviceInfo.GetRealDeviceId(),
         networkId) == AVSESSION_SUCCESS && !networkId.empty(), AVSESSION_ERROR,
         "GetRemoteNetWorkId failed deviceId=%{public}s",
-        AVSessionUtils::GetAnonyNetworkId(deviceInfo.deviceId_).c_str());
+        AVSessionUtils::GetAnonyNetworkId(deviceInfo.GetRealDeviceId()).c_str());
     uint16_t castRemoteDeviceType = 0;
-    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.deviceId_,
+    CHECK_AND_RETURN_RET_LOG(AVRouter::GetInstance().GetRemoteDeviceType(castHandle, deviceInfo.GetRealDeviceId(),
         castRemoteDeviceType) == AVSESSION_SUCCESS, AVSESSION_ERROR, "GetRemoteDeviceType failed");
 
     zoneInfo.zoneId = AudioAdapter::GetInstance().CreateAudioZone(castVolumeZoneName);
@@ -128,7 +134,7 @@ int32_t AVCastZoneVolumeProxy::Bind(int64_t castHandle, const DeviceInfo& device
         return AVSESSION_ERROR;
     }
 
-    AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(zoneInfo.castDeviceDescriptor, true);
+    AudioAdapter::GetInstance().SetAudioZonePlayState(zoneInfo.zoneId, true);
     // One-shot initial sync with the cast volume and status read at registration
     if (zoneInfo.hasInitialCastState) {
         SyncVolumeFromCastState(zoneInfo.castPlaybackState);
@@ -193,10 +199,24 @@ int32_t AVCastZoneVolumeProxy::GetSystemVolume(const AudioStandard::DeviceType d
     return lastKnownDegree_.load();
 }
 
+int32_t AVCastZoneVolumeProxy::SetMute(const AudioStandard::DeviceType deviceType,
+    const AudioStandard::AudioVolumeType volumeType, const bool mute)
+{
+    SLOGI("SetMute volumeType=%{public}d mute=%{public}d", static_cast<int32_t>(volumeType), mute);
+    if (volumeType != AudioStandard::STREAM_MUSIC) {
+        SLOGI("volumeType=%{public}d is not media volume, skip cast mute forwarding", volumeType);
+        return AVSESSION_SUCCESS;
+    }
+    SendMuteToCast();
+    return AVSESSION_SUCCESS;
+}
+
 void AVCastZoneVolumeProxy::OnVolumeChanged(int volume)
 {
     SLOGI("OnVolumeChanged volume=%{public}d", volume);
     CHECK_AND_RETURN_LOG(volume >= 0 && volume <= maxVolumeDegree, "volume out of degree range");
+    CHECK_AND_RETURN_LOG(volume != lastBroadcastDegree_.load(), "skip repeated broadcast volume=%{public}d", volume);
+    lastBroadcastDegree_.store(volume);
     if (forwardEchoPendingCount_.fetch_sub(1, std::memory_order_relaxed) > 0) {
         SLOGI("skip forward echo volume=%{public}d, keep lastKnownDegree=%{public}d",
             volume, lastKnownDegree_.load());
@@ -252,23 +272,39 @@ void AVCastZoneVolumeProxy::SetCastDeviceDescriptor(std::shared_ptr<AudioStandar
 void AVCastZoneVolumeProxy::SyncStreamStatusFromCastState(const AVPlaybackState& state)
 {
     int32_t castState = state.GetState();
-    bool isActive = castState == AVPlaybackState::PLAYBACK_STATE_PLAY;
-    if (!isActive && castState != AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+    bool isPlaying = castState == AVPlaybackState::PLAYBACK_STATE_PLAY;
+    if (!isPlaying && castState != AVPlaybackState::PLAYBACK_STATE_PAUSE) {
         SLOGD("not a play/pause broadcast state=%{public}d", castState);
         return;
     }
-    CHECK_AND_RETURN_LOG(castDeviceDescriptor_ != nullptr, "no cast device descriptor, skip stream status sync");
-    int32_t ret = AudioAdapter::GetInstance().SetStreamStatusForFakeDevice(castDeviceDescriptor_, isActive);
-    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "SetStreamStatusForFakeDevice failed ret=%{public}d", ret);
+    CHECK_AND_RETURN_LOG(zoneId_.load() > 0, "cast volume zone is not registered, skip play state sync");
+    int32_t ret = AudioAdapter::GetInstance().SetAudioZonePlayState(zoneId_.load(), isPlaying);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "SetAudioZonePlayState failed ret=%{public}d", ret);
 }
 
 void AVCastZoneVolumeProxy::UnbindCastController()
 {
-    if (castVolumeListener_ != nullptr && castController_ != nullptr) {
-        castController_->UnRegisterControllerListener(castVolumeListener_);
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    std::shared_ptr<CastVolumeSyncListener> castVolumeListener;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+        castVolumeListener = castVolumeListener_;
+        castVolumeListener_ = nullptr;
+        castController_ = nullptr;
     }
-    castVolumeListener_ = nullptr;
-    castController_ = nullptr;
+    if (castVolumeListener != nullptr && castController != nullptr) {
+        castController->UnRegisterControllerListener(castVolumeListener);
+    }
+}
+
+void AVCastZoneVolumeProxy::SetDegreeToAudio(int32_t volumeDegree)
+{
+    // SetVolumeDegree is loud: it applies the degree in the audio zone and triggers the
+    // SetSystemVolumeDegree callback, which forwards the degree to the cast device
+    int32_t ret = AudioAdapter::GetInstance().SetVolumeDegreeForZone(volumeDegree, uid_.load(), zoneId_.load());
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS,
+        "SetVolumeDegreeForZone failed ret=%{public}d zoneId=%{public}d", ret, zoneId_.load());
 }
 
 void AVCastZoneVolumeProxy::SaveDegreeToAudio(int32_t volumeDegree)
@@ -285,11 +321,30 @@ void AVCastZoneVolumeProxy::SendDegreeToCast(int32_t volumeDegree)
     CHECK_AND_RETURN_LOG(command.SetCommand(AVCastControlCommand::CAST_CONTROL_CMD_SET_VOLUME)
         == AVSESSION_SUCCESS, "SetCommand failed");
     CHECK_AND_RETURN_LOG(command.SetVolume(volumeDegree) == AVSESSION_SUCCESS, "SetVolume failed");
-    auto castController = castController_;
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+    }
     CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr");
     SLOGI("SendDegreeToCast volumeDegree=%{public}d", volumeDegree);
     castController->SendControlCommand(command);
     forwardEchoPendingCount_.fetch_add(1, std::memory_order_relaxed);
+    lastBroadcastDegree_.store(-1);
+}
+
+void AVCastZoneVolumeProxy::SendMuteToCast()
+{
+    AVCastControlCommand command;
+    CHECK_AND_RETURN_LOG(command.SetCommand(AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE)
+        == AVSESSION_SUCCESS, "SetCommand failed");
+    std::shared_ptr<IAVCastControllerProxy> castController;
+    {
+        std::lock_guard lockGuard(castControllerMutex_);
+        castController = castController_;
+    }
+    CHECK_AND_RETURN_LOG(castController != nullptr, "castController is nullptr");
+    castController->SendControlCommand(command);
 }
 } // namespace OHOS::AVSession
 #endif

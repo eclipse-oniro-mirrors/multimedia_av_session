@@ -201,6 +201,185 @@ static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SilentSave001, TestSize
 }
 
 /**
+ * @tc.name  : AVCastZoneVolumeProxy_SetDegreeToAudio_NoDirectCastSend001
+ * @tc.number: AVCastZoneVolumeProxy_SetDegreeToAudio_NoDirectCastSend001
+ * @tc.desc  : The command routing entry never sends to cast directly: out-of-range
+ *             degrees and a missing audio zone are dropped by audio_framework, so no
+ *             cast command leaves the proxy.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetDegreeToAudio_NoDirectCastSend001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    // out-of-range degrees are rejected by audio_framework, never forwarded directly
+    proxy->SetDegreeToAudio(-1);
+    proxy->SetDegreeToAudio(AVCastZoneVolumeProxy::maxVolumeDegree + 1);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    // no audio zone registered: the audio call fails, still no direct cast send
+    proxy->SetDegreeToAudio(50);
+    EXPECT_EQ(controller->receivedCount_, 0);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetDegreeToAudio_RouteThroughAudio001
+ * @tc.number: AVCastZoneVolumeProxy_SetDegreeToAudio_RouteThroughAudio001
+ * @tc.desc  : The command routing entry only writes the degree into the cast audio zone
+ *             (SetVolumeDegree), never sends to cast directly; the SetSystemVolumeDegree
+ *             callback audio_framework triggers afterwards forwards the degree and arms
+ *             the forward echo count, so the sink echo of the command is skipped without
+ *             SaveDegreeToAudio, exactly like a volume key press.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetDegreeToAudio_RouteThroughAudio001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetZoneInfo(1, 100);
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // routing delegates to audio and sends no cast command itself, whatever audio returns
+    proxy->SetDegreeToAudio(50);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    // audio_framework applied the degree in the zone and called back: forwarded to cast
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 50);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 50);
+    // the sink echo of that forward is consumed by the armed echo count, not saved
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 47, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 50);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_SameDegreeNoSave001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_SameDegreeNoSave001
+ * @tc.desc  : Repeated sink broadcasts of the current degree carry no change: after a
+ *             source adjustment the first broadcast consumes the echo count, the repeats
+ *             of the same degree are not saved back to audio so the source-applied
+ *             degree stays, and a real sink change to a different degree still syncs.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_SameDegreeNoSave001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // the source applies degree 8 and pushes it to the cast device, one echo armed
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 8);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedVolume_, 8);
+    // the sink reports the same degree several times: the first consumes the echo
+    // count, the repeats carry no change and must not save back to audio
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 8, 100);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 8);
+    // a real sink change to a different degree still syncs
+    BuildVolumeBroadcastState(state, 30, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 30);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_OnVolumeChanged_BurstKeepsEchoCounts001
+ * @tc.number: AVCastZoneVolumeProxy_OnVolumeChanged_BurstKeepsEchoCounts001
+ * @tc.desc  : One sink event may broadcast the same volume several times: with two
+ *             pushes outstanding, the burst of the first volume consumes only its own
+ *             echo count, the repeats consume nothing and leak into no save, and the
+ *             echo of the second push is still skipped as an echo; a real sink change
+ *             afterwards still syncs.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, OnVolumeChanged_BurstKeepsEchoCounts001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    ConsumePushGuard(proxy);
+    // two pushes outstanding: degrees 6 and 13, two echo counts armed
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 6);
+    proxy->SetSystemVolumeDegree(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, 13);
+    EXPECT_EQ(controller->receivedCount_, 2);
+    // the first volume bursts several broadcasts of the same degree: only the first
+    // consumes one echo count, the repeats must not eat the second push's count nor
+    // leak into the sink-sync path
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 6, 100);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 13);
+    // the echo of the second push still has its count and is skipped as an echo
+    BuildVolumeBroadcastState(state, 13, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 13);
+    // a real sink change afterwards still syncs
+    BuildVolumeBroadcastState(state, 40, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 40);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetMute_ForwardToCast001
+ * @tc.number: AVCastZoneVolumeProxy_SetMute_ForwardToCast001
+ * @tc.desc  : Audio mute and unmute each send one toggle mute command to the cast
+ *             device: the mute command reports no callback so no volume sync happens,
+ *             and the volume broadcast after unmute carries the current degree and
+ *             flows through the normal sink sync path.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetMute_ForwardToCast001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    // mute: one toggle command, cast+ reports no callback so the degree stays unknown
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 1);
+    EXPECT_EQ(controller->receivedCmd_, AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), -1);
+    // unmute: another toggle command
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, false),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 2);
+    EXPECT_EQ(controller->receivedCmd_, AVCastControlCommand::CAST_CONTROL_CMD_TOGGLE_MUTE);
+    // the volume broadcast after unmute carries the current degree and syncs normally
+    AVPlaybackState state;
+    BuildVolumeBroadcastState(state, 8, 100);
+    proxy->SyncVolumeFromCastState(state);
+    EXPECT_EQ(proxy->GetSystemVolume(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC), 8);
+}
+
+/**
+ * @tc.name  : AVCastZoneVolumeProxy_SetMute_NonMusicType_NoForward001
+ * @tc.number: AVCastZoneVolumeProxy_SetMute_NonMusicType_NoForward001
+ * @tc.desc  : Non-media volume types are not forwarded to the cast device: the mute
+ *             event is acknowledged without any cast command.
+ */
+static HWTEST(AVCastZoneVolumeProxyTest, SetMute_NonMusicType_NoForward001, TestSize.Level0)
+{
+    auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
+    auto controller = std::make_shared<MockCastControllerProxy>();
+    controller->autoReply_ = false;
+    proxy->SetCastController(controller);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_RING, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_VOICE_CALL, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 0);
+    EXPECT_EQ(proxy->SetMute(AudioStandard::DEVICE_TYPE_SPEAKER, AudioStandard::STREAM_MUSIC, true),
+        AVSESSION_SUCCESS);
+    EXPECT_EQ(controller->receivedCount_, 1);
+}
+
+/**
  * @tc.name  : AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.number: AVCastZoneVolumeProxy_SetSystemVolumeDegree_RemoteClamp001
  * @tc.desc  : When the sink clamps the pushed degree (reply 47 for push 50), the reply is a
@@ -588,16 +767,16 @@ static HWTEST(AVCastZoneVolumeProxyTest, GetMaxCastVolume003, TestSize.Level0)
 /**
  * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
  * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_PlayPauseCallback001
- * @tc.desc  : Play/pause state broadcasts (no maxCastVolume extras) reach the stream status
- *             sync without touching the volume path: no cast command is sent and the last
- *             known degree stays untouched.
+ * @tc.desc  : Play/pause state broadcasts (no maxCastVolume extras) with a registered zone reach
+ *             the play state sync without touching the volume path: no cast command is sent and
+ *             the last known degree stays untouched.
  */
 static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_PlayPauseCallback001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
     controller->autoReply_ = false;
-    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetZoneInfo(1, 100);
     proxy->SetCastController(controller);
     ASSERT_NE(controller->registeredListener_, nullptr);
     AVPlaybackState state;
@@ -610,12 +789,12 @@ static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_PlayPauseCallback001, 
 }
 
 /**
- * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
- * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_NoDescriptor_Skip001
- * @tc.desc  : State broadcasts before the cast device descriptor is set are skipped without
+ * @tc.name  : AVCastZoneVolumeProxy_SyncStreamStatus_NoZone_Skip001
+ * @tc.number: AVCastZoneVolumeProxy_SyncStreamStatus_NoZone_Skip001
+ * @tc.desc  : State broadcasts before the cast audio zone is registered are skipped without
  *             side effects on the volume path.
  */
-static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_NoDescriptor_Skip001, TestSize.Level0)
+static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_NoZone_Skip001, TestSize.Level0)
 {
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
@@ -640,7 +819,7 @@ static HWTEST(AVCastZoneVolumeProxyTest, SyncStreamStatus_ProgressBroadcast_Filt
     auto proxy = std::make_shared<AVCastZoneVolumeProxy>();
     auto controller = std::make_shared<MockCastControllerProxy>();
     controller->autoReply_ = false;
-    proxy->SetCastDeviceDescriptor(std::make_shared<AudioStandard::AudioDeviceDescriptor>());
+    proxy->SetZoneInfo(1, 100);
     proxy->SetCastController(controller);
     ASSERT_NE(controller->registeredListener_, nullptr);
     AVPlaybackState state; // per-second progress broadcast: state stays INITIAL, duration only

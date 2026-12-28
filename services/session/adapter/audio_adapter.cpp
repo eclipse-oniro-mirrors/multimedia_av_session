@@ -277,6 +277,19 @@ int32_t AudioAdapter::GetVolume()
     return AudioStandard::AudioSystemManager::GetInstance()->GetVolume(streamType);
 }
 
+int32_t AudioAdapter::SetVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId)
+{
+    SLOGI("SetVolumeDegreeForZone volumeDegree=%{public}d uid=%{public}d zoneId=%{public}d",
+        volumeDegree, uid, zoneId);
+    auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
+    CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
+        "AudioSystemManager::GetInstance nullptr");
+    auto ret = systemManager->SetVolumeDegree(AudioStandard::AudioVolumeType::STREAM_MUSIC,
+        volumeDegree, uid, zoneId);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetVolumeDegree for zone failed");
+    return AVSESSION_SUCCESS;
+}
+
 int32_t AudioAdapter::SaveVolumeDegreeForZone(int32_t volumeDegree, int32_t uid, int32_t zoneId)
 {
     SLOGI("SaveVolumeDegreeForZone volumeDegree=%{public}d uid=%{public}d zoneId=%{public}d",
@@ -305,28 +318,26 @@ std::shared_ptr<AudioDeviceDescriptor> AudioAdapter::CreateCastDeviceDescriptor(
     uint16_t remoteDeviceType, int32_t controlInitVolume)
 {
     auto descriptor = std::make_shared<AudioStandard::AudioDeviceDescriptor>();
-    descriptor->isFake_ = true;
     descriptor->networkId_ = networkId;
     descriptor->deviceRole_ = AudioStandard::OUTPUT_DEVICE;
     descriptor->deviceType_ = AudioStandard::DEVICE_TYPE_SPEAKER;
     descriptor->dmDeviceType_ = remoteDeviceType;
     descriptor->volumeBehavior_.controlMode = AudioStandard::PASS_THROUGH_MODE;
     descriptor->volumeBehavior_.controlInitVolume = controlInitVolume;
+    descriptor->volumeBehavior_.isVolumeControlDisabled = true;
     SLOGI("CreateCastDeviceDescriptor dmDeviceType=%{public}d initVolume=%{public}d",
         remoteDeviceType, controlInitVolume);
     return descriptor;
 }
 
-int32_t AudioAdapter::SetStreamStatusForFakeDevice(const std::shared_ptr<AudioDeviceDescriptor>& deviceDesc,
-    bool isActive)
+int32_t AudioAdapter::SetAudioZonePlayState(int32_t zoneId, bool isPlaying)
 {
-    SLOGI("SetStreamStatusForFakeDevice isActive=%{public}d", isActive);
-    CHECK_AND_RETURN_RET_LOG(deviceDesc != nullptr, AVSESSION_ERROR, "deviceDesc is nullptr");
+    SLOGI("SetAudioZonePlayState zoneId=%{public}d isPlaying=%{public}d", zoneId, isPlaying);
     auto systemManager = AudioStandard::AudioSystemManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(systemManager != nullptr, AVSESSION_ERROR,
         "AudioSystemManager::GetInstance nullptr");
-    auto ret = systemManager->SetStreamStatusForFakeDevice(deviceDesc, isActive);
-    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetStreamStatusForFakeDevice failed");
+    auto ret = systemManager->SetAudioZonePlayState(zoneId, isPlaying);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "SetAudioZonePlayState failed");
     return AVSESSION_SUCCESS;
 }
 
@@ -372,7 +383,7 @@ int32_t AudioAdapter::BindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDes
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager::GetInstance nullptr");
-    return zoneManager->BindDeviceToAudioZone(zoneId, devices);
+    return zoneManager->BindDeviceToAudioZone(zoneId, devices, true);
 }
 
 int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceDescriptors& devices)
@@ -380,7 +391,7 @@ int32_t AudioAdapter::UnBindDeviceToAudioZone(int32_t zoneId, const AudioDeviceD
     auto zoneManager = AudioStandard::AudioZoneManager::GetInstance();
     CHECK_AND_RETURN_RET_LOG(zoneManager != nullptr, AVSESSION_ERROR,
         "AudioZoneManager::GetInstance nullptr");
-    return zoneManager->UnBindDeviceToAudioZone(zoneId, devices);
+    return zoneManager->UnBindDeviceToAudioZone(zoneId, devices, true);
 }
 
 int32_t AudioAdapter::AddUidToAudioZone(int32_t zoneId, int32_t uid)
