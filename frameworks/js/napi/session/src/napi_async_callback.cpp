@@ -167,11 +167,11 @@ void NapiAsyncCallback::ExecuteCallbackWithFunc(std::shared_ptr<uv_work_t> work)
     });
 
     napi_handle_scope scope = nullptr;
+    CHECK_RETURN_VOID(context != nullptr, "context is nullptr");
     napi_open_handle_scope(context->env, &scope);
 
     int argc = 0;
     napi_value argv[ARGC_MAX] = { nullptr };
-    CHECK_RETURN_VOID(context != nullptr, "context is nullptr");
     if (context->getter) {
         argc = ARGC_MAX;
         context->getter(context->env, argc, argv);

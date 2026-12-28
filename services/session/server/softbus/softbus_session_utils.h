@@ -254,7 +254,7 @@ public:
     static std::string AnonymizeMacAddressInSoftBusMsg(const std::string& input)
     {
         std::string output = input;
-        std::string macKey = "\"" + std::string(AUDIO_MAC_ADDRESS) + "\":\"";
+        std::string macKey = "\"" + std::string(audioMacAddress) + "\":\"";
         std::string endKey = "\"";
         size_t startPos = 0;
 
@@ -305,7 +305,7 @@ public:
 private:
     static constexpr const char *DEVICE_ANONYMIZE_ID = "******";
     static constexpr const int DEVICE_ANONYMIZE_LENGTH = 6;
-    static constexpr const char *AUDIO_MAC_ADDRESS = "AudioMacAddress";
+    static constexpr const char *audioMacAddress = "AudioMacAddress";
 
     static constexpr const int addressStrLen = 17;
     static constexpr const int startPos = 6;

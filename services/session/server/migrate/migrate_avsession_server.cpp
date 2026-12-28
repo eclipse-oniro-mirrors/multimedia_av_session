@@ -426,7 +426,11 @@ void MigrateAVSessionServer::StartConfigHistorySession(const std::string &data)
         playerId = "ERROR_PLAYER_ID";
     }
 
-    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr_ is nullptr");
+    if (servicePtr_ == nullptr) {
+        SLOGE("servicePtr_ is nullptr");
+        cJSON_Delete(jsonData);
+        return;
+    }
     int32_t ret = servicePtr_->StartAVPlayback(playerId, "", "");
     SLOGI("StartConfigHistorySession StartAVPlayback %{public}s, ret=%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(playerId).c_str(), ret);

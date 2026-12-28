@@ -178,11 +178,8 @@ int32_t AVRouterImpl::StartCastDiscovery(int32_t castDeviceCapability, std::vect
         return AVSESSION_SUCCESS;
     }
     for (const auto& [number, providerManager] : providerManagerMap_) {
-        if (providerManager == nullptr || providerManager->provider_ == nullptr) {
-            SLOGE("provider is nullptr");
-            cacheStartDiscoveryPids_.erase(pid);
-            return AVSESSION_ERROR;
-        }
+        CHECK_AND_RETURN_RET_LOG(providerManager != nullptr && providerManager->provider_ != nullptr,
+            AVSESSION_ERROR, "provider is nullptr");
         providerManager->provider_->StartDiscovery(castDeviceCapability, drmSchemes);
     }
     return AVSESSION_SUCCESS;
