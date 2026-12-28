@@ -318,8 +318,10 @@ void MigrateAVSessionProxy::PrepareSessionFromRemote()
     }
     AddMigrateSessionToStack(sessionItem);
     NotifyFrontListChange(sessionItem->GetUserId());
+#ifdef CAR_FEATURE_ENABLE
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
     servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
+#endif
     SLOGI("PrepareSessionFromRemote done");
 }
 
@@ -407,8 +409,10 @@ void MigrateAVSessionProxy::ReleaseSessionFromRemote()
     sessionId = sessionItem->GetSessionId();
     RemoveMigrateFromStack(sessionId);
     NotifyFrontListChange(sessionItem->GetUserId());
+#ifdef CAR_FEATURE_ENABLE
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
     servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
+#endif
     sessionItem->RegisterAVSessionCallback(nullptr);
     sessionItem->DestroyTask();
     SLOGI("ReleaseSessionFromRemote done.");

@@ -242,7 +242,7 @@ void MigrateAVSessionServer::CreateController(const std::string &sessionId)
 {
     {
         std::lock_guard lockGuard(migrateControllerLock_);
-        CHECK_AND_RETURN_LOG(playerIdToControllerMap_.size() < static_cast<size_t>(SESSION_NUM_MAX),
+        CHECK_AND_RETURN_LOG(playerIdToControllerMap_.size() < static_cast<size_t>(SessionContainer::SESSION_NUM_MAX),
             "controller count exceed max");
     }
     {
