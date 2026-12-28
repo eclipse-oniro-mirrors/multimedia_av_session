@@ -498,8 +498,8 @@ void AVCastPickerHelperInnerImpl::HandleEventForId(int32_t pickerId, uint32_t st
         .state = stateTaihe,
     };
     auto execute = [data](std::shared_ptr<uintptr_t> method) {
-        std::shared_ptr<taihe::callback<void(AVCastPickerStateWithId)>> cacheCallback =
-            std::reinterpret_pointer_cast<taihe::callback<void(AVCastPickerStateWithId)>>(method);
+        std::shared_ptr<taihe::callback<void(const AVCastPickerStateWithId&)>> cacheCallback =
+            std::reinterpret_pointer_cast<taihe::callback<void(const AVCastPickerStateWithId&)>>(method);
         CHECK_RETURN_VOID(cacheCallback != nullptr, "cacheCallback is nullptr");
         (*cacheCallback)(data);
     };
