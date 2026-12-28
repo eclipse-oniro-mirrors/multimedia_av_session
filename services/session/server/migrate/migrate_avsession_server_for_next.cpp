@@ -35,11 +35,15 @@ namespace OHOS::AVSession {
 
 void MigrateAVSessionServer::RefreshDeviceId(std::string deviceId)
 {
+    std::string oldDeviceId;
+    {
+        std::lock_guard lockGuard(migrateDeviceIdLock_);
+        oldDeviceId = deviceId_;
+        deviceId_ = deviceId;
+    }
     SLOGI("migrate refresh deviceId from:%{public}s to %{public}s.",
-        SoftbusSessionUtils::AnonymizeDeviceId(deviceId_).c_str(),
+        SoftbusSessionUtils::AnonymizeDeviceId(oldDeviceId).c_str(),
         SoftbusSessionUtils::AnonymizeDeviceId(deviceId).c_str());
-    std::lock_guard lockGuard(migrateDeviceIdLock_);
-    deviceId_ = deviceId;
 }
 
 void MigrateAVSessionServer::LocalFrontSessionArrive(std::string &sessionId)
@@ -253,9 +257,12 @@ void MigrateAVSessionServer::DoMetaDataSyncToRemote(const AVMetaData& data)
 
     std::string msg = std::string({MSG_HEAD_MODE_FOR_NEXT, SYNC_FOCUS_META_INFO});
     SoftbusSessionUtils::TransferJsonToStr(metaDataItem, msg);
+    std::string deviceId = GetDeviceId();
     MigratePostTask(
-        [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+        [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), msg, deviceId]() {
+            auto sharedThis = weakThis.lock();
+            CHECK_AND_RETURN_LOG(sharedThis, "MigrateAVSessionServer already destroyed in task");
+            sharedThis->SendByteForNext(deviceId, msg);
         }, "SYNC_FOCUS_META_INFO");
     cJSON_Delete(metaDataItem);
 }
@@ -376,9 +383,12 @@ void MigrateAVSessionServer::DoPlaybackStateSyncToRemote(const AVPlaybackState& 
 
     std::string msg = std::string({MSG_HEAD_MODE_FOR_NEXT, SYNC_FOCUS_PLAY_STATE});
     SoftbusSessionUtils::TransferJsonToStr(playbackStateItem, msg);
+    std::string deviceId = GetDeviceId();
     MigratePostTask(
-        [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+        [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), msg, deviceId]() {
+            auto sharedThis = weakThis.lock();
+            CHECK_AND_RETURN_LOG(sharedThis, "MigrateAVSessionServer already destroyed in task");
+            sharedThis->SendByteForNext(deviceId, msg);
         }, "SYNC_FOCUS_PLAY_STATE");
     SLOGI("DoPlaybackStateSyncToRemote sync state:%{public}d|Favor:%{public}d|len:%{public}d done.",
         playbackStateCache_.GetState(), playbackStateCache_.GetFavorite(), static_cast<int>(msg.size()));
@@ -412,9 +422,12 @@ void MigrateAVSessionServer::DoValidCommandsSyncToRemote(const std::vector<int32
 
     std::string msg = std::string({MSG_HEAD_MODE_FOR_NEXT, SYNC_FOCUS_VALID_COMMANDS});
     SoftbusSessionUtils::TransferJsonToStr(validCommands, msg);
+    std::string deviceId = GetDeviceId();
     MigratePostTask(
-        [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+        [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), msg, deviceId]() {
+            auto sharedThis = weakThis.lock();
+            CHECK_AND_RETURN_LOG(sharedThis, "MigrateAVSessionServer already destroyed in task");
+            sharedThis->SendByteForNext(deviceId, msg);
         },
         "SYNC_FOCUS_VALID_COMMANDS");
     SLOGI("DoValidCommandsSyncToRemote async commands num:%{public}d|content:%{public}s|len:%{public}d done",
@@ -464,9 +477,12 @@ void MigrateAVSessionServer::DoBundleInfoSyncToRemote(sptr<AVControllerItem> con
     std::string msg = std::string({MSG_HEAD_MODE_FOR_NEXT, SYNC_FOCUS_BUNDLE_IMG});
     msg += imgStrMin;
 
+    std::string deviceId = GetDeviceId();
     MigratePostTask(
-        [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+        [weakThis = std::weak_ptr<MigrateAVSessionServer>(shared_from_this()), msg, deviceId]() {
+            auto sharedThis = weakThis.lock();
+            CHECK_AND_RETURN_LOG(sharedThis, "MigrateAVSessionServer already destroyed in task");
+            sharedThis->SendByteForNext(deviceId, msg);
         },
         "SYNC_FOCUS_BUNDLE_IMG");
     SLOGI("DoBundleInfoSyncToRemote async size:%{public}d", static_cast<int>(msg.size()));
@@ -584,7 +600,7 @@ void MigrateAVSessionServer::UpdateSessionInfoToRemote(sptr<AVControllerItem> co
     CHECK_AND_RETURN_LOG(sessionInfo != nullptr, "get sessionInfo json with nullptr");
     if (!SoftbusSessionUtils::AddStringToJson(sessionInfo, MIGRATE_SESSION_ID, controller->GetSessionId().c_str())) {
         SLOGE("AddStringToJson with key:%{public}s|value:%{public}s fail",
-            MIGRATE_SESSION_ID, controller->GetSessionId().c_str());
+            MIGRATE_SESSION_ID, SoftbusSessionUtils::AnonymizeDeviceId(controller->GetSessionId()).c_str());
         cJSON_Delete(sessionInfo);
         return;
     }
@@ -637,7 +653,7 @@ void MigrateAVSessionServer::UpdateEmptyInfoToRemote()
 void MigrateAVSessionServer::ProcFromNext(const std::string &deviceId, const std::string &data)
 {
     if (data.length() <= MSG_HEAD_LENGTH) {
-        SLOGE("ProcFromNext with data too short:%{public}s", data.c_str());
+        SLOGE("ProcFromNext with data too short, length: %{public}zu", data.size());
         return;
     }
     int32_t messageType = data[1];
@@ -912,6 +928,10 @@ cJSON* MigrateAVSessionServer::ConvertAudioDeviceDescriptorsToJson(
             continue;
         }
         cJSON* jsonObject = ConvertAudioDeviceDescriptorToJson(device);
+        if (jsonObject == nullptr) {
+            SLOGE("ConvertAudioDeviceDescriptorToJson returned nullptr");
+            continue;
+        }
         cJSON_InsertItemInArray(jsonArray, deviceNum++, jsonObject);
     }
     cJSON* jsonData = SoftbusSessionUtils::GetNewCJSONObject();

@@ -85,7 +85,7 @@ void MigrateAVSessionManager::CreateRemoteSessionProxy(std::string &networkId, s
         softBusDistributedDataMgr_->Init();
         isSoftBusInited_.store(true);
     }
-    refs_++;
+    IncSoftBusRef();
     softBusDistributedDataMgr_->CreateProxy(proxy,  networkId, "AVSession");
     proxyMap_.insert({proxyKey, proxy});
 }
@@ -116,10 +116,12 @@ void MigrateAVSessionManager::ReleaseRemoteSessionProxy(std::string &networkId, 
 
 void MigrateAVSessionManager::IncSoftBusRef()
 {
-    if (refs_ == 0) {
+    int32_t expected = 0;
+    if (refs_.compare_exchange_strong(expected, 1)) {
         softBusDistributedDataMgr_->InitSessionServer("AVSession");
+    } else {
+        refs_.fetch_add(1);
     }
-    refs_++;
 }
 
 // LCOV_EXCL_START

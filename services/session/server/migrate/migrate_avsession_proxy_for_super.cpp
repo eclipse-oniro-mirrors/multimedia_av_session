@@ -72,7 +72,8 @@ int32_t MigrateAVSessionProxy::HandlePlayPreviousForSuper(const std::string& pla
 int32_t MigrateAVSessionProxy::HandleToggleFavoriteForSuper(const std::string& playerId, const std::string& mediaId)
 {
     SLOGI("HandleToggleFavoriteForSuper:%{public}s|%{public}s pass",
-        SoftbusSessionUtils::AnonymizeDeviceId(playerId).c_str(), mediaId.c_str());
+        SoftbusSessionUtils::AnonymizeDeviceId(playerId).c_str(),
+        SoftbusSessionUtils::AnonymizeDeviceId(mediaId).c_str());
     CHECK_AND_RETURN_RET_LOG(
         SendControlCommandMsgForSuper(SYNC_MEDIASESSION_CALLBACK_ON_TOGGLE_FAVORITE,
         playerId, mediaId) == AVSESSION_SUCCESS,
@@ -167,6 +168,7 @@ void MigrateAVSessionProxy::ReleaseAllSessionsForSuper()
     }
     NotifyFrontListChange(userId_);
 #ifdef CAR_FEATURE_ENABLE
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
     servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
 #endif
     SLOGI("ReleaseAllSessionsForSuper done");
@@ -191,8 +193,11 @@ int32_t MigrateAVSessionProxy::OnBytesRecvForSuper(const std::string &deviceId, 
     SLOGI("OnBytesRecvForSuper with infoType: %{public}d", infoType);
     std::string jsonStr = data.substr(MSG_HEAD_LENGTH);
     cJSON* jsonValue = nullptr;
-    CHECK_AND_RETURN_RET_LOG(SoftbusSessionUtils::TransferStrToJson(jsonStr, jsonValue),
-        AVSESSION_ERROR, "OnBytes err parse json");
+    if (!SoftbusSessionUtils::TransferStrToJson(jsonStr, jsonValue)) {
+        SLOGE("OnBytes err parse json");
+        cJSON_Delete(jsonValue);
+        return AVSESSION_ERROR;
+    }
     int32_t ret = 0;
     switch (infoType) {
         case GET_HISTORY_MEDIA_INFO:
@@ -219,7 +224,10 @@ int32_t MigrateAVSessionProxy::ProcessHistoryMediaInfoListForSuper(cJSON* jsonVa
     CHECK_AND_RETURN_RET_LOG(SoftbusSessionUtils::GetArrayFromJson(jsonValue, mediaInfoListObj,
         HISTORY_MEDIA_PLAYER_INFO), AVSESSION_ERROR, "get mediaInfoListObj fail");
     CHECK_AND_RETURN_RET_LOG(servicePtr_ != nullptr, AVSESSION_ERROR, "servicePtr null!");
-    if (cJSON_GetArraySize(mediaInfoListObj) <= 0) {
+    int32_t arraySize = cJSON_GetArraySize(mediaInfoListObj);
+    CHECK_AND_RETURN_RET_LOG(arraySize <= MAX_HISTORY_MEDIA_INFO_SIZE, AVSESSION_ERROR,
+        "mediaInfoList too large:%{public}d", arraySize);
+    if (arraySize <= 0) {
         ReleaseAllSessionsForSuper();
         std::lock_guard lockGuard(migrateProxySessionIdLock_);
         servicePtr_->NotifyRemoteDistributedSessionControllersChanged({});
@@ -369,6 +377,7 @@ int32_t MigrateAVSessionProxy::ProcessControllerForSuper(cJSON* jsonValue)
     }
     SLOGD("Process mediaInfo ret:%{public}d", ret);
 #ifdef CAR_FEATURE_ENABLE
+    CHECK_AND_RETURN_RET_LOG(servicePtr_ != nullptr, AVSESSION_SUCCESS, "servicePtr null");
     if (mediaInfoNum == SYNC_CONTROLLER_CALLBACK_ON_PLAYBACKSTATE_CHANGED) {
         servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(userId_);
     }
@@ -521,6 +530,8 @@ int32_t MigrateAVSessionProxy::ProcessControllerInfoForSuper(cJSON* jsonValue)
 
 int32_t MigrateAVSessionProxy::ProcessMetaDataForSuper(cJSON* jsonValue)
 {
+    CHECK_AND_RETURN_RET_LOG(jsonValue != nullptr && !cJSON_IsInvalid(jsonValue), AVSESSION_ERROR,
+        "jsonValue invalid");
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
     std::string sessionId = SoftbusSessionUtils::GetStringFromJson(jsonValue, PLAYER_ID);
     auto iter = sessionStackForMigrateIn_.find(sessionId);
@@ -609,6 +620,8 @@ int32_t MigrateAVSessionProxy::ProcessValidCommandsForSuper(cJSON* jsonValue)
 
 int32_t MigrateAVSessionProxy::ProcessPlaybackStateForSuper(cJSON* jsonValue)
 {
+    CHECK_AND_RETURN_RET_LOG(jsonValue != nullptr && !cJSON_IsInvalid(jsonValue), AVSESSION_ERROR,
+        "jsonValue invalid");
     std::lock_guard lockGuard(migrateProxySessionIdLock_);
     std::string sessionId = SoftbusSessionUtils::GetStringFromJson(jsonValue, PLAYER_ID);
     auto iter = sessionStackForMigrateIn_.find(sessionId);
@@ -630,6 +643,9 @@ int32_t MigrateAVSessionProxy::ProcessPlaybackStateForSuper(cJSON* jsonValue)
     AVPlaybackState parsedState;
     CHECK_AND_RETURN_RET_LOG(ParsePlaybackStateFromParcel(parcel, parsedState) == AVSESSION_SUCCESS,
         AVSESSION_ERROR, "ParsePlaybackStateFromParcel fail");
+    int32_t state = parsedState.GetState();
+    CHECK_AND_RETURN_RET_LOG(state >= 0 && state < static_cast<int32_t>(AVPlaybackState::PLAYBACK_STATE_MAX),
+        AVSESSION_ERROR, "invalid state:%{public}d", state);
     AVPlaybackState playbackState;
     CHECK_AND_RETURN_RET_LOG(AVSESSION_SUCCESS == sessionItem->GetAVPlaybackState(playbackState), AVSESSION_ERROR,
         "ProcessPlaybackStateForSuper GetAVPlaybackState fail");
@@ -684,12 +700,12 @@ int32_t MigrateAVSessionProxy::SendControlCommandMsgForSuper(int32_t commandCode
 
 static int32_t JavaStringHashCode(const std::string& str)
 {
-    constexpr int32_t javaHashMultiplier = 31;
-    int32_t hash = 0;
+    constexpr uint32_t javaHashMultiplier = 31;
+    uint32_t hash = 0;
     for (size_t i = 0; i < str.length(); i++) {
-        hash = javaHashMultiplier * hash + static_cast<int32_t>(static_cast<uint8_t>(str[i]));
+        hash = javaHashMultiplier * hash + static_cast<uint32_t>(static_cast<uint8_t>(str[i]));
     }
-    return hash;
+    return static_cast<int32_t>(hash);
 }
 
 int32_t MigrateAVSessionProxy::ColdStartForSuper(AAFwk::WantParams& extras)
@@ -722,6 +738,8 @@ int32_t MigrateAVSessionProxy::CompressFromJPEG(const std::vector<uint8_t> &inpu
     std::shared_ptr<AVSessionPixelMap>& outputData, bool isMediaImage)
 {
     CHECK_AND_RETURN_RET_LOG(!inputData.empty(), AVSESSION_ERROR, "CompressFromJPEG with empty");
+    CHECK_AND_RETURN_RET_LOG(inputData.size() <= BUFFER_MAX_SIZE, AVSESSION_ERROR,
+        "CompressFromJPEG with oversized input:%{public}zu", inputData.size());
     uint32_t errorCode = 0;
     Media::SourceOptions opts;
     auto imageSource = Media::ImageSource::CreateImageSource(inputData.data(), inputData.size(), opts, errorCode);
@@ -762,8 +780,13 @@ int32_t MigrateAVSessionProxy::ConvertStateFromDoubleToSingle(int32_t state)
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState)
 {
-    return isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
+    int32_t ret = isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
         ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
+    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, AVSESSION_ERROR, "ParsePlaybackStateFromParcel inner fail");
+    int32_t state = playbackState.GetState();
+    CHECK_AND_RETURN_RET_LOG(state >= 0 && state < static_cast<int32_t>(AVPlaybackState::PLAYBACK_STATE_MAX),
+        AVSESSION_ERROR, "invalid state from parcel:%{public}d", state);
+    return AVSESSION_SUCCESS;
 }
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelSingleFrame(

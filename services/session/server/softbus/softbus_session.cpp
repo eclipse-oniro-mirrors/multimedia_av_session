@@ -50,7 +50,7 @@ void SoftbusSession::SendByteToAll(const std::string &data)
 #ifdef DSOFTBUS_ENABLE
     std::lock_guard lockGuard(deviceMapLock_);
     for (auto it = deviceToSessionMap_.begin(); it != deviceToSessionMap_.end(); it++) {
-        SLOGI("SendByteToAll : %{public}s", data.c_str());
+        SLOGI("SendByteToAll : dataLen:%{public}zu", data.size());
         SoftbusSessionManager::GetInstance().SendBytes(it->second, data);
     }
 #endif

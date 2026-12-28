@@ -195,7 +195,7 @@ bool SoftbusDistributedDataManager::ReleaseProxy(const std::shared_ptr<SoftbusSe
         return true;
     }
 
-    auto proxyMap = mDeviceToProxyMap_[peerNetworkId];
+    auto& proxyMap = mDeviceToProxyMap_[peerNetworkId];
     int32_t characteristic = proxy->GetCharacteristic();
     if (proxyMap.find(characteristic) != proxyMap.end()) {
         auto proxy = proxyMap[characteristic];
@@ -223,6 +223,7 @@ bool SoftbusDistributedDataManager::ReleaseProxy(const std::shared_ptr<SoftbusSe
 
 void SoftbusDistributedDataManager::DestroySessionServer(const std::string &pkg)
 {
+    CHECK_AND_RETURN_LOG(!pkg.empty(), "pkg is empty");
     SLOGI("destroy session server...");
     std::lock_guard lockGuard(softbusDistributedDataLock_);
     if  (isServer_) {
@@ -328,6 +329,10 @@ int32_t SoftbusDistributedDataManager::ConnectRemoteDevice(const std::string &pe
     const std::string &packageName, int32_t retryCount)
 {
     std::string anonymizeNetworkId = SoftbusSessionUtils::AnonymizeDeviceId(peerNetworkId);
+    CHECK_AND_RETURN_RET_LOG(!peerNetworkId.empty() && !packageName.empty(), AVSESSION_ERROR,
+        "peerNetworkId or packageName is empty");
+    CHECK_AND_RETURN_RET_LOG(retryCount >= 0 && retryCount <= softbusLinkMaxRetryTimes, AVSESSION_ERROR,
+        "invalid retryCount:%{public}d", retryCount);
     SLOGI("ConnectRemoteDevice remote device %{public}s, retryCount: %{public}d",
         anonymizeNetworkId.c_str(), retryCount);
     if (mProxySocketMap_.find(peerNetworkId) != mProxySocketMap_.end()) {

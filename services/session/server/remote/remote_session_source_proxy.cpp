@@ -21,7 +21,10 @@
 namespace OHOS::AVSession {
 RemoteSessionSourceProxy::RemoteSessionSourceProxy()
 {
-    LoadSourceImplement();
+    int32_t ret = LoadSourceImplement();
+    if (ret != AVSESSION_SUCCESS) {
+        SLOGE("LoadSourceImplement failed in constructor");
+    }
 }
 RemoteSessionSourceProxy::~RemoteSessionSourceProxy()
 {
@@ -45,6 +48,7 @@ int32_t RemoteSessionSourceProxy::LoadSourceImplement() __attribute__((no_saniti
 #ifndef TEST_COVERAGE
             dlclose(handle_);
 #endif
+            handle_ = nullptr;
         }
         SLOGE("Failed to get extension symbol %{public}s in %{public}s",
             "RemoteSessionSourceImpl", "libremote_session_source.z.so");

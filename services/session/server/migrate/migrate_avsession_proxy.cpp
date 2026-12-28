@@ -71,7 +71,7 @@ MigrateAVSessionProxy::~MigrateAVSessionProxy()
         checkConnectWorker_.join();
     }
     SLOGI("MigrateAVSessionProxy destruct with disconnect process.");
-    OnDisconnectServer(deviceId_);
+    OnDisconnectServer(GetDeviceId());
 }
 
 void MigrateAVSessionProxy::SetUserId(int32_t userId)
@@ -318,10 +318,8 @@ void MigrateAVSessionProxy::PrepareSessionFromRemote()
     }
     AddMigrateSessionToStack(sessionItem);
     NotifyFrontListChange(sessionItem->GetUserId());
-#ifdef CAR_FEATURE_ENABLE
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
     servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
-#endif
     SLOGI("PrepareSessionFromRemote done");
 }
 
@@ -349,7 +347,8 @@ void MigrateAVSessionProxy::AddMigrateSessionToStack(sptr<AVSessionItem>& sessio
     SLOGI("AddMigrateSessionToStack sessionId:%{public}s userId:%{public}d stackKey:%{public}s",
         AVSessionUtils::GetAnonySessionId(sessionId).c_str(), userId,
         AVSessionUtils::GetAnonySessionId(stackKey).c_str());
-    servicePtr_->GetUsersManager().AddSessionForCurrentUser(DEFAULT_NUM, stackKey, sessionItem, userId);
+    int32_t ret = servicePtr_->GetUsersManager().AddSessionForCurrentUser(DEFAULT_NUM, stackKey, sessionItem, userId);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "AddSessionForCurrentUser failed:%{public}d", ret);
     {
         std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
         std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
@@ -387,6 +386,7 @@ void MigrateAVSessionProxy::RemoveMigrateFromStack(const std::string& sessionId)
 void MigrateAVSessionProxy::NotifyFrontListChange(int32_t userId)
 {
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "NotifyFrontListChange servicePtr null");
+    std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
     std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
         servicePtr_->GetUsersManager().GetCurSessionListForFront(userId);
     servicePtr_->NotifySessionChange(sessionListForFront, userId);
@@ -407,10 +407,8 @@ void MigrateAVSessionProxy::ReleaseSessionFromRemote()
     sessionId = sessionItem->GetSessionId();
     RemoveMigrateFromStack(sessionId);
     NotifyFrontListChange(sessionItem->GetUserId());
-#ifdef CAR_FEATURE_ENABLE
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr null");
     servicePtr_->GetUsersManager().UpdateSessionStackForAudioZone(sessionItem->GetUserId());
-#endif
     sessionItem->RegisterAVSessionCallback(nullptr);
     sessionItem->DestroyTask();
     SLOGI("ReleaseSessionFromRemote done.");
@@ -595,10 +593,12 @@ void MigrateAVSessionProxy::GetVersion(AAFwk::WantParams& extras)
     std::lock_guard<std::mutex> lock(versionMapMtx_);
     auto it = deviceVersionMap_.find(deviceId);
     if (it != deviceVersionMap_.end()) {
-        SLOGI("GetVersion for device:%{public}s version:%{public}d", deviceId.c_str(), it->second);
+        SLOGI("GetVersion for device:%{public}s version:%{public}d",
+            SoftbusSessionUtils::AnonymizeDeviceId(deviceId).c_str(), it->second);
         extras.SetParam(AUDIO_GET_VERSION, OHOS::AAFwk::Integer::Box(it->second));
     } else {
-        SLOGI("GetVersion no version for device:%{public}s", deviceId.c_str());
+        SLOGI("GetVersion no version for device:%{public}s",
+            SoftbusSessionUtils::AnonymizeDeviceId(deviceId).c_str());
         extras.SetParam(AUDIO_GET_VERSION, OHOS::AAFwk::Integer::Box(AVSESSION_DEFAULT_VERSION));
     }
 }
@@ -744,7 +744,11 @@ void MigrateAVSessionProxy::ProcessPlaybackState(cJSON* jsonValue)
 
     if (cJSON_HasObjectItem(jsonValue, PLAYBACK_STATE)) {
         int state = SoftbusSessionUtils::GetIntFromJson(jsonValue, PLAYBACK_STATE);
-        playbackState.SetState(state);
+        if (state >= 0 && state < static_cast<int>(AVPlaybackState::PLAYBACK_STATE_MAX)) {
+            playbackState.SetState(state);
+        } else {
+            SLOGE("ProcessPlaybackState invalid state:%{public}d", state);
+        }
     }
     if (cJSON_HasObjectItem(jsonValue, FAVOR_STATE)) {
         int isFavor = SoftbusSessionUtils::GetBoolFromJson(jsonValue, FAVOR_STATE);
@@ -816,6 +820,11 @@ void DevicesJsonArrayToVector(cJSON* jsonArray, AudioDeviceDescriptors& devices)
 {
     if (jsonArray == nullptr || cJSON_IsInvalid(jsonArray) || !cJSON_IsArray(jsonArray)) {
         SLOGE("get jsonArray invalid");
+        return;
+    }
+    int arraySize = cJSON_GetArraySize(jsonArray);
+    if (arraySize <= 0) {
+        SLOGE("jsonArray size %{public}d is invalid", arraySize);
         return;
     }
     devices.clear();
@@ -1081,7 +1090,7 @@ void MigrateAVSessionProxy::SendMediaControlSyncTime(int32_t timeoutMs)
     }
 
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(GetDeviceId(), msg);
     cJSON_Delete(controlMsg);
 }
 

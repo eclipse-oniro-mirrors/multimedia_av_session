@@ -42,6 +42,12 @@ MigrateAVSessionServer::MigrateAVSessionServer(int32_t migrateMode, std::string 
     deviceId_ = deviceId;
 }
 
+std::string MigrateAVSessionServer::GetDeviceId()
+{
+    std::lock_guard lockGuard(migrateDeviceIdLock_);
+    return deviceId_;
+}
+
 MigrateAVSessionServer::~MigrateAVSessionServer()
 {
     isSoftbusConnecting_.store(false);
@@ -83,6 +89,7 @@ std::shared_ptr<AppExecFwk::EventHandler> MigrateAVSessionServer::InitMigrateHan
 {
     std::lock_guard lockGuard(migrateHandlerLock_);
     CHECK_AND_RETURN_RET(!migrateHandler_, migrateHandler_);
+    CHECK_AND_RETURN_RET_LOG(!migrateRunner_, migrateHandler_, "migrateRunner_ already exists");
     migrateRunner_ = AppExecFwk::EventRunner::Create(false);
     CHECK_AND_RETURN_RET_LOG(migrateRunner_ != nullptr, nullptr, "OS_MigrateHdl create failed");
     migrateHandler_ = std::make_shared<AppExecFwk::EventHandler>(migrateRunner_);
@@ -233,6 +240,11 @@ void MigrateAVSessionServer::ObserveControllerChanged(const std::string &deviceI
 
 void MigrateAVSessionServer::CreateController(const std::string &sessionId)
 {
+    {
+        std::lock_guard lockGuard(migrateControllerLock_);
+        CHECK_AND_RETURN_LOG(playerIdToControllerMap_.size() < static_cast<size_t>(SESSION_NUM_MAX),
+            "controller count exceed max");
+    }
     {
         std::lock_guard lockGuard(migrateControllerLock_);
         auto it = playerIdToControllerCallbackMap_.find(sessionId);
@@ -415,6 +427,7 @@ void MigrateAVSessionServer::StartConfigHistorySession(const std::string &data)
         playerId = "ERROR_PLAYER_ID";
     }
 
+    CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "servicePtr_ is nullptr");
     int32_t ret = servicePtr_->StartAVPlayback(playerId, "", "");
     SLOGI("StartConfigHistorySession StartAVPlayback %{public}s, ret=%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(playerId).c_str(), ret);
@@ -1333,7 +1346,7 @@ void MigrateAVSessionServer::SendCommandProc(const std::string &command, sptr<AV
     if (command == EVENT_COMMAND_UNLOCK_LYRIC || command == EVENT_COMMAND_SHOW_LYRIC ||
        command == EVENT_COMMAND_HIDE_LYRIC) {
     } else {
-        SLOGW("command is not support: %{public}s", command.c_str());
+        SLOGW("command is not support, length: %{public}zu", command.size());
     }
 }
 
@@ -1420,7 +1433,7 @@ void MigrateAVSessionServer::PlaybackCommandDataProc(int mediaCommand, const std
 
 void MigrateAVSessionServer::OnHistoricalRecordChange()
 {
-    SendRemoteHistorySessionList(deviceId_);
+    SendRemoteHistorySessionList(GetDeviceId());
 }
 
 void MigrateAVSessionServer::OnMetaDataChange(const std::string & playerId, const AVMetaData &data)

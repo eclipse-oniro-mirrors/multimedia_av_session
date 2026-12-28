@@ -20,7 +20,10 @@
 namespace OHOS::AVSession {
 RemoteSessionSinkProxy::RemoteSessionSinkProxy()
 {
-    LoadSinkImplement();
+    int32_t ret = LoadSinkImplement();
+    if (ret != AVSESSION_SUCCESS) {
+        SLOGE("LoadSinkImplement failed in constructor");
+    }
 }
 
 RemoteSessionSinkProxy::~RemoteSessionSinkProxy()
@@ -45,6 +48,7 @@ int32_t RemoteSessionSinkProxy::LoadSinkImplement() __attribute__((no_sanitize("
 #ifndef TEST_COVERAGE
             dlclose(handle_);
 #endif
+            handle_ = nullptr;
         }
         SLOGE("Failed to get extension symbol %{public}s in %{public}s",
             "RemoteSessionSinkImpl", "libremote_session_sink.z.so");

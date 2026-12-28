@@ -94,17 +94,27 @@ int32_t AudioDeviceManager::UnRegisterAudioDeviceChangeCallback()
 
 void AudioDeviceManager::SendRemoteAvSessionInfo(const std::string &deviceId)
 {
-    if (migrateSession_ != nullptr) {
-        migrateSession_->SendRemoteControllerList(deviceId);
-        migrateSession_->SendRemoteHistorySessionList(deviceId);
+    std::shared_ptr<MigrateAVSessionServer> migrateSession;
+    {
+        std::lock_guard lockGuard(audioDeviceLock_);
+        migrateSession = migrateSession_;
+    }
+    if (migrateSession != nullptr) {
+        migrateSession->SendRemoteControllerList(deviceId);
+        migrateSession->SendRemoteHistorySessionList(deviceId);
     }
 }
 
 void AudioDeviceManager::ClearRemoteAvSessionInfo(const std::string &deviceId)
 {
-    if (migrateSession_ != nullptr) {
-        migrateSession_->ClearRemoteControllerList(deviceId);
-        migrateSession_->ClearRemoteHistorySessionList(deviceId);
+    std::shared_ptr<MigrateAVSessionServer> migrateSession;
+    {
+        std::lock_guard lockGuard(audioDeviceLock_);
+        migrateSession = migrateSession_;
+    }
+    if (migrateSession != nullptr) {
+        migrateSession->ClearRemoteControllerList(deviceId);
+        migrateSession->ClearRemoteHistorySessionList(deviceId);
     }
 }
 

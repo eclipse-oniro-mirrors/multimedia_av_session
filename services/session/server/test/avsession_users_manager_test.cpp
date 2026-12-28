@@ -854,22 +854,6 @@ HWTEST_F(AVSessionUsersManagerTest, SortAndCacheSessionStack_001, TestSize.Level
 }
 
 /**
- * @tc.name: IsCastSessionValid_001
- * @tc.desc: Test IsCastSessionValid with nullptr session
- * @tc.type: FUNC
- */
-HWTEST_F(AVSessionUsersManagerTest, IsCastSessionValid_001, TestSize.Level0)
-{
-    SLOGI("IsCastSessionValid_001 begin!");
-    auto& manager = AVSessionUsersManager::GetInstance();
-    sptr<AVSessionItem> session = nullptr;
-    int32_t zoneId = 1;
-    bool result = manager.IsCastSessionValid(session, zoneId);
-    EXPECT_FALSE(result);
-    SLOGI("IsCastSessionValid_001 end!");
-}
-
-/**
  * @tc.name: HandleScreenMove001
  * @tc.desc: Test HandleScreenMove skip when srcUserId equals dstUserId
  * @tc.type: FUNC

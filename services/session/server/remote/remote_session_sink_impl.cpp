@@ -82,6 +82,7 @@ int32_t RemoteSessionSinkImpl::CastSessionFromRemote(const sptr <AVSessionItem>&
 // LCOV_EXCL_START
 int32_t RemoteSessionSinkImpl::HandleSessionDataCategory(const SessionDataCategory category)
 {
+    CHECK_AND_RETURN_RET_LOG(syncer_ != nullptr, AVSESSION_ERROR, "syncer_ is nullptr");
     if (category == SESSION_DATA_META) {
         AVMetaData metaData;
         AVSESSION_TRACE_SYNC_START("RemoteSessionSinkImpl::GetAVMetaData");
@@ -158,7 +159,7 @@ int32_t RemoteSessionSinkImpl::SetControlCommand(const AVControlCommand& command
             "ERROR_TYPE", "TIME_OUT",
             "ERROR_INFO", "SetControlCommand time out");
     }
-    return AVSESSION_SUCCESS;
+    return ret;
 }
 // LCOV_EXCL_STOP
 
@@ -176,7 +177,7 @@ int32_t RemoteSessionSinkImpl::SetCommonCommand(const std::string& commonCommand
             "ERROR_TYPE", "TIME_OUT",
             "ERROR_INFO", "SetCommonCommand time out");
     }
-    return AVSESSION_SUCCESS;
+    return ret;
 }
 // LCOV_EXCL_STOP
 } // namespace OHOS::AVSession

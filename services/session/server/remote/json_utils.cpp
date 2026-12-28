@@ -118,6 +118,8 @@ int32_t JsonUtils::GetJsonCapability(const std::vector<std::vector<int32_t>>& ca
         cJSON_free(g_jsonStr);
     } else {
         SLOGE("get json str with nullptr");
+        cJSON_Delete(jsonObject);
+        return AVSESSION_ERROR;
     }
     cJSON_Delete(jsonObject);
     return AVSESSION_SUCCESS;
@@ -172,7 +174,7 @@ int32_t JsonUtils::GetVectorCapability(const std::string& jsonCapability,
     CHECK_AND_RETURN_RET_LOG(!jsonCapability.empty(), AVSESSION_ERROR, "jsonCapability is empty");
     cJSON* jsonObj = cJSON_Parse(jsonCapability.c_str());
     CHECK_AND_RETURN_RET_LOG(jsonObj != nullptr, AVSESSION_ERROR, "parse json with nullptr");
-    if (cJSON_IsInvalid(jsonObj)) {
+    if (cJSON_IsInvalid(jsonObj) || cJSON_IsNull(jsonObj)) {
         SLOGE("json obj is invalid");
         cJSON_Delete(jsonObj);
         return AVSESSION_ERROR;
@@ -240,6 +242,7 @@ int32_t JsonUtils::SetSessionCapabilitySet(cJSON* jsonObj, const AVSessionBasicI
     }
 
     cJSON* metaDataCapArray = cJSON_CreateArray();
+    CHECK_AND_RETURN_RET_LOG(metaDataCapArray != nullptr, AVSESSION_ERROR, "metaDataCapArray is nullptr");
     for (int32_t g_val : basicInfo.metaDataCap_) {
         cJSON* valItem = cJSON_CreateNumber(g_val);
         if (valItem == nullptr) {
@@ -251,6 +254,7 @@ int32_t JsonUtils::SetSessionCapabilitySet(cJSON* jsonObj, const AVSessionBasicI
     }
     cJSON_AddItemToObject(capabilitySetItem, "metaData", metaDataCapArray);
     cJSON* playBackStateCapArray = cJSON_CreateArray();
+    CHECK_AND_RETURN_RET_LOG(playBackStateCapArray != nullptr, AVSESSION_ERROR, "playBackStateCapArray is nullptr");
     for (int32_t val : basicInfo.playBackStateCap_) {
         cJSON* valItem = cJSON_CreateNumber(val);
         if (valItem == nullptr) {
@@ -262,6 +266,7 @@ int32_t JsonUtils::SetSessionCapabilitySet(cJSON* jsonObj, const AVSessionBasicI
     }
     cJSON_AddItemToObject(capabilitySetItem, "playbackState", playBackStateCapArray);
     cJSON* controlCommandCapArray = cJSON_CreateArray();
+    CHECK_AND_RETURN_RET_LOG(controlCommandCapArray != nullptr, AVSESSION_ERROR, "controlCommandCapArray is nullptr");
     for (int32_t val : basicInfo.controlCommandCap_) {
         cJSON* valItem = cJSON_CreateNumber(val);
         if (valItem == nullptr) {
@@ -334,6 +339,7 @@ int32_t JsonUtils::SetSessionData(cJSON* jsonObj, const AVSessionBasicInfo& basi
     cJSON* dataItem = cJSON_GetObjectItem(jsonObj, "data");
     if (dataItem == nullptr || cJSON_IsInvalid(dataItem) || cJSON_IsNull(dataItem)) {
         dataItem = cJSON_CreateObject();
+        CHECK_AND_RETURN_RET_LOG(dataItem != nullptr, AVSESSION_ERROR, "dataItem is nullptr");
         cJSON_AddItemToObject(jsonObj, "data", dataItem);
     }
     cJSON_AddNumberToObject(dataItem, "systemTime", static_cast<long long>(basicInfo.systemTime_));
@@ -361,7 +367,7 @@ int32_t JsonUtils::SetSessionBasicInfo(std::string& sessionInfo, const AVSession
         jsonObj = cJSON_Parse(sessionInfo.c_str());
     }
     CHECK_AND_RETURN_RET_LOG(jsonObj != nullptr, AVSESSION_ERROR, "json object is null");
-    if (cJSON_IsInvalid(jsonObj)) {
+    if (cJSON_IsInvalid(jsonObj) || cJSON_IsNull(jsonObj)) {
         SLOGE("parse json invalid");
         cJSON_Delete(jsonObj);
         return AVSESSION_ERROR;
@@ -517,6 +523,11 @@ int32_t JsonUtils::GetSessionBasicInfo(const std::string& sessionInfo, AVSession
     }
 
     cJSON* dataItem = cJSON_GetObjectItem(sessionInfoItem, "data");
+    if (dataItem == nullptr || cJSON_IsInvalid(dataItem) || cJSON_IsNull(dataItem)) {
+        SLOGE("get dataItem null or invalid");
+        cJSON_Delete(sessionInfoItem);
+        return AVSESSION_ERROR;
+    }
     if (GetSessionData(dataItem, basicInfo) != AVSESSION_SUCCESS) {
         SLOGE("GetSessionData fail");
         cJSON_Delete(sessionInfoItem);
@@ -705,11 +716,21 @@ int32_t JsonUtils::SetSessionDescriptor(std::string& sessionInfo, const AVSessio
     cJSON* dataItem = cJSON_GetObjectItem(sessionInfoItem, "data");
     if (dataItem == nullptr || cJSON_IsInvalid(dataItem) || cJSON_IsNull(dataItem)) {
         dataItem = cJSON_CreateObject();
+        if (dataItem == nullptr) {
+            SLOGE("dataItem is nullptr");
+            cJSON_Delete(sessionInfoItem);
+            return AVSESSION_ERROR;
+        }
         cJSON_AddItemToObject(sessionInfoItem, "data", dataItem);
     }
     cJSON* descriptorItem = cJSON_GetObjectItem(dataItem, "sessionDescriptor");
     if (descriptorItem == nullptr || cJSON_IsInvalid(descriptorItem) || cJSON_IsNull(descriptorItem)) {
         descriptorItem = cJSON_CreateObject();
+        if (descriptorItem == nullptr) {
+            SLOGE("descriptorItem is nullptr");
+            cJSON_Delete(sessionInfoItem);
+            return AVSESSION_ERROR;
+        }
         cJSON_AddItemToObject(dataItem, "sessionDescriptor", descriptorItem);
     }
     if (SetSessionDescriptorByCJSON(descriptorItem, descriptor) != AVSESSION_SUCCESS) {

@@ -37,7 +37,9 @@ AVSessionDynamicLoader::~AVSessionDynamicLoader()
     SLOGI("AVSessionDynamicLoader dtor");
     for (auto iterator = dynamicLibHandle_.begin(); iterator != dynamicLibHandle_.end(); ++iterator) {
 #ifndef TEST_COVERAGE
-        dlclose(iterator->second);
+        if (iterator->second != nullptr) {
+            dlclose(iterator->second);
+        }
 #endif
         SLOGI("close library avsession_dynamic success: %{public}s", iterator->first.c_str());
     }

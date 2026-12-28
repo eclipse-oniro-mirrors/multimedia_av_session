@@ -102,6 +102,7 @@ public:
     bool MigratePostTask(const AppExecFwk::EventHandler::Callback &callback, const std::string &name,
         int64_t delayTime = 0, bool removePrevious = true);
     void RefreshDeviceId(std::string deviceId);
+    std::string GetDeviceId();
 
     static cJSON* ConvertAudioDeviceDescriptorToJson(const AudioDeviceDescriptorWithSptr& device);
     static cJSON* ConvertAudioDeviceDescriptorsToJson(const AudioDeviceDescriptors& devices);

@@ -51,6 +51,9 @@ class SoftbusDistributedDataManager : public std::enable_shared_from_this<Softbu
 
         void OnMessage(int32_t socket, const void *data, int32_t dataLen) override
         {
+            if (data == nullptr) {
+                return;
+            }
             std::shared_ptr<SoftbusDistributedDataManager> manager = ptr_.lock();
             std::string msg = std::string(static_cast<const char*>(data), dataLen);
             if (manager != nullptr) {
