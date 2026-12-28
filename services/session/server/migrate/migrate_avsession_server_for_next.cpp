@@ -218,40 +218,11 @@ void MigrateAVSessionServer::DoMetaDataSyncToRemote(const AVMetaData& data)
 
     cJSON* metaDataItem = SoftbusSessionUtils::GetNewCJSONObject();
     CHECK_AND_RETURN_LOG(metaDataItem != nullptr, "get metadata json with nullptr");
-    if (!SoftbusSessionUtils::AddStringToJson(metaDataItem, METADATA_TITLE, metaDataCache_.GetTitle().c_str())) {
-        SLOGE("AddStringToJson with title fail");
-        cJSON_Delete(metaDataItem);
-        return;
-    }
-    if (!SoftbusSessionUtils::AddStringToJson(metaDataItem, METADATA_ARTIST, metaDataCache_.GetArtist().c_str())) {
-        SLOGE("AddStringToJson artist value:%{public}s fail", metaDataCache_.GetArtist().c_str());
-        cJSON_Delete(metaDataItem);
-        return;
-    }
-    if (!SoftbusSessionUtils::AddStringToJson(
-        metaDataItem,
-        METADATA_ASSET_ID,
-        metaDataCache_.GetAssetId().c_str())) {
-        SLOGE("AddStringToJson assetId value:%{public}s fail", metaDataCache_.GetAssetId().c_str());
-        cJSON_Delete(metaDataItem);
-        return;
-    }
-
-    if (!SoftbusSessionUtils::AddStringToJson(
-        metaDataItem,
-        METADATA_AVQUEUE_ID,
-        metaDataCache_.GetAVQueueId().c_str())) {
-        SLOGE("AddStringToJson avQueueId value:%{public}s fail", metaDataCache_.GetAVQueueId().c_str());
-        cJSON_Delete(metaDataItem);
-        return;
-    }
-
-    if (!SoftbusSessionUtils::AddStringToJson(
-        metaDataItem,
-        METADATA_AVQUEUE_NAME,
-        metaDataCache_.GetAVQueueName().c_str())) {
-        SLOGE("AddStringToJson avQueueName value:%{public}s fail", metaDataCache_.GetAVQueueName().c_str());
-        cJSON_Delete(metaDataItem);
+    if (!AddMetadataStringField(metaDataItem, METADATA_TITLE, metaDataCache_.GetTitle(), "title") ||
+        !AddMetadataStringField(metaDataItem, METADATA_ARTIST, metaDataCache_.GetArtist(), "artist") ||
+        !AddMetadataStringField(metaDataItem, METADATA_ASSET_ID, metaDataCache_.GetAssetId(), "assetId") ||
+        !AddMetadataStringField(metaDataItem, METADATA_AVQUEUE_ID, metaDataCache_.GetAVQueueId(), "avQueueId") ||
+        !AddMetadataStringField(metaDataItem, METADATA_AVQUEUE_NAME, metaDataCache_.GetAVQueueName(), "avQueueName")) {
         return;
     }
 
@@ -265,6 +236,17 @@ void MigrateAVSessionServer::DoMetaDataSyncToRemote(const AVMetaData& data)
             sharedThis->SendByteForNext(deviceId, msg);
         }, "SYNC_FOCUS_META_INFO");
     cJSON_Delete(metaDataItem);
+}
+
+bool MigrateAVSessionServer::AddMetadataStringField(cJSON* json, const char* key,
+    const std::string& value, const char* fieldName)
+{
+    if (!SoftbusSessionUtils::AddStringToJson(json, key, value.c_str())) {
+        SLOGE("AddStringToJson %{public}s value:%{public}s fail", fieldName, value.c_str());
+        cJSON_Delete(json);
+        return false;
+    }
+    return true;
 }
 
 bool MigrateAVSessionServer::CheckPostMediaImage(std::vector<uint8_t>& imgBuffer)

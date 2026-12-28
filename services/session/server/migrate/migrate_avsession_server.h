@@ -123,6 +123,8 @@ private:
     int32_t GetControllerById(const std::string &sessionId, sptr<AVControllerItem> &controller);
     int32_t GetAllControllers(std::vector<sptr<AVControllerItem>> &controller);
 
+    bool AddMetadataStringField(cJSON* json, const char* key, const std::string& value, const char* fieldName);
+
     std::string ConvertControllersToStr(std::vector<sptr<AVControllerItem>> avcontrollers);
 
     cJSON* ConvertControllerToJson(sptr<AVControllerItem> avcontroller);
