@@ -23,7 +23,6 @@
 #include <cerrno>
 #include <unistd.h>
 #include "cJSON.h"
-#include "migrate_avsession_constant.h"
 #include "securec.h"
 
 namespace OHOS::AVSession {
@@ -312,6 +311,7 @@ public:
 private:
     static constexpr const char *DEVICE_ANONYMIZE_ID = "******";
     static constexpr const int DEVICE_ANONYMIZE_LENGTH = 6;
+    static constexpr const char *AUDIO_MAC_ADDRESS = "AudioMacAddress";
 
     static constexpr const int addressStrLen = 17;
     static constexpr const int startPos = 6;
