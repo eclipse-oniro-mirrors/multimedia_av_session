@@ -624,19 +624,6 @@ void AVSessionUsersManager::CollectSessionsForAudioZone(int32_t zoneId,
     }
 }
 
-bool AVSessionUsersManager::IsCastSessionValid(const sptr<AVSessionItem>& session, int32_t zoneId)
-{
-    if (session == nullptr) {
-        return false;
-    }
-    
-    if (descriptor.sessionTag_ != "RemoteCast") {
-        return true;
-    }
-    
-    return GetZoneIdForUser(session->GetScreenUserId()) == zoneId;
-}
-
 void AVSessionUsersManager::AddControllerToVector(
     const sptr<AVControllerItem>& controller,
     std::vector<std::pair<AVSessionDescriptor, int64_t>>& sessionWithTime)

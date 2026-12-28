@@ -159,7 +159,7 @@ int32_t RemoteSessionSinkImpl::SetControlCommand(const AVControlCommand& command
             "ERROR_TYPE", "TIME_OUT",
             "ERROR_INFO", "SetControlCommand time out");
     }
-    return ret;
+    return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
 
@@ -177,7 +177,7 @@ int32_t RemoteSessionSinkImpl::SetCommonCommand(const std::string& commonCommand
             "ERROR_TYPE", "TIME_OUT",
             "ERROR_INFO", "SetCommonCommand time out");
     }
-    return ret;
+    return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
 } // namespace OHOS::AVSession

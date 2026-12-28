@@ -30,24 +30,18 @@ class SoftbusSessionUtils {
 public:
     static std::string AnonymizeDeviceId(const std::string &deviceId)
     {
-        if (deviceId.empty()) {
+        if (deviceId == "") {
             return "";
         }
-        size_t len = deviceId.length();
-        if (len <= DEVICE_ANONYMIZE_LENGTH) {
+        if (deviceId.length() <= DEVICE_ANONYMIZE_LENGTH) {
             return std::string(DEVICE_ANONYMIZE_ID);
+        } else {
+            unsigned long index =
+                std::min<unsigned long>(deviceId.length() - DEVICE_ANONYMIZE_LENGTH, DEVICE_ANONYMIZE_LENGTH);
+            std::string prefix = deviceId.substr(0, index);
+            std::string suffix = deviceId.substr(deviceId.length() - index, deviceId.length());
+            return prefix + std::string(DEVICE_ANONYMIZE_ID) + suffix;
         }
-        constexpr size_t SHORT_THRESHOLD = 20;
-        constexpr size_t KEEP_FRONT_SHORT = 2;
-        constexpr size_t KEEP_BACK_SHORT = 2;
-        constexpr size_t KEEP_FRONT_LONG = 4;
-        constexpr size_t KEEP_BACK_LONG = 4;
-        if (len < SHORT_THRESHOLD) {
-            return deviceId.substr(0, KEEP_FRONT_SHORT) + std::string(DEVICE_ANONYMIZE_ID) +
-                deviceId.substr(len - KEEP_BACK_SHORT);
-        }
-        return deviceId.substr(0, KEEP_FRONT_LONG) + std::string(DEVICE_ANONYMIZE_ID) +
-            deviceId.substr(len - KEEP_BACK_LONG);
     }
 
     static inline void TransferJsonToStr(cJSON* jsonValue, std::string& jsonStr)

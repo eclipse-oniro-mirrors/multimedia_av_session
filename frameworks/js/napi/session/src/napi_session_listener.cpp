@@ -268,11 +268,6 @@ napi_status NapiSessionListener::AddCallback(napi_env env, int32_t event, napi_v
     }
     if (asyncCallback_ == nullptr) {
         asyncCallback_ = std::make_shared<NapiAsyncCallback>(env);
-        if (asyncCallback_ == nullptr) {
-            SLOGE("create async callback failed");
-            napi_delete_reference(env, ref);
-            return napi_generic_failure;
-        }
     }
     callbacks_[event].push_back(ref);
     SLOGI("add callback %{public}d", static_cast<int32_t>(event));

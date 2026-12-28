@@ -138,7 +138,8 @@ int32_t AVRouterImpl::StartDeviceLogging(int32_t fd, uint32_t maxSize)
         return AVSESSION_SUCCESS;
     }
     for (const auto& [number, providerManager] : providerManagerMap_) {
-        CHECK_AND_CONTINUE(providerManager != nullptr && providerManager->provider_ != nullptr);
+        CHECK_AND_RETURN_RET_LOG(providerManager != nullptr && providerManager->provider_ != nullptr,
+            AVSESSION_ERROR, "provider is nullptr");
         providerManager->provider_->StartDeviceLogging(fd, maxSize);
     }
     return AVSESSION_SUCCESS;

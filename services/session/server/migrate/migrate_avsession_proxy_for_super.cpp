@@ -224,10 +224,7 @@ int32_t MigrateAVSessionProxy::ProcessHistoryMediaInfoListForSuper(cJSON* jsonVa
     CHECK_AND_RETURN_RET_LOG(SoftbusSessionUtils::GetArrayFromJson(jsonValue, mediaInfoListObj,
         HISTORY_MEDIA_PLAYER_INFO), AVSESSION_ERROR, "get mediaInfoListObj fail");
     CHECK_AND_RETURN_RET_LOG(servicePtr_ != nullptr, AVSESSION_ERROR, "servicePtr null!");
-    int32_t arraySize = cJSON_GetArraySize(mediaInfoListObj);
-    CHECK_AND_RETURN_RET_LOG(arraySize <= MAX_HISTORY_MEDIA_INFO_SIZE, AVSESSION_ERROR,
-        "mediaInfoList too large:%{public}d", arraySize);
-    if (arraySize <= 0) {
+    if (cJSON_GetArraySize(mediaInfoListObj) <= 0) {
         ReleaseAllSessionsForSuper();
         std::lock_guard lockGuard(migrateProxySessionIdLock_);
         servicePtr_->NotifyRemoteDistributedSessionControllersChanged({});
@@ -780,13 +777,8 @@ int32_t MigrateAVSessionProxy::ConvertStateFromDoubleToSingle(int32_t state)
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcel(Parcel& parcel, AVPlaybackState& playbackState)
 {
-    int32_t ret = isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
+    return isDualFrameMode_ ? ParsePlaybackStateFromParcelDualFrame(parcel, playbackState) :
         ParsePlaybackStateFromParcelSingleFrame(parcel, playbackState);
-    CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, AVSESSION_ERROR, "ParsePlaybackStateFromParcel inner fail");
-    int32_t state = playbackState.GetState();
-    CHECK_AND_RETURN_RET_LOG(state >= 0 && state < static_cast<int32_t>(AVPlaybackState::PLAYBACK_STATE_MAX),
-        AVSESSION_ERROR, "invalid state from parcel:%{public}d", state);
-    return AVSESSION_SUCCESS;
 }
 
 int32_t MigrateAVSessionProxy::ParsePlaybackStateFromParcelSingleFrame(

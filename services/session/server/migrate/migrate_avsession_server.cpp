@@ -89,7 +89,6 @@ std::shared_ptr<AppExecFwk::EventHandler> MigrateAVSessionServer::InitMigrateHan
 {
     std::lock_guard lockGuard(migrateHandlerLock_);
     CHECK_AND_RETURN_RET(!migrateHandler_, migrateHandler_);
-    CHECK_AND_RETURN_RET_LOG(!migrateRunner_, migrateHandler_, "migrateRunner_ already exists");
     migrateRunner_ = AppExecFwk::EventRunner::Create(false);
     CHECK_AND_RETURN_RET_LOG(migrateRunner_ != nullptr, nullptr, "OS_MigrateHdl create failed");
     migrateHandler_ = std::make_shared<AppExecFwk::EventHandler>(migrateRunner_);
