@@ -67,6 +67,7 @@ std::shared_ptr<OHOS::AppExecFwk::EventHandler> TaiheAVSessionManager::mainHandl
 std::recursive_mutex listenerMutex_;
 std::mutex createControllerMutex_;
 std::shared_ptr<AVSessionImpl> taiheSession = nullptr;
+std::mutex taiheSessionMutex_;
 
 std::map<int32_t, int32_t> TaiheAVSessionManager::errcode_ = {
     {OHOS::AVSession::AVSESSION_ERROR, 6600101},
@@ -128,11 +129,17 @@ void TaiheAVSessionManager::HandleServiceDied()
 void TaiheAVSessionManager::HandleServiceStart()
 {
     SLOGI("HandleServiceStart enter");
-    if (taiheSession != nullptr) {
+    std::shared_ptr<AVSessionImpl> taiheSessionLocal;
+    {
+        std::lock_guard lockGuard(taiheSessionMutex_);
+        taiheSessionLocal = taiheSession;
+    }
+    if (taiheSessionLocal != nullptr) {
         std::shared_ptr<OHOS::AVSession::AVSession> session;
-        int32_t ret = OHOS::AVSession::AVSessionManager::GetInstance().CreateSession(taiheSession->GetSessionTagInner(),
-            TaiheUtils::ConvertSessionType(taiheSession->GetSessionTypeInner()),
-            taiheSession->GetSessionElement(), session);
+        int32_t ret = OHOS::AVSession::AVSessionManager::GetInstance().CreateSession(
+            taiheSessionLocal->GetSessionTagInner(),
+            TaiheUtils::ConvertSessionType(taiheSessionLocal->GetSessionTypeInner()),
+            taiheSessionLocal->GetSessionElement(), session);
         SLOGI("HandleServiceStart CreateSession ret=%{public}d", ret);
         if (ret == OHOS::AVSession::AVSESSION_SUCCESS) {
             int32_t res = AVSessionImpl::ReCreateInstance(session);
@@ -688,7 +695,10 @@ struct AVSession CreateAVSessionSync(uintptr_t context, string_view tag, string_
     }
 
     struct AVSession output = make_holder<AVSessionImpl, struct AVSession>();
-    ret = AVSessionImpl::NewInstance(session, output, taiheSession, tagString, elementName);
+    {
+        std::lock_guard lockGuard(taiheSessionMutex_);
+        ret = AVSessionImpl::NewInstance(session, output, taiheSession, tagString, elementName);
+    }
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
             "convert native object to ets object failed");
@@ -1458,7 +1468,16 @@ void StartDeviceLoggingSync(string_view url, optional_view<int32_t> maxSize)
     }
     if (maxSize.has_value()) {
         maxSize_ = maxSize.value();
-        int32_t ret = OHOS::AVSession::AVSessionManager::GetInstance().StartDeviceLogging(std::stoi(fd), maxSize_);
+        int32_t fdValue;
+        try {
+            fdValue = std::stoi(fd);
+        } catch (const std::exception& e) {
+            SLOGE("stoi failed: %{public}s", e.what());
+            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+                "fd value out of range");
+            return;
+        }
+        int32_t ret = OHOS::AVSession::AVSessionManager::GetInstance().StartDeviceLogging(fdValue, maxSize_);
         if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
             std::string errMessage = "StopDeviceLoggingSync failed : return error code = " + std::to_string(ret);
             TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);

@@ -205,6 +205,7 @@ AVSessionImpl::~AVSessionImpl()
 
 taihe::string AVSessionImpl::GetSessionId()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     return taihe::string(sessionId_);
 }
 
@@ -333,6 +334,7 @@ static bool DoMetaDataSetTaihe(std::shared_ptr<OHOS::AVSession::AVSession> &sess
 
 void AVSessionImpl::SetAVMetadataSync(AVMetadata const &data)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVMetadataSync");
     OHOS::AVSession::AVMetaData metaData;
     if (TaiheMetaData::GetAVMetaData(data, metaData) != OHOS::AVSession::AVSESSION_SUCCESS) {
@@ -401,6 +403,7 @@ void AVSessionImpl::SetCallMetadataSync(CallMetadata const& data)
 std::function<void()> AVSessionImpl::PlaybackStateExecute(const std::shared_ptr<OHOS::AVSession::AVSession> &session,
     const OHOS::AVSession::AVPlaybackState &playBackState)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     return [session, playBackState]() {
         if (session == nullptr) {
             playBackStateRet_.store(OHOS::AVSession::ERR_SESSION_NOT_EXIST);
@@ -424,6 +427,7 @@ std::function<void()> AVSessionImpl::PlaybackStateExecute(const std::shared_ptr<
 
 std::function<void()> AVSessionImpl::PlaybackStateComplete()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     return []() {
         {
             std::unique_lock<std::mutex> lock(executeMutex_);
@@ -453,6 +457,7 @@ std::function<void()> AVSessionImpl::PlaybackStateComplete()
 
 void AVSessionImpl::SetAVPlaybackStateSync(AVPlaybackState const &state)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVPlaybackStateSync");
     OHOS::AVSession::AVPlaybackState playBackState;
     if (TaihePlaybackState::GetAVPlaybackState(state, playBackState) != OHOS::AVSession::AVSESSION_SUCCESS) {
@@ -508,7 +513,7 @@ void AVSessionImpl::SetAVCallStateSync(AVCallState const& state)
 void AVSessionImpl::SetLaunchAbilitySync(uintptr_t ability)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetLaunchAbilitySync");
-    OHOS::AbilityRuntime::WantAgent::WantAgent* wantAgent;
+    OHOS::AbilityRuntime::WantAgent::WantAgent* wantAgent = nullptr;
     if (TaiheUtils::GetWantAgent(ability, wantAgent) != OHOS::AVSession::AVSESSION_SUCCESS) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
             "SetLaunchAbilitySync get wantAgent failed");
@@ -690,6 +695,7 @@ AVSessionController AVSessionImpl::GetControllerSync()
 
 optional<AVCastController> AVSessionImpl::GetAVCastControllerSync()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::GetAVCastControllerSync");
     optional<AVCastController> undefinedCastController = optional<AVCastController>(std::nullopt);
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
@@ -721,6 +727,7 @@ optional<AVCastController> AVSessionImpl::GetAVCastControllerSync()
 
 OutputDeviceInfo AVSessionImpl::GetOutputDeviceSync()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::GetOutputDeviceSync");
     OutputDeviceInfo undefinedOutput = TaiheUtils::CreateUndefinedOutputDeviceInfo();
     if (session_ == nullptr) {
@@ -772,6 +779,7 @@ array<CastDisplayInfo> AVSessionImpl::GetAllCastDisplaysSync()
 
 void AVSessionImpl::StopCastingSync()
 {
+    std::unique_lock lock(sessionInfoMutex_);
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
@@ -816,6 +824,7 @@ void AVSessionImpl::ActivateSync()
 
 void AVSessionImpl::DeactivateSync()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
             "Deactivate session failed : session is nullptr");
@@ -895,6 +904,7 @@ void AVSessionImpl::SendCustomDataSync(uintptr_t data)
 
 void AVSessionImpl::EnableDesktopLyricSync(bool enable)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::EnableDesktopLyric");
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
@@ -912,6 +922,7 @@ void AVSessionImpl::EnableDesktopLyricSync(bool enable)
 
 void AVSessionImpl::SetDesktopLyricVisibleSync(bool visible)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetDesktopLyricVisible");
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
@@ -929,6 +940,7 @@ void AVSessionImpl::SetDesktopLyricVisibleSync(bool visible)
 
 bool AVSessionImpl::IsDesktopLyricVisibleSync()
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::IsDesktopLyricVisible");
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
@@ -990,6 +1002,7 @@ DesktopLyricState AVSessionImpl::GetDesktopLyricStateSync()
 
 void AVSessionImpl::SetBackgroundPlayModeSync(BackgroundPlayMode mode)
 {
+    std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetBackgroundPlayMode");
     if (session_ == nullptr) {
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
@@ -1101,6 +1114,7 @@ void AVSessionImpl::OnPlay(callback_view<void(CommandInfo const& commandInfo)> c
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "play";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PLAY);
@@ -1116,6 +1130,7 @@ void AVSessionImpl::OnPause(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "pause";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PAUSE);
@@ -1131,6 +1146,7 @@ void AVSessionImpl::OnStop(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "stop";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_STOP);
@@ -1146,6 +1162,7 @@ void AVSessionImpl::OnPlayNext(callback_view<void(CommandInfo const& commandInfo
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "playNext";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PLAY_NEXT);
@@ -1161,6 +1178,7 @@ void AVSessionImpl::OnPlayPrevious(callback_view<void(CommandInfo const& command
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "playPrevious";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PLAY_PREVIOUS);
@@ -1176,6 +1194,7 @@ void AVSessionImpl::OnFastForward(callback_view<void(int64_t time, CommandInfo c
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "fastForward";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_FAST_FORWARD);
@@ -1191,6 +1210,7 @@ void AVSessionImpl::OnRewind(callback_view<void(int64_t time, CommandInfo const&
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "rewind";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_REWIND);
@@ -1206,6 +1226,7 @@ void AVSessionImpl::OnPlayFromAssetId(callback_view<void(int64_t)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "playFromAssetId";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PLAY_FROM_ASSETID);
@@ -1221,6 +1242,7 @@ void AVSessionImpl::OnPlayWithAssetId(callback_view<void(string_view)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "playWithAssetId";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_PLAY_WITH_ASSETID);
@@ -1236,6 +1258,7 @@ void AVSessionImpl::OnSeek(callback_view<void(int64_t)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "seek";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_SEEK);
@@ -1251,6 +1274,7 @@ void AVSessionImpl::OnSetSpeed(callback_view<void(double)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "setSpeed";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_SET_SPEED);
@@ -1266,6 +1290,7 @@ void AVSessionImpl::OnSetLoopMode(callback_view<void(LoopMode)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "setLoopMode";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_SET_LOOP_MODE);
@@ -1281,6 +1306,7 @@ void AVSessionImpl::OnSetTargetLoopMode(callback_view<void(LoopMode)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "setTargetLoopMode";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status =
@@ -1297,6 +1323,7 @@ void AVSessionImpl::OnToggleFavorite(callback_view<void(string_view)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "toggleFavorite";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_TOGGLE_FAVORITE);
@@ -1312,6 +1339,7 @@ void AVSessionImpl::OnHandleKeyEvent(callback_view<void(uintptr_t)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "handleKeyEvent";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_MEDIA_KEY_SUPPORT);
@@ -1327,6 +1355,7 @@ void AVSessionImpl::OnOutputDeviceChange(callback_view<void(ConnectionState, Out
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "outputDeviceChange";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, cacheCallback);
@@ -1339,6 +1368,7 @@ void AVSessionImpl::OnCommonCommand(callback_view<void(string_view, uintptr_t)> 
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "commonCommand";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_SEND_COMMON_COMMAND, cacheCallback);
@@ -1351,6 +1381,7 @@ void AVSessionImpl::OnSkipToQueueItem(callback_view<void(int32_t)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "skipToQueueItem";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, cacheCallback);
@@ -1363,6 +1394,7 @@ void AVSessionImpl::OnAnswer(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "answer";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_AVCALL_ANSWER);
@@ -1378,6 +1410,7 @@ void AVSessionImpl::OnHangUp(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "hangUp";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(OHOS::AVSession::AVControlCommand::SESSION_CMD_AVCALL_HANG_UP);
@@ -1393,6 +1426,7 @@ void AVSessionImpl::OnToggleCallMute(callback_view<void()> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "toggleCallMute";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(session_ != nullptr, "session_ is nullptr");
         int32_t status = session_->AddSupportCommand(
@@ -1409,6 +1443,7 @@ void AVSessionImpl::OnCastDisplayChange(callback_view<void(CastDisplayInfo const
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     const std::string eventName = "castDisplayChange";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
@@ -1424,6 +1459,7 @@ void AVSessionImpl::OnCastDisplayChange(callback_view<void(CastDisplayInfo const
 void AVSessionImpl::OnCustomDataChange(callback_view<void(uintptr_t)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent("customDataChange", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_CUSTOM_DATA_CHANGE, cacheCallback);
@@ -1434,6 +1470,7 @@ void AVSessionImpl::OnCustomDataChange(callback_view<void(uintptr_t)> callback)
 void AVSessionImpl::OnDesktopLyricVisibilityChanged(callback_view<void(bool)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent("desktopLyricVisibilityChanged", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
@@ -1445,6 +1482,7 @@ void AVSessionImpl::OnDesktopLyricVisibilityChanged(callback_view<void(bool)> ca
 void AVSessionImpl::OnDesktopLyricStateChanged(callback_view<void(DesktopLyricState const&)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent("desktopLyricStateChanged", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
@@ -1456,6 +1494,7 @@ void AVSessionImpl::OnDesktopLyricStateChanged(callback_view<void(DesktopLyricSt
 void AVSessionImpl::OnOccupiedLost(callback_view<void(string_view)> callback)
 {
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
+    std::unique_lock lock(sessionInfoMutex_);
     if (OnEvent("occupiedLost", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_ON_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->AddCallback(TaiheAVSessionCallback::EVENT_OCCUPIED_LOST, cacheCallback);
@@ -1470,6 +1509,7 @@ void AVSessionImpl::OffPlay(optional_view<callback<void(CommandInfo const& comma
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "play";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PLAY, cacheCallback);
@@ -1490,6 +1530,7 @@ void AVSessionImpl::OffPause(optional_view<callback<void()>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "pause";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PAUSE, cacheCallback);
@@ -1510,6 +1551,7 @@ void AVSessionImpl::OffStop(optional_view<callback<void()>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "stop";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_STOP, cacheCallback);
@@ -1530,6 +1572,7 @@ void AVSessionImpl::OffPlayNext(optional_view<callback<void(CommandInfo const& c
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "playNext";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PLAY_NEXT, cacheCallback);
@@ -1550,6 +1593,7 @@ void AVSessionImpl::OffPlayPrevious(optional_view<callback<void(CommandInfo cons
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "playPrevious";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PLAY_PREVIOUS, cacheCallback);
@@ -1570,6 +1614,7 @@ void AVSessionImpl::OffFastForward(optional_view<callback<void(int64_t time, Com
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "fastForward";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_FAST_FORWARD, cacheCallback);
@@ -1590,6 +1635,7 @@ void AVSessionImpl::OffRewind(optional_view<callback<void(int64_t time, CommandI
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "rewind";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_REWIND, cacheCallback);
@@ -1610,6 +1656,7 @@ void AVSessionImpl::OffPlayFromAssetId(optional_view<callback<void(int64_t)>> ca
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "playFromAssetId";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PLAY_FROM_ASSETID, cacheCallback);
@@ -1631,6 +1678,7 @@ void AVSessionImpl::OffPlayWithAssetId(optional_view<callback<void(string_view)>
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "playWithAssetId";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_PLAY_WITH_ASSETID, cacheCallback);
@@ -1652,6 +1700,7 @@ void AVSessionImpl::OffSeek(optional_view<callback<void(int64_t)>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "seek";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SEEK, cacheCallback);
@@ -1672,6 +1721,7 @@ void AVSessionImpl::OffSetSpeed(optional_view<callback<void(double)>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "setSpeed";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SET_SPEED, cacheCallback);
@@ -1692,6 +1742,7 @@ void AVSessionImpl::OffSetLoopMode(optional_view<callback<void(LoopMode)>> callb
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "setLoopMode";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SET_LOOP_MODE, cacheCallback);
@@ -1712,6 +1763,7 @@ void AVSessionImpl::OffSetTargetLoopMode(optional_view<callback<void(LoopMode)>>
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "setTargetLoopMode";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SET_TARGET_LOOP_MODE, cacheCallback);
@@ -1733,6 +1785,7 @@ void AVSessionImpl::OffToggleFavorite(optional_view<callback<void(string_view)>>
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "toggleFavorite";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_TOGGLE_FAVORITE, cacheCallback);
@@ -1754,6 +1807,7 @@ void AVSessionImpl::OffHandleKeyEvent(optional_view<callback<void(uintptr_t)>> c
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "handleKeyEvent";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         auto status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_MEDIA_KEY_EVENT, cacheCallback);
@@ -1776,6 +1830,7 @@ void AVSessionImpl::OffOutputDeviceChange(
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "outputDeviceChange";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_OUTPUT_DEVICE_CHANGE, cacheCallback);
@@ -1791,6 +1846,7 @@ void AVSessionImpl::OffCommonCommand(optional_view<callback<void(string_view, ui
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "commonCommand";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SEND_COMMON_COMMAND, cacheCallback);
@@ -1806,6 +1862,7 @@ void AVSessionImpl::OffSkipToQueueItem(optional_view<callback<void(int32_t)>> ca
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "skipToQueueItem";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_SKIP_TO_QUEUE_ITEM, cacheCallback);
@@ -1821,6 +1878,7 @@ void AVSessionImpl::OffAnswer(optional_view<callback<void()>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "answer";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_AVCALL_ANSWER, cacheCallback);
@@ -1836,6 +1894,7 @@ void AVSessionImpl::OffHangUp(optional_view<callback<void()>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "hangUp";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_AVCALL_HANG_UP, cacheCallback);
@@ -1851,6 +1910,7 @@ void AVSessionImpl::OffToggleCallMute(optional_view<callback<void()>> callback)
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "toggleCallMute";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_AVCALL_TOGGLE_CALL_MUTE,
@@ -1867,6 +1927,7 @@ void AVSessionImpl::OffCastDisplayChange(optional_view<callback<void(CastDisplay
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
     const std::string eventName = "castDisplayChange";
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent(eventName, this) == OHOS::AVSession::AVSESSION_SUCCESS) {
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "TaiheAVSessionCallback object is nullptr");
@@ -1885,6 +1946,7 @@ void AVSessionImpl::OffCustomDataChange(optional_view<callback<void(uintptr_t)>>
     if (callback.has_value()) {
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent("customDataChange", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_CUSTOM_DATA_CHANGE, cacheCallback);
@@ -1898,6 +1960,7 @@ void AVSessionImpl::OffDesktopLyricVisibilityChanged(optional_view<callback<void
     if (callback.has_value()) {
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent("desktopLyricVisibilityChanged", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
@@ -1912,6 +1975,7 @@ void AVSessionImpl::OffDesktopLyricStateChanged(optional_view<callback<void(Desk
     if (callback.has_value()) {
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent("desktopLyricStateChanged", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
@@ -1926,6 +1990,7 @@ void AVSessionImpl::OffOccupiedLost(optional_view<callback<void(string_view)>> c
     if (callback.has_value()) {
         cacheCallback = TaiheUtils::TypeCallback(callback.value());
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (OffEvent("occupiedLost", this) == OHOS::AVSession::AVSESSION_SUCCESS) {
         CHECK_RETURN_VOID_THROW_OFF_ERR(callback_ != nullptr, "callback has not been registered");
         int32_t status = callback_->RemoveCallback(TaiheAVSessionCallback::EVENT_OCCUPIED_LOST, cacheCallback);
@@ -1943,6 +2008,7 @@ int32_t AVSessionImpl::OnEvent(const std::string& event, AVSessionImpl *taiheSes
         SLOGE("event name invalid");
         return ThrowErrorAndReturn("event name invalid", OHOS::AVSession::ERR_INVALID_PARAM);
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (taiheSession->session_ == nullptr) {
         SLOGE("OnEvent failed : session is nullptr");
         return ThrowErrorAndReturn("OnEvent failed : session is nullptr", OHOS::AVSession::ERR_SESSION_NOT_EXIST);
@@ -1976,6 +2042,7 @@ int32_t AVSessionImpl::OffEvent(const std::string& event, AVSessionImpl *taiheSe
             "OffEvent failed : taiheSession is nullptr");
         return OHOS::AVSession::ERR_SESSION_NOT_EXIST;
     }
+    std::unique_lock lock(sessionInfoMutex_);
     if (taiheSession->session_ == nullptr) {
         SLOGE("OffEvent failed : session is nullptr");
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],

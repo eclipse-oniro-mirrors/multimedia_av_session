@@ -83,12 +83,19 @@ void CommandSendLimit::StartTimer()
 void CommandSendLimit::StopTimer()
 {
     SLOGD("CommandSendLimit StopTimer");
-    std::lock_guard lockGuard(commandLimitLock_);
-    if (timer_) {
-        timer_->Shutdown();
-        timer_->Unregister(timerId_);
-        timer_ = nullptr;
+    std::unique_ptr<OHOS::Utils::Timer> timerToStop;
+    uint32_t timerIdToStop = 0;
+    {
+        std::lock_guard lockGuard(commandLimitLock_);
+        timerIdToStop = timerId_;
+        timerToStop = std::move(timer_);
+        commandLimits_.clear();
     }
-    commandLimits_.clear();
+    // Shutdown() joins the timer thread; it must run outside commandLimitLock_ because the
+    // timer callback (ClearCommandLimits) acquires the same lock and would otherwise deadlock.
+    if (timerToStop != nullptr) {
+        timerToStop->Shutdown();
+        timerToStop->Unregister(timerIdToStop);
+    }
 }
 } // namespace OHOS::AVSession

@@ -217,7 +217,7 @@ int32_t TaihePlaybackState::GetBufferedTime(AVPlaybackState const &in, OHOS::AVS
 
 int32_t TaihePlaybackState::SetBufferedTime(const OHOS::AVSession::AVPlaybackState &in, AVPlaybackState &out)
 {
-    SLOGD("SetSpeed %{public}" PRId64, in.GetBufferedTime());
+    SLOGD("SetBufferedTime %{public}" PRId64, in.GetBufferedTime());
     out.bufferedTime = optional<int64_t>(std::in_place_t {}, in.GetBufferedTime());
     return OHOS::AVSession::AVSESSION_SUCCESS;
 }

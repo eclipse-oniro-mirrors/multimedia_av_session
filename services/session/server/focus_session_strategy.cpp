@@ -50,11 +50,13 @@ void FocusSessionStrategy::Init()
 
 void FocusSessionStrategy::RegisterFocusSessionChangeCallback(const FocusSessionChangeCallback& callback)
 {
+    std::lock_guard lockGuard(stateLock_);
     callback_ = callback;
 }
 
 void FocusSessionStrategy::RegisterFocusSessionSelector(const FocusSessionSelector& selector)
 {
+    std::lock_guard lockGuard(stateLock_);
     selector_ = selector;
 }
 
@@ -200,11 +202,18 @@ void FocusSessionStrategy::UpdateFocusSession(const std::pair<int32_t, int32_t> 
     FocusSessionChangeInfo sessionInfo;
     sessionInfo.uid = key.first;
     sessionInfo.pid = key.second;
-    if (selector_) {
-        selector_(sessionInfo);
+    FocusSessionSelector selector;
+    FocusSessionChangeCallback callback;
+    {
+        std::lock_guard lockGuard(stateLock_);
+        selector = selector_;
+        callback = callback_;
     }
-    if (callback_) {
-        callback_(sessionInfo, true);
+    if (selector) {
+        selector(sessionInfo);
+    }
+    if (callback) {
+        callback(sessionInfo, true);
     }
 }
 
