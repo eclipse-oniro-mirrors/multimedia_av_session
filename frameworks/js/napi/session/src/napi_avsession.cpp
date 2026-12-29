@@ -2863,6 +2863,7 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
     struct ConcreteContext : public ContextBase {
         std::string moduleName_;
         std::shared_ptr<AVSession> sessionHolder_;
+        std::shared_ptr<NapiAVSessionCallback> callbackHolder_;
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
@@ -2870,7 +2871,6 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
         NapiUtils::ThrowError(env, "Occupy failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
         return NapiUtils::GetUndefinedValue(env);
     }
-
     auto inputParser = [env, context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE, "invalid arguments",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
@@ -2882,11 +2882,20 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
     };
     context->GetCbInfo(env, info, inputParser);
     GetSessionHolder(context->native, context->sessionHolder_);
+    auto *napiSession = reinterpret_cast<NapiAVSession*>(context->native);
+    GetCallbackHolder(napiSession, context->callbackHolder_);
     auto executor = [context]() {
         if (context->sessionHolder_ == nullptr) {
             context->status = napi_generic_failure;
             context->errCode = NapiAVSessionManager::errcode_[ERR_SESSION_NOT_EXIST];
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "Occupy", context->errMessage);
+            return;
+        }
+        if (context->callbackHolder_ == nullptr ||
+            context->callbackHolder_->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_OCCUPIED_LOST)) {
+            context->status = napi_generic_failure;
+            context->errCode = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+            context->errMessage = "Occupy failed : onOccupiedLost callback not registered";
             return;
         }
         int32_t ret = context->sessionHolder_->Occupy(context->moduleName_);
@@ -2896,9 +2905,7 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
             ErrCodeToMessage(ret, "Occupy", context->errMessage);
         }
     };
-    auto complete = [env](napi_value &output) {
-        output = NapiUtils::GetUndefinedValue(env);
-    };
+    auto complete = [env](napi_value &output) { output = NapiUtils::GetUndefinedValue(env); };
     return NapiAsyncWork::Enqueue(env, context, "Occupy", executor, complete);
 }
 

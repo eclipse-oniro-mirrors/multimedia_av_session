@@ -490,4 +490,10 @@ AVSession_ErrCode OHAVSessionCallbackImpl::UnregisterOccupiedLost(OH_AVSession* 
     }
     return AV_SESSION_ERR_SUCCESS;
 }
+
+bool OHAVSessionCallbackImpl::IsOccupiedLostCallbacksEmpty()
+{
+    std::lock_guard<std::mutex> lockGuard(lock_);
+    return occupiedLostCallbacks_.empty();
+}
 }

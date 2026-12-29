@@ -1032,6 +1032,15 @@ void AVSessionImpl::OccupySync(optional_view<string> moduleName)
             "Occupy failed : session is nullptr");
         return;
     }
+    {
+        std::unique_lock lock(sessionInfoMutex_);
+        if (callback_ == nullptr ||
+            callback_->IsCallbacksEmpty(TaiheAVSessionCallback::EVENT_OCCUPIED_LOST)) {
+            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+                "Occupy failed : onOccupiedLost callback not registered");
+            return;
+        }
+    }
     std::string moduleNameStr = moduleName.has_value() ? std::string(moduleName.value()) : std::string("");
     int32_t ret = session_->Occupy(moduleNameStr);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
