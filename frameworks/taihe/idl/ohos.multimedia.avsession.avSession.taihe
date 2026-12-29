@@ -772,6 +772,12 @@ class AVCastPickerHelper {
   }
 
   selectForId(options?: AVCastPickerOptions): Promise<int> | undefined {
+    if (options === null) {
+      return new Promise<int>((resolve: (arg: int) => void, reject: (e: Error) => void): void => {
+        let err: BusinessError<int> = businessError<int>(401, "Parameter error: options is null");
+        reject(err);
+      });
+    }
     if (this.objectInner === undefined) {
       return new Promise<int>((resolve: (arg: int) => void, reject: (e: Error) => void): void => {
         let err: BusinessError<int> = businessError<int>(-1, "AVCastPickerHelperInner is not initialized");
