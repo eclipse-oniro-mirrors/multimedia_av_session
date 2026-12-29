@@ -154,7 +154,7 @@ int32_t SoftbusSessionManagerDynamic::Bind(const std::string &peerNetworkId, con
         return socket;
     } else {
         SLOGI("service failed ,ret[%{public}d]", ret);
-        //建立服务失败，错误码
+        ::Shutdown(socket);
         return AVSESSION_ERROR;
     }
 }

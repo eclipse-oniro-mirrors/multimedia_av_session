@@ -751,7 +751,8 @@ void MigrateAVSessionProxy::ProcessPlaybackState(cJSON* jsonValue)
         if (state >= 0 && state < static_cast<int>(AVPlaybackState::PLAYBACK_STATE_MAX)) {
             playbackState.SetState(state);
         } else {
-            SLOGE("ProcessPlaybackState invalid state:%{public}d", state);
+            SLOGE("ProcessPlaybackState invalid state:%{public}d, sessionId:%{public}s", state,
+                SoftbusSessionUtils::AnonymizeDeviceId(sessionItem->GetSessionId()).c_str());
         }
     }
     if (cJSON_HasObjectItem(jsonValue, FAVOR_STATE)) {
@@ -827,11 +828,11 @@ void DevicesJsonArrayToVector(cJSON* jsonArray, AudioDeviceDescriptors& devices)
         return;
     }
     int arraySize = cJSON_GetArraySize(jsonArray);
+    devices.clear();
     if (arraySize <= 0) {
         SLOGE("jsonArray size %{public}d is invalid", arraySize);
         return;
     }
-    devices.clear();
     cJSON* jsonObject = nullptr;
     cJSON_ArrayForEach(jsonObject, jsonArray) {
         CHECK_AND_CONTINUE(jsonObject != nullptr && !cJSON_IsInvalid(jsonObject));

@@ -214,7 +214,7 @@ void NapiAsyncCallback::CallWithFunc(napi_ref& method, std::shared_ptr<std::atom
     work->data = new DataContextWithFunc { env_, method, isValid, std::move(getter), checkCallbackValid };
     auto task = [work] { ExecuteCallbackWithFunc(work); };
     if (napi_status::napi_ok != napi_send_event(env_, task, napi_eprio_immediate, callbackName.c_str())) {
-        SLOGE("CallWithFlag: napi_send_event fail");
+        SLOGE("CallWithFunc: napi_send_event fail");
         delete static_cast<DataContextWithFunc*>(work->data);
         work->data = nullptr;
     }

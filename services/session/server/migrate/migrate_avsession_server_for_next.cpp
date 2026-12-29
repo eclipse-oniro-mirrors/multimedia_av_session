@@ -236,13 +236,15 @@ void MigrateAVSessionServer::DoMetaDataSyncToRemote(const AVMetaData& data)
             sharedThis->SendByteForNext(deviceId, msg);
         }, "SYNC_FOCUS_META_INFO");
     cJSON_Delete(metaDataItem);
+    SLOGI("DoMetaDataSyncToRemote done, assetId:%{public}s",
+        SoftbusSessionUtils::AnonymizeDeviceId(metaDataCache_.GetAssetId()).c_str());
 }
 
 bool MigrateAVSessionServer::AddMetadataStringField(cJSON* json, const char* key,
     const std::string& value, const char* fieldName)
 {
     if (!SoftbusSessionUtils::AddStringToJson(json, key, value.c_str())) {
-        SLOGE("AddStringToJson %{public}s value:%{public}s fail", fieldName, value.c_str());
+        SLOGE("AddStringToJson %{public}s fail", fieldName);
         cJSON_Delete(json);
         return false;
     }

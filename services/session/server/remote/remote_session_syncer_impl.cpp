@@ -90,7 +90,7 @@ int32_t RemoteSessionSyncerImpl::Init()
     }
     objectName_ = stream.str();
     SLOGI("sourceSessionId is %{public}s, sourceDevice is %{public}s, sinkDevice is %{public}s, object is %{public}s",
-          sourceSessionId_.c_str(),
+          AVSessionUtils::GetAnonySessionId(sourceSessionId_).c_str(),
           AVSessionUtils::GetAnonyNetworkId(sourceDevice_).c_str(),
           AVSessionUtils::GetAnonyNetworkId(sinkDevice_).c_str(), objectName_.c_str());
     {
@@ -467,6 +467,7 @@ int32_t RemoteSessionSyncerImpl::GetExtras(AAFwk::WantParams& extras)
     AAFwk::WantParams *extrasData = parcelData.ReadParcelable<AAFwk::WantParams>();
     if (extrasData == nullptr) {
         SLOGE("GetSessionEvent: read parcelable sessionEvent failed");
+        allocator.Dealloc(allocateData);
         delete extrasData;
         extrasData = nullptr;
         return AVSESSION_ERROR;
@@ -475,6 +476,7 @@ int32_t RemoteSessionSyncerImpl::GetExtras(AAFwk::WantParams& extras)
 
     delete extrasData;
     extrasData = nullptr;
+    allocator.Dealloc(allocateData);
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -485,9 +487,9 @@ int32_t RemoteSessionSyncerImpl::RegisterDataNotifier(const ObjectDataNotifier& 
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(objectStore_ != nullptr && object_ != nullptr, AVSESSION_ERROR,
                              "objectStore_ or object_ is nullptr");
-    objectDataNotifier_ = notifier;
     auto ret = objectStore_->Watch(object_, shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == ObjectStore::SUCCESS, AVSESSION_ERROR, "Watch object failed");
+    objectDataNotifier_ = notifier;
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -497,9 +499,9 @@ int32_t RemoteSessionSyncerImpl::RegisterDisconnectNotifier(const ObjectDisconne
 {
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(objectStore_ != nullptr, AVSESSION_ERROR, "objectStore_ is nullptr");
-    objectDisconnectNotifier_ = notifier;
     auto ret = objectStore_->SetStatusNotifier(shared_from_this());
     CHECK_AND_RETURN_RET_LOG(ret == ObjectStore::SUCCESS, AVSESSION_ERROR, "SetStatusNotifier failed");
+    objectDisconnectNotifier_ = notifier;
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP

@@ -549,8 +549,8 @@ void MigrateAVSessionServer::OnSessionRelease(const AVSessionDescriptor &descrip
     releaseSessionId_ = sessionId;
     releaseSessionBundleName_ = descriptor.elementName_.GetBundleName();
     releaseSessionAbilityName_ = descriptor.elementName_.GetAbilityName();
-    SendRemoteHistorySessionList(deviceId_);
-    SendRemoteControllerList(deviceId_);
+    SendRemoteHistorySessionList(GetDeviceId());
+    SendRemoteControllerList(GetDeviceId());
     releaseSessionId_ = "";
     releaseSessionBundleName_ = "";
 }
@@ -866,7 +866,7 @@ void MigrateAVSessionServer::SendMetaDataForSession(const std::string &sessionId
         }
         std::string metaDataStr = ConvertMetadataInfoToStr(sessionId,
             SYNC_CONTROLLER_CALLBACK_ON_METADATA_CHANNGED, metaDataInfo);
-        SendByte(deviceId_, metaDataStr);
+        SendByte(GetDeviceId(), metaDataStr);
         if (mediaImage != nullptr) {
             mediaImage->Clear();
         }
@@ -1338,7 +1338,7 @@ void MigrateAVSessionServer::SendProtocolVersionToNext()
 
     MigratePostTask(
         [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+            SendByteForNext(GetDeviceId(), msg);
         },
         "SYNC_PROTOCOL_VERSION");
     SLOGI("send protocol version to next device");
@@ -1499,7 +1499,7 @@ void MigrateAVSessionServer::OnPlaybackStateChanged(const std::string &playerId,
     SoftbusSessionUtils::TransferJsonToStr(value, msg);
     cJSON_Delete(value);
     std::string result = std::string(header) + msg;
-    SendByte(deviceId_, result);
+    SendByte(GetDeviceId(), result);
 }
 
 int32_t MigrateAVSessionServer::OnValidCommandChanged(const std::string &playerId,
@@ -1540,7 +1540,7 @@ int32_t MigrateAVSessionServer::OnValidCommandChanged(const std::string &playerI
     SoftbusSessionUtils::TransferJsonToStr(value, msg);
     cJSON_Delete(value);
     std::string result = std::string(header) + msg;
-    SendByte(deviceId_, result);
+    SendByte(GetDeviceId(), result);
     return AVSESSION_SUCCESS;
 }
 
