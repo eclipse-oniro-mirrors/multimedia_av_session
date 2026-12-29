@@ -2871,7 +2871,6 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
         NapiUtils::ThrowError(env, "Occupy failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
         return NapiUtils::GetUndefinedValue(env);
     }
-
     auto inputParser = [env, context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE, "invalid arguments",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
@@ -2906,9 +2905,7 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
             ErrCodeToMessage(ret, "Occupy", context->errMessage);
         }
     };
-    auto complete = [env](napi_value &output) {
-        output = NapiUtils::GetUndefinedValue(env);
-    };
+    auto complete = [env](napi_value &output) { output = NapiUtils::GetUndefinedValue(env); };
     return NapiAsyncWork::Enqueue(env, context, "Occupy", executor, complete);
 }
 
