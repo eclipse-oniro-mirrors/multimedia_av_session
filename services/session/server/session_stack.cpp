@@ -55,7 +55,6 @@ std::vector<sptr<AVSessionItem>> SessionStack::RemoveSession(pid_t pid)
     std::lock_guard sessionStackLockGuard(sessionStackLock_);
     for (auto it = sessions_.begin(); it != sessions_.end();) {
         if (it->first.first == pid) {
-            std::string sessionId = it->second->GetSessionId();
             result.push_back(it->second);
             stack_.remove(it->second);
             it = sessions_.erase(it);

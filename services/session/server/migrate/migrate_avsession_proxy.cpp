@@ -595,10 +595,12 @@ void MigrateAVSessionProxy::GetVersion(AAFwk::WantParams& extras)
     std::lock_guard<std::mutex> lock(versionMapMtx_);
     auto it = deviceVersionMap_.find(deviceId);
     if (it != deviceVersionMap_.end()) {
-        SLOGI("GetVersion for device:%{public}s version:%{public}d", deviceId.c_str(), it->second);
+        SLOGI("GetVersion for device:%{public}s version:%{public}d",
+            SoftbusSessionUtils::AnonymizeDeviceId(deviceId).c_str(), it->second);
         extras.SetParam(AUDIO_GET_VERSION, OHOS::AAFwk::Integer::Box(it->second));
     } else {
-        SLOGI("GetVersion no version for device:%{public}s", deviceId.c_str());
+        SLOGI("GetVersion no version for device:%{public}s",
+            SoftbusSessionUtils::AnonymizeDeviceId(deviceId).c_str());
         extras.SetParam(AUDIO_GET_VERSION, OHOS::AAFwk::Integer::Box(AVSESSION_DEFAULT_VERSION));
     }
 }
