@@ -38,6 +38,12 @@ public:
     using OnEventHandlerType = std::function<int32_t(std::shared_ptr<uintptr_t> &callback)>;
     using OffEventHandlerType = std::function<int32_t(std::shared_ptr<uintptr_t> &callback)>;
     static std::map<int32_t, int32_t> errcode_;
+    static int32_t GetErrCode(int32_t key)
+    {
+        auto it = errcode_.find(key);
+        // Return 0 for unmapped codes, preserving the legacy operator[] behavior for compatibility.
+        return (it != errcode_.end()) ? it->second : 0;
+    }
 
     static void HandleServiceDied();
     static void HandleServiceStart();

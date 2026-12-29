@@ -87,16 +87,16 @@ napi_value NapiAVCastPickerHelper::ConstructorCallback(napi_env env, napi_callba
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         NapiUtils::ThrowError(env, "ConstructorCallback failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         auto stageCtx = AbilityRuntime::GetStageModeContext(env, argv[ARGV_FIRST]);
         if (stageCtx == nullptr) {
             context->status = napi_generic_failure;
-            NapiUtils::ThrowError(env, "get stageCtx failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiUtils::ThrowError(env, "get stageCtx failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             return;
         }
         auto abilityContext = AbilityRuntime::Context::ConvertTo<AbilityRuntime::AbilityContext>(stageCtx);
@@ -136,7 +136,7 @@ napi_value NapiAVCastPickerHelper::OnEvent(napi_env env, napi_callback_info info
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -144,13 +144,13 @@ napi_value NapiAVCastPickerHelper::OnEvent(napi_env env, napi_callback_info info
     napi_value callback {};
     auto input = [&eventName, &callback, env, &context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
-        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_SECOND], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_SECOND];
     };
     context->GetCbInfo(env, info, input, true);
@@ -161,12 +161,12 @@ napi_value NapiAVCastPickerHelper::OnEvent(napi_env env, napi_callback_info info
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     auto* napiAVCastPickerHelper = reinterpret_cast<NapiAVCastPickerHelper*>(context->native);
     if (it->second.first(env, napiAVCastPickerHelper, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -176,16 +176,16 @@ napi_value NapiAVCastPickerHelper::OffEvent(napi_env env, napi_callback_info inf
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OffEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OffEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OffEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     std::string eventName;
     napi_value callback = nullptr;
     auto input = [&eventName, env, &context, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE || argc == ARGC_TWO,
-                               "invalid argument number", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid argument number", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
-        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_TWO) {
             callback = argv[ARGV_SECOND];
         }
@@ -198,18 +198,18 @@ napi_value NapiAVCastPickerHelper::OffEvent(napi_env env, napi_callback_info inf
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     auto* napiAVCastPickerHelper = reinterpret_cast<NapiAVCastPickerHelper*>(context->native);
     if (napiAVCastPickerHelper == nullptr) {
         SLOGE("OffEvent failed : napiAVCastPickerHelper is nullptr");
         NapiUtils::ThrowError(env, "OffEvent failed : napiAVCastPickerHelper is nullptr",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiAVCastPickerHelper != nullptr && it->second.second(env, napiAVCastPickerHelper, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -219,11 +219,11 @@ napi_value NapiAVCastPickerHelper::SelectAVPicker(napi_env env, napi_callback_in
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE,
-                               "invalid argument number", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid argument number", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->napiAVCastPickerOptions);
         }
-        CHECK_STATUS_RETURN_VOID(context, "get object failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get object failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_CAST_PICKER_HELPER_TASK_ID;
@@ -235,7 +235,7 @@ napi_value NapiAVCastPickerHelper::SelectAVPicker(napi_env env, napi_callback_in
         if (pickerId < 0) {
             SLOGE("SelectAVPicker failed pickerId=%{public}d", pickerId);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+            context->errCode = NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM);
             context->errMessage = "selectAVPicker failed: failed to create picker";
         }
     };
@@ -253,15 +253,15 @@ napi_value NapiAVCastPickerHelper::SelectAVPickerForId(napi_env env, napi_callba
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE,
                                "Parameter error: invalid argument number",
-                               NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             CHECK_ARGS_RETURN_VOID(context, !NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_null),
                 "Parameter error: options is null",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->napiAVCastPickerOptions);
         }
         CHECK_STATUS_RETURN_VOID(context, "Parameter error: get object failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_CAST_PICKER_HELPER_TASK_ID;
@@ -271,7 +271,7 @@ napi_value NapiAVCastPickerHelper::SelectAVPickerForId(napi_env env, napi_callba
         context->pickerId = napiAVCastPickerHelper->CreatePickerInternal(context->napiAVCastPickerOptions);
         if (context->pickerId < 0) {
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+            context->errCode = NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM);
             context->errMessage = "Parameter error: failed to create picker";
             SLOGE("errorCode %{public}d, errorMsg : %{public}s, pickerId=%{public}d",
                 context->errCode, context->errMessage.c_str(), context->pickerId);
@@ -293,11 +293,11 @@ napi_value NapiAVCastPickerHelper::CloseAVPicker(napi_env env, napi_callback_inf
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE,
                                "Parameter error: invalid argument number",
-                               NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->pickerId);
             CHECK_STATUS_RETURN_VOID(context, "Parameter error: get pickerId failed",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->hasPickerId = true;
         }
     };
@@ -310,7 +310,7 @@ napi_value NapiAVCastPickerHelper::CloseAVPicker(napi_env env, napi_callback_inf
             int32_t ret = napiAVCastPickerHelper->SendCloseData(context->pickerId);
             if (ret != AVSESSION_SUCCESS) {
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ret];
+                context->errCode = NapiAVSessionManager::GetErrCode(ret);
                 context->errMessage = "Parameter error: close failed";
                 SLOGE("errorCode %{public}d, errorMsg : %{public}s, ret=%{public}d",
                     context->errCode, context->errMessage.c_str(), ret);
@@ -332,7 +332,7 @@ napi_value NapiAVCastPickerHelper::CloseAllAVPicker(napi_env env, napi_callback_
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE,
             "Permission verification failed: Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
     };
     context->GetCbInfo(env, info, input);
     if (context->status != napi_ok) {
@@ -450,11 +450,11 @@ napi_value NapiAVCastPickerHelper::OnPickerStateChangeForId(napi_env env, napi_c
     auto input = [&context, &callback, env](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE,
             "Parameter error: invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-            "Parameter error: callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "Parameter error: callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
     context->GetCbInfo(env, info, input, true);
@@ -467,19 +467,19 @@ napi_value NapiAVCastPickerHelper::OnPickerStateChangeForId(napi_env env, napi_c
     auto* napiAVCastPickerHelper = reinterpret_cast<NapiAVCastPickerHelper*>(context->native);
     if (napiAVCastPickerHelper == nullptr) {
         SLOGE("errorCode %{public}d, errorMsg : %{public}s",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM],
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM),
             "Parameter error: napiAVCastPickerHelper is nullptr");
         NapiUtils::ThrowError(env, "Parameter error: napiAVCastPickerHelper is nullptr",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     napi_status ret = napiAVCastPickerHelper->AddCallback(env, EVENT_PICKER_STATE_CHANGE_FOR_ID, callback);
     if (ret != napi_ok) {
         SLOGE("errorCode %{public}d, errorMsg : %{public}s",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM],
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM),
             "Parameter error: add event callback failed");
         NapiUtils::ThrowError(env, "Parameter error: add event callback failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -492,12 +492,12 @@ napi_value NapiAVCastPickerHelper::OffPickerStateChangeForId(napi_env env, napi_
     auto input = [&context, &callback, env](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO || argc == ARGC_ONE,
             "Parameter error: invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                "Parameter error: callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "Parameter error: callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -511,19 +511,19 @@ napi_value NapiAVCastPickerHelper::OffPickerStateChangeForId(napi_env env, napi_
     auto* napiAVCastPickerHelper = reinterpret_cast<NapiAVCastPickerHelper*>(context->native);
     if (napiAVCastPickerHelper == nullptr) {
         SLOGE("errorCode %{public}d, errorMsg : %{public}s",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM],
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM),
             "Parameter error: napiAVCastPickerHelper is nullptr");
         NapiUtils::ThrowError(env, "Parameter error: napiAVCastPickerHelper is nullptr",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     napi_status ret = napiAVCastPickerHelper->RemoveCallback(env, EVENT_PICKER_STATE_CHANGE_FOR_ID, callback);
     if (ret != napi_ok) {
         SLOGE("errorCode %{public}d, errorMsg : %{public}s",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM],
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM),
             "Parameter error: remove event callback failed");
         NapiUtils::ThrowError(env, "Parameter error: remove event callback failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -586,7 +586,7 @@ napi_value NapiAVCastPickerHelper::ResetCommunicationDevice(napi_env env, napi_c
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ZERO,
-                               "invalid argument number", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid argument number", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         CHECK_RETURN_VOID(NapiUtils::GetUndefinedValue(env), "CHECK_RETURN_VOID");
     };
     context->GetCbInfo(env, info, inputParser);

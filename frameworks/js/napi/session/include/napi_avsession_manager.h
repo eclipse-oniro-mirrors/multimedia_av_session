@@ -32,6 +32,12 @@ public:
     using OnEventHandlerType = std::function<napi_status(napi_env, napi_value)>;
     using OffEventHandlerType = std::function<napi_status(napi_env, napi_value)>;
     static std::map<int32_t, int32_t> errcode_;
+    static int32_t GetErrCode(int32_t key)
+    {
+        auto it = errcode_.find(key);
+        // Return 0 for unmapped codes, preserving the legacy operator[] behavior for compatibility.
+        return (it != errcode_.end()) ? it->second : 0;
+    }
 
 private:
     static napi_value GetAVSession(napi_env env, napi_callback_info info);

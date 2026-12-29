@@ -246,7 +246,7 @@ napi_value NapiAVSessionController::GetAVPlaybackState(napi_env env, napi_callba
                 SLOGE("GetAVPlaybackState failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVPlaybackState failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -264,14 +264,14 @@ napi_value NapiAVSessionController::GetAVPlaybackState(napi_env env, napi_callba
             }
             SLOGE("controller GetAVPlaybackState failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiPlaybackState::SetValue(env, context->state, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetAVPlayback", executor, complete);
 }
@@ -282,7 +282,7 @@ napi_value NapiAVSessionController::GetAVPlaybackStateSync(napi_env env, napi_ca
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info, NapiCbInfoParser(), true);
@@ -293,7 +293,7 @@ napi_value NapiAVSessionController::GetAVPlaybackStateSync(napi_env env, napi_ca
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGI("GetAVPlaybackStateSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetAVPlaybackStateSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -315,7 +315,7 @@ napi_value NapiAVSessionController::GetAVPlaybackStateSync(napi_env env, napi_ca
             errMessage = "GetAVPlaybackStateSync failed : native server exception";
         }
         SLOGE("controller GetAVPlaybackStateSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -324,7 +324,7 @@ napi_value NapiAVSessionController::GetAVPlaybackStateSync(napi_env env, napi_ca
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -347,7 +347,7 @@ napi_value NapiAVSessionController::GetAVCallMetaData(napi_env env, napi_callbac
                 SLOGE("GetAVCallMetaData failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVCallMetaData failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -365,14 +365,14 @@ napi_value NapiAVSessionController::GetAVCallMetaData(napi_env env, napi_callbac
             }
             SLOGE("controller GetAVCallMetaData failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiAVCallMetaData::SetValue(env, context->avCallMetaData, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAVCallMetaData", executor, complete);
@@ -395,7 +395,7 @@ napi_value NapiAVSessionController::GetAVCallState(napi_env env, napi_callback_i
                 SLOGE("GetAVCallState failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVCallState failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -413,14 +413,14 @@ napi_value NapiAVSessionController::GetAVCallState(napi_env env, napi_callback_i
             }
             SLOGE("controller GetAVCallState failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiAVCallState::SetValue(env, context->avCallState, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetAVCallState", executor, complete);
 }
@@ -442,7 +442,7 @@ napi_value NapiAVSessionController::GetAVMetaData(napi_env env, napi_callback_in
                 SLOGE("GetAVMetaData failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVMetaData failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -460,14 +460,14 @@ napi_value NapiAVSessionController::GetAVMetaData(napi_env env, napi_callback_in
             }
             SLOGE("controller GetAVMetaData failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiMetaData::SetValue(env, context->data, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         SLOGI("metaClear");
         context->data.Reset();
     };
@@ -481,7 +481,7 @@ napi_value NapiAVSessionController::GetAVMetaDataSync(napi_env env, napi_callbac
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -494,7 +494,7 @@ napi_value NapiAVSessionController::GetAVMetaDataSync(napi_env env, napi_callbac
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("GetAVMetaDataSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetAVMetaDataSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -514,7 +514,7 @@ napi_value NapiAVSessionController::GetAVMetaDataSync(napi_env env, napi_callbac
             errMessage = "GetAVMetaDataSync failed : native server exception";
         }
         SLOGE("controller GetAVMetaDataSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -523,7 +523,7 @@ napi_value NapiAVSessionController::GetAVMetaDataSync(napi_env env, napi_callbac
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -546,7 +546,7 @@ napi_value NapiAVSessionController::GetAVQueueItems(napi_env env, napi_callback_
                 SLOGE("GetAVQueueItems failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVQueueItems failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -564,14 +564,14 @@ napi_value NapiAVSessionController::GetAVQueueItems(napi_env env, napi_callback_
             }
             SLOGE("controller GetAVQueueItems failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->items_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAVQueueItems", executor, complete);
@@ -583,7 +583,7 @@ napi_value NapiAVSessionController::GetAVQueueItemsSync(napi_env env, napi_callb
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -596,7 +596,7 @@ napi_value NapiAVSessionController::GetAVQueueItemsSync(napi_env env, napi_callb
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("GetAVQueueItemsSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetAVQueueItemsSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -617,7 +617,7 @@ napi_value NapiAVSessionController::GetAVQueueItemsSync(napi_env env, napi_callb
             errMessage = "GetAVQueueItemsSync failed : native server exception";
         }
         SLOGE("controller GetAVQueueItemsSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -626,7 +626,7 @@ napi_value NapiAVSessionController::GetAVQueueItemsSync(napi_env env, napi_callb
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -649,7 +649,7 @@ napi_value NapiAVSessionController::GetAVQueueTitle(napi_env env, napi_callback_
                 SLOGE("GetAVQueueTitle failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetAVQueueTitle failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -667,14 +667,14 @@ napi_value NapiAVSessionController::GetAVQueueTitle(napi_env env, napi_callback_
             }
             SLOGE("controller GetAVQueueTitle failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->title_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAVQueueTitle", executor, complete);
@@ -686,7 +686,7 @@ napi_value NapiAVSessionController::GetAVQueueTitleSync(napi_env env, napi_callb
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -699,7 +699,7 @@ napi_value NapiAVSessionController::GetAVQueueTitleSync(napi_env env, napi_callb
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("GetAVQueueTitleSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetAVQueueTitleSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -720,7 +720,7 @@ napi_value NapiAVSessionController::GetAVQueueTitleSync(napi_env env, napi_callb
             errMessage = "GetAVQueueTitleSync failed : native server exception";
         }
         SLOGE("controller GetAVQueueTitleSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -729,7 +729,7 @@ napi_value NapiAVSessionController::GetAVQueueTitleSync(napi_env env, napi_callb
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -742,15 +742,15 @@ napi_value NapiAVSessionController::SkipToQueueItem(napi_env env, napi_callback_
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         NapiUtils::ThrowError(env, "avsession SkipToQueueItem failed:no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->itemId_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get itemId failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SET_AV_META_DATA_TASK_ID;
@@ -762,7 +762,7 @@ napi_value NapiAVSessionController::SkipToQueueItem(napi_env env, napi_callback_
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 context->status = napi_generic_failure;
                 context->errMessage = "SkipToQueueItem failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -781,7 +781,7 @@ napi_value NapiAVSessionController::SkipToQueueItem(napi_env env, napi_callback_
                 context->errMessage = "SkipToQueueItem failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     return NapiAsyncWork::Enqueue(env, context, "SkipToQueueItem", executor);
@@ -805,7 +805,7 @@ napi_value NapiAVSessionController::GetExtras(napi_env env, napi_callback_info i
                 SLOGE("GetExtras failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetExtras failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -823,14 +823,14 @@ napi_value NapiAVSessionController::GetExtras(napi_env env, napi_callback_info i
             }
             SLOGE("Controller getExtras failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->extras_, output);
         CHECK_STATUS_RETURN_VOID(context, "Convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         SLOGI("check getextras done");
     };
 
@@ -848,10 +848,10 @@ napi_value NapiAVSessionController::GetExtrasWithEvent(napi_env env, napi_callba
 
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "Invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->extraEvent_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get extras event failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
 
@@ -864,7 +864,7 @@ napi_value NapiAVSessionController::GetExtrasWithEvent(napi_env env, napi_callba
                 SLOGE("GetExtrasWithEvent failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetExtrasWithEvent failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -882,14 +882,14 @@ napi_value NapiAVSessionController::GetExtrasWithEvent(napi_env env, napi_callba
             }
             SLOGE("Controller getExtras with event failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->extras_, output);
         CHECK_STATUS_RETURN_VOID(context, "Convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         SLOGI("check getextraswithevent done");
     };
 
@@ -905,10 +905,10 @@ napi_value NapiAVSessionController::SendAVKeyEvent(napi_env env, napi_callback_i
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->keyEvent_);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (context->keyEvent_ != nullptr),
-            "invalid keyEvent", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "invalid keyEvent", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_SEND_AV_KEY_EVENT_TASK_ID;
@@ -921,7 +921,7 @@ napi_value NapiAVSessionController::SendAVKeyEvent(napi_env env, napi_callback_i
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 context->status = napi_generic_failure;
                 context->errMessage = "SendAVKeyEvent failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -943,7 +943,7 @@ napi_value NapiAVSessionController::SendAVKeyEvent(napi_env env, napi_callback_i
             }
             SLOGE("controller SendAVKeyEvent failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -967,7 +967,7 @@ napi_value NapiAVSessionController::GetLaunchAbility(napi_env env, napi_callback
                 SLOGE("GetLaunchAbility failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetLaunchAbility failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -986,14 +986,14 @@ napi_value NapiAVSessionController::GetLaunchAbility(napi_env env, napi_callback
             }
             SLOGE("controller GetLaunchAbility failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->ability, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetLaunchAbility", executor, complete);
@@ -1016,7 +1016,7 @@ napi_value NapiAVSessionController::GetValidCommands(napi_env env, napi_callback
                 SLOGE("GetValidCommands failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetValidCommands failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1035,7 +1035,7 @@ napi_value NapiAVSessionController::GetValidCommands(napi_env env, napi_callback
             }
             SLOGE("controller GetValidCommands failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
         context->stringCmds = NapiControlCommand::ConvertCommands(cmds);
     };
@@ -1044,7 +1044,7 @@ napi_value NapiAVSessionController::GetValidCommands(napi_env env, napi_callback
         SLOGI("GetValidCommands size:%{public}d", static_cast<int>(context->stringCmds.size()));
         context->status = NapiUtils::SetValue(env, context->stringCmds, output);
         CHECK_STATUS_RETURN_VOID(context, "GetValidCommands convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetValidCommands", executor, complete);
@@ -1056,7 +1056,7 @@ napi_value NapiAVSessionController::GetValidCommandsSync(napi_env env, napi_call
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1069,7 +1069,7 @@ napi_value NapiAVSessionController::GetValidCommandsSync(napi_env env, napi_call
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("GetValidCommandsSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetValidCommandsSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -1090,7 +1090,7 @@ napi_value NapiAVSessionController::GetValidCommandsSync(napi_env env, napi_call
             errMessage = "GetValidCommandsSync failed : native server exception";
         }
         SLOGE("controller GetValidCommandsSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1101,7 +1101,7 @@ napi_value NapiAVSessionController::GetValidCommandsSync(napi_env env, napi_call
     if (status != napi_ok) {
         SLOGE("GetValidCommandsSync convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "GetValidCommandsSync convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -1124,7 +1124,7 @@ napi_value NapiAVSessionController::IsSessionActive(napi_env env, napi_callback_
                 SLOGE("IsSessionActive failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "IsSessionActive failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1142,14 +1142,14 @@ napi_value NapiAVSessionController::IsSessionActive(napi_env env, napi_callback_
             }
             SLOGE("controller IsSessionActive failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->isActive, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "IsSessionActive", executor, complete);
@@ -1161,7 +1161,7 @@ napi_value NapiAVSessionController::IsSessionActiveSync(napi_env env, napi_callb
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1174,7 +1174,7 @@ napi_value NapiAVSessionController::IsSessionActiveSync(napi_env env, napi_callb
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("IsSessionActiveSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "IsSessionActiveSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -1195,7 +1195,7 @@ napi_value NapiAVSessionController::IsSessionActiveSync(napi_env env, napi_callb
             errMessage = "IsSessionActiveSync failed : native server exception";
         }
         SLOGE("controller IsSessionActiveSync failed:%{public}d", ret);
-        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::errcode_[ret]);
+        NapiUtils::ThrowError(env, errMessage.c_str(), NapiAVSessionManager::GetErrCode(ret));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1204,7 +1204,7 @@ napi_value NapiAVSessionController::IsSessionActiveSync(napi_env env, napi_callb
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -1217,10 +1217,10 @@ napi_value NapiAVSessionController::SendControlCommand(napi_env env, napi_callba
     auto context = std::make_shared<ConcrentContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiControlCommand::GetValue(env, argv[ARGV_FIRST], context->command);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok), "invalid command",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_SEND_CONTROL_COMMAND_TASK_ID;
@@ -1233,7 +1233,7 @@ napi_value NapiAVSessionController::SendControlCommand(napi_env env, napi_callba
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 context->status = napi_generic_failure;
                 context->errMessage = "SendControlCommand failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1257,7 +1257,7 @@ napi_value NapiAVSessionController::SendControlCommand(napi_env env, napi_callba
             }
             SLOGE("controller SendControlCommand failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1274,19 +1274,19 @@ napi_value NapiAVSessionController::SendCommonCommand(napi_env env, napi_callbac
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         NapiUtils::ThrowError(env, "SendCommonCommand failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "Invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->commonCommand_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get common command failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->commandArgs_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get command args failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SEND_COMMON_COMMAND_TASK_ID;
@@ -1299,7 +1299,7 @@ napi_value NapiAVSessionController::SendCommonCommand(napi_env env, napi_callbac
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 context->status = napi_generic_failure;
                 context->errMessage = "SendCommonCommand failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1309,7 +1309,7 @@ napi_value NapiAVSessionController::SendCommonCommand(napi_env env, napi_callbac
             ErrCodeToMessage(ret, context->errMessage);
             SLOGE("Controller SendCommonCommand failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1329,16 +1329,16 @@ napi_value NapiAVSessionController::SendCustomData(napi_env env, napi_callback_i
     if (context == nullptr) {
         SLOGE("SendCustomData failed : no memory");
         NapiUtils::ThrowError(env, "SendCustomData failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "Invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->data_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get data failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SEND_CUSTOM_DATA_TASK_ID;
@@ -1352,7 +1352,7 @@ napi_value NapiAVSessionController::SendCustomData(napi_env env, napi_callback_i
                 SLOGE("SendCustomData failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "SendCustomData failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1362,7 +1362,7 @@ napi_value NapiAVSessionController::SendCustomData(napi_env env, napi_callback_i
             ErrCodeToMessage(ret, context->errMessage);
             SLOGE("Controller SendCustomData failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1378,7 +1378,7 @@ napi_value NapiAVSessionController::IsDesktopLyricEnabled(napi_env env, napi_cal
     if (context == nullptr) {
         SLOGE("IsDesktopLyricEnabled failed : no memory");
         NapiUtils::ThrowError(env, "IsDesktopLyricEnabled failed : no memory",
-                              NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                              NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -1391,7 +1391,7 @@ napi_value NapiAVSessionController::IsDesktopLyricEnabled(napi_env env, napi_cal
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 SLOGE("IsDesktopLyricEnabled failed : controller is nullptr");
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 ErrCodeToMessage(ERR_CONTROLLER_NOT_EXIST, "IsDesktopLyricEnabled", context->errMessage);
                 return;
             }
@@ -1401,7 +1401,7 @@ napi_value NapiAVSessionController::IsDesktopLyricEnabled(napi_env env, napi_cal
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("controller IsDesktopLyricEnabled failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ErrCodeToMessage(ret, "IsDesktopLyricEnabled", context->errMessage);
         }
     };
@@ -1409,7 +1409,7 @@ napi_value NapiAVSessionController::IsDesktopLyricEnabled(napi_env env, napi_cal
     auto complete = [env, context](napi_value &output) {
         context->status = NapiUtils::SetValue(env, context->isEnabled_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "IsDesktopLyricEnabled", executor, complete);
@@ -1424,16 +1424,16 @@ napi_value NapiAVSessionController::SetDesktopLyricVisible(napi_env env, napi_ca
     if (context == nullptr) {
         SLOGE("SetDesktopLyricVisible failed : no memory");
         NapiUtils::ThrowError(env, "SetDesktopLyricVisible failed : no memory",
-                              NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                              NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     auto input = [env, context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->isVisible_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get isVisible_ failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     auto executor = [context]() {
@@ -1444,7 +1444,7 @@ napi_value NapiAVSessionController::SetDesktopLyricVisible(napi_env env, napi_ca
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 SLOGE("SetDesktopLyricVisible failed : controller is nullptr");
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 ErrCodeToMessage(ERR_CONTROLLER_NOT_EXIST, "SetDesktopLyricVisible", context->errMessage);
                 return;
             }
@@ -1454,7 +1454,7 @@ napi_value NapiAVSessionController::SetDesktopLyricVisible(napi_env env, napi_ca
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("controller SetDesktopLyricVisible failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ErrCodeToMessage(ret, "SetDesktopLyricVisible", context->errMessage);
         }
     };
@@ -1470,7 +1470,7 @@ napi_value NapiAVSessionController::IsDesktopLyricVisible(napi_env env, napi_cal
     if (context == nullptr) {
         SLOGE("IsDesktopLyricVisible failed : no memory");
         NapiUtils::ThrowError(env, "IsDesktopLyricVisible failed : no memory",
-                              NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                              NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1483,7 +1483,7 @@ napi_value NapiAVSessionController::IsDesktopLyricVisible(napi_env env, napi_cal
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 SLOGE("IsDesktopLyricVisible failed : controller is nullptr");
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 ErrCodeToMessage(ERR_CONTROLLER_NOT_EXIST, "IsDesktopLyricVisible", context->errMessage);
                 return;
             }
@@ -1493,14 +1493,14 @@ napi_value NapiAVSessionController::IsDesktopLyricVisible(napi_env env, napi_cal
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("controller IsDesktopLyricVisible failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ErrCodeToMessage(ret, "IsDesktopLyricVisible", context->errMessage);
         }
     };
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->isVisible_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "IsDesktopLyricVisible", executor, complete);
 }
@@ -1514,16 +1514,16 @@ napi_value NapiAVSessionController::SetDesktopLyricState(napi_env env, napi_call
     if (context == nullptr) {
         SLOGE("SetDesktopLyricState failed : no memory");
         NapiUtils::ThrowError(env, "SetDesktopLyricState failed : no memory",
-                              NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                              NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     auto input = [env, context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->state);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get DesktopLyricState failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     auto executor = [context]() {
@@ -1534,7 +1534,7 @@ napi_value NapiAVSessionController::SetDesktopLyricState(napi_env env, napi_call
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 SLOGE("SetDesktopLyricState failed : controller is nullptr");
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 ErrCodeToMessage(ERR_CONTROLLER_NOT_EXIST, "SetDesktopLyricState", context->errMessage);
                 return;
             }
@@ -1544,7 +1544,7 @@ napi_value NapiAVSessionController::SetDesktopLyricState(napi_env env, napi_call
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("controller SetDesktopLyricState failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ErrCodeToMessage(ret, "SetDesktopLyricState", context->errMessage);
         }
     };
@@ -1560,7 +1560,7 @@ napi_value NapiAVSessionController::GetDesktopLyricState(napi_env env, napi_call
     if (context == nullptr) {
         SLOGE("GetDesktopLyricState failed : no memory");
         NapiUtils::ThrowError(env, "GetDesktopLyricState failed : no memory",
-                              NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                              NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1573,7 +1573,7 @@ napi_value NapiAVSessionController::GetDesktopLyricState(napi_env env, napi_call
             if (napiController == nullptr || napiController->controller_ == nullptr) {
                 SLOGE("GetDesktopLyricState failed : controller is nullptr");
                 context->status = napi_generic_failure;
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 ErrCodeToMessage(ERR_CONTROLLER_NOT_EXIST, "GetDesktopLyricState", context->errMessage);
                 return;
             }
@@ -1583,14 +1583,14 @@ napi_value NapiAVSessionController::GetDesktopLyricState(napi_env env, napi_call
         if (ret != AVSESSION_SUCCESS) {
             SLOGE("controller GetDesktopLyricState failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ErrCodeToMessage(ret, "GetDesktopLyricState", context->errMessage);
         }
     };
     auto complete = [env, context](napi_value &output) {
         context->status = NapiUtils::SetValue(env, context->state, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetDesktopLyricState", executor, complete);
 }
@@ -1605,7 +1605,7 @@ napi_value NapiAVSessionController::GetMediaCenterControlType(napi_env env, napi
     if (context == nullptr) {
         SLOGE("GetMediaCenterControlType failed : no memory");
         NapiUtils::ThrowError(env, "GetMediaCenterControlType failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -1618,7 +1618,7 @@ napi_value NapiAVSessionController::GetMediaCenterControlType(napi_env env, napi
                 SLOGE("GetMediaCenterControlType failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetMediaCenterControlType failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1628,7 +1628,7 @@ napi_value NapiAVSessionController::GetMediaCenterControlType(napi_env env, napi
             SLOGE("controller GetMediaCenterControlType failed:%{public}d", ret);
             context->errMessage = "GetMediaCenterControlType failed : native server exception";
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             return;
         }
         context->controlTypes_ = MediaCenterTypesToStrs(context->controlTypesNum_);
@@ -1636,7 +1636,7 @@ napi_value NapiAVSessionController::GetMediaCenterControlType(napi_env env, napi
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->controlTypes_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetMediaCenterControlType", executor, complete);
 }
@@ -1650,7 +1650,7 @@ napi_value NapiAVSessionController::GetSupportedPlaySpeeds(napi_env env, napi_ca
     if (context == nullptr) {
         SLOGE("GetSupportedPlaySpeeds failed : no memory");
         NapiUtils::ThrowError(env, "GetSupportedPlaySpeeds failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -1663,7 +1663,7 @@ napi_value NapiAVSessionController::GetSupportedPlaySpeeds(napi_env env, napi_ca
                 SLOGE("GetSupportedPlaySpeeds failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetSupportedPlaySpeeds failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1673,13 +1673,13 @@ napi_value NapiAVSessionController::GetSupportedPlaySpeeds(napi_env env, napi_ca
             SLOGE("controller GetSupportedPlaySpeeds failed:%{public}d", ret);
             context->errMessage = "GetSupportedPlaySpeeds failed : native server exception";
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValueEx(env, context->speeds_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetSupportedPlaySpeeds", executor, complete);
 }
@@ -1693,7 +1693,7 @@ napi_value NapiAVSessionController::GetSupportedLoopModes(napi_env env, napi_cal
     if (context == nullptr) {
         SLOGE("GetSupportedLoopModes failed : no memory");
         NapiUtils::ThrowError(env, "GetSupportedLoopModes failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -1706,7 +1706,7 @@ napi_value NapiAVSessionController::GetSupportedLoopModes(napi_env env, napi_cal
                 SLOGE("GetSupportedLoopModes failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetSupportedLoopModes failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -1716,13 +1716,13 @@ napi_value NapiAVSessionController::GetSupportedLoopModes(napi_env env, napi_cal
             SLOGE("controller GetSupportedLoopModes failed:%{public}d", ret);
             context->errMessage = "GetSupportedLoopModes failed : native server exception";
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValueEx(env, context->loopModes_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetSupportedLoopModes", executor, complete);
 }
@@ -1733,18 +1733,18 @@ napi_value NapiAVSessionController::OnDesktopLyricVisibilityChanged(napi_env env
     if (context == nullptr) {
         SLOGE("OnDesktopLyricVisibilityChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnDesktopLyricVisibilityChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback {};
     auto input = [&callback, env, &context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
     context->GetCbInfo(env, info, input, true);
@@ -1760,7 +1760,7 @@ napi_value NapiAVSessionController::OnDesktopLyricVisibilityChanged(napi_env env
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGE("OnDesktopLyricVisibilityChanged failed : controller is nullptr");
         NapiUtils::ThrowError(env, "OnDesktopLyricVisibilityChanged CTL null",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -1780,18 +1780,18 @@ napi_value NapiAVSessionController::OnDesktopLyricStateChanged(napi_env env, nap
     if (context == nullptr) {
         SLOGE("OnDesktopLyricStateChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnDesktopLyricStateChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback {};
     auto input = [&callback, env, &context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
     context->GetCbInfo(env, info, input, true);
@@ -1807,7 +1807,7 @@ napi_value NapiAVSessionController::OnDesktopLyricStateChanged(napi_env env, nap
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGE("OnDesktopLyricStateChanged failed : controller is nullptr");
         NapiUtils::ThrowError(env, "OnDesktopLyricStateChanged CTL null",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -1827,19 +1827,19 @@ napi_value NapiAVSessionController::OffDesktopLyricVisibilityChanged(napi_env en
     if (context == nullptr) {
         SLOGE("OffDesktopLyricVisibilityChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffDesktopLyricVisibilityChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -1855,19 +1855,19 @@ napi_value NapiAVSessionController::OffDesktopLyricVisibilityChanged(napi_env en
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env, NapiAVControllerCallback::EVENT_DESKTOP_LYRIC_VISIBILITY_CHANGED,
         callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1879,19 +1879,19 @@ napi_value NapiAVSessionController::OffDesktopLyricStateChanged(napi_env env, na
     if (context == nullptr) {
         SLOGE("OffDesktopLyricStateChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffDesktopLyricStateChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -1907,19 +1907,19 @@ napi_value NapiAVSessionController::OffDesktopLyricStateChanged(napi_env env, na
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env, NapiAVControllerCallback::EVENT_DESKTOP_LYRIC_STATE_CHANGED,
         callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1931,18 +1931,18 @@ napi_value NapiAVSessionController::OnDesktopLyricEnabled(napi_env env, napi_cal
     if (context == nullptr) {
         SLOGE("OnDesktopLyricEnabled failed : no memory");
         NapiUtils::ThrowError(env, "OnDesktopLyricEnabled failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback {};
     auto input = [&callback, env, &context](size_t argc, napi_value *argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
     context->GetCbInfo(env, info, input, true);
@@ -1958,7 +1958,7 @@ napi_value NapiAVSessionController::OnDesktopLyricEnabled(napi_env env, napi_cal
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGE("OnDesktopLyricEnabled failed : controller is nullptr");
         NapiUtils::ThrowError(env, "OnDesktopLyricEnabled CTL null",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -1978,19 +1978,19 @@ napi_value NapiAVSessionController::OffDesktopLyricEnabled(napi_env env, napi_ca
     if (context == nullptr) {
         SLOGE("OffDesktopLyricEnabled failed : no memory");
         NapiUtils::ThrowError(env, "OffDesktopLyricEnabled failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -2006,19 +2006,19 @@ napi_value NapiAVSessionController::OffDesktopLyricEnabled(napi_env env, napi_ca
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env, NapiAVControllerCallback::EVENT_DESKTOP_LYRIC_ENABLED,
         callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -2070,7 +2070,7 @@ napi_value NapiAVSessionController::Destroy(napi_env env, napi_callback_info inf
 {
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -2083,7 +2083,7 @@ napi_value NapiAVSessionController::Destroy(napi_env env, napi_callback_info inf
                 SLOGE("Destroy controller failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "Destroy controller failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -2099,7 +2099,7 @@ napi_value NapiAVSessionController::Destroy(napi_env env, napi_callback_info inf
             }
             SLOGE("controller Destroy failed:%{public}d", ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             return;
         }
         SLOGI("NapiAVSessionController destroy process done");
@@ -2126,7 +2126,7 @@ napi_value NapiAVSessionController::GetRealPlaybackPositionSync(napi_env env, na
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -2139,7 +2139,7 @@ napi_value NapiAVSessionController::GetRealPlaybackPositionSync(napi_env env, na
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGI("GetRealPlaybackPositionSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetRealPlaybackPositionSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -2151,7 +2151,7 @@ napi_value NapiAVSessionController::GetRealPlaybackPositionSync(napi_env env, na
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -2178,7 +2178,7 @@ napi_value NapiAVSessionController::GetOutputDevice(napi_env env, napi_callback_
                 SLOGE("GetOutputDevice failed : controller is nullptr");
                 context->status = napi_generic_failure;
                 context->errMessage = "GetOutputDevice failed : controller is nullptr";
-                context->errCode = NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST];
+                context->errCode = NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST);
                 return;
             }
             controller = napiController->controller_;
@@ -2193,7 +2193,7 @@ napi_value NapiAVSessionController::GetOutputDevice(napi_env env, napi_callback_
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->outputDeviceInfo_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetOutputDevice", executor, complete);
 }
@@ -2204,7 +2204,7 @@ napi_value NapiAVSessionController::GetOutputDeviceSync(napi_env env, napi_callb
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -2217,7 +2217,7 @@ napi_value NapiAVSessionController::GetOutputDeviceSync(napi_env env, napi_callb
         if (napiController == nullptr || napiController->controller_ == nullptr) {
             SLOGE("GetOutputDeviceSync failed : controller is nullptr");
             NapiUtils::ThrowError(env, "GetOutputDeviceSync failed : controller is nullptr",
-                NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             return NapiUtils::GetUndefinedValue(env);
         }
         controller = napiController->controller_;
@@ -2231,7 +2231,7 @@ napi_value NapiAVSessionController::GetOutputDeviceSync(napi_env env, napi_callb
     if (status != napi_ok) {
         SLOGE("convert native object to javascript object failed");
         NapiUtils::ThrowError(env, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return NapiUtils::GetUndefinedValue(env);
     }
     return output;
@@ -2305,7 +2305,7 @@ napi_status NapiAVSessionController::DoRegisterCallback(napi_env env, NapiAVSess
             CHECK_AND_RETURN_RET_LOG(!isFromNewInstance, napi_generic_failure,
                 "DoRegisterCallback but no memory in controller construct");
             SLOGE("OnEvent failed : no memory");
-            NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
             return napi_generic_failure;
         }
         napiController->aliveToken_ = std::make_shared<bool>(true);
@@ -2329,16 +2329,16 @@ napi_status NapiAVSessionController::DoRegisterCallback(napi_env env, NapiAVSess
             SLOGE("controller RegisterCallback failed:%{public}d.", ret);
             if (ret == ERR_CONTROLLER_NOT_EXIST) {
                 NapiUtils::ThrowError(env, "OnEvent failed : native controller not exist",
-                    NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+                    NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
             } else if (ret == ERR_NO_MEMORY) {
                 NapiUtils::ThrowError(env, "OnEvent failed : native no memory",
-                    NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+                    NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
             } else if (ret == ERR_NO_PERMISSION) {
                 NapiUtils::ThrowError(env, "OnEvent failed : native no permission",
-                    NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+                    NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
             } else {
                 NapiUtils::ThrowError(env, "OnEvent failed : native server exception",
-                    NapiAVSessionManager::errcode_[ret]);
+                    NapiAVSessionManager::GetErrCode(ret));
             }
             return napi_generic_failure;
         }
@@ -2353,7 +2353,7 @@ napi_status NapiAVSessionController::RegisterCallback(napi_env env,
     auto it = EventHandlers_.find(event);
     if (it == EventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return napi_generic_failure;
     }
     SLOGD("NapiAVSessionController RegisterCallback process check lock");
@@ -2362,7 +2362,7 @@ napi_status NapiAVSessionController::RegisterCallback(napi_env env,
     auto* napiController = reinterpret_cast<NapiAVSessionController*>(context->native);
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGE("OnEvent failed : controller is nullptr");
-        NapiUtils::ThrowError(env, "OnEvent CTL null", NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+        NapiUtils::ThrowError(env, "OnEvent CTL null", NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return napi_generic_failure;
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -2371,7 +2371,7 @@ napi_status NapiAVSessionController::RegisterCallback(napi_env env,
     }
     if (it->second.first(env, napiController, filter, callback) != napi_ok) {
         SLOGE("add event callback failed");
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         return napi_generic_failure;
     }
     return napi_ok;
@@ -2388,7 +2388,7 @@ napi_value NapiAVSessionController::OnEvent(napi_env env, napi_callback_info inf
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -2397,29 +2397,29 @@ napi_value NapiAVSessionController::OnEvent(napi_env env, napi_callback_info inf
     napi_value callback {};
     auto input = [&eventName, &callback, &filter, env, &context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc >= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
         CHECK_STATUS_RETURN_VOID(context, "get event name failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         if (!IsThreeParamForOnEvent(eventName)) {
             CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "invalid argument number",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->status = napi_typeof(env, argv[ARGV_SECOND], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_SECOND];
         } else {
             CHECK_ARGS_RETURN_VOID(context, argc == ARGC_THREE, "invalid argument number",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->status = napi_typeof(env, argv[ARGV_SECOND], &type);
             CHECK_ARGS_RETURN_VOID(
                 context, (context->status == napi_ok) && (type == napi_object || type == napi_string),
-                "Second param type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "Second param type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             filter = argv[ARGV_SECOND];
             context->status = napi_typeof(env, argv[ARGV_THIRD], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_THIRD];
         }
     };
@@ -2438,7 +2438,7 @@ napi_value NapiAVSessionController::OffEvent(napi_env env, napi_callback_info in
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -2446,10 +2446,10 @@ napi_value NapiAVSessionController::OffEvent(napi_env env, napi_callback_info in
     napi_value callback = nullptr;
     auto input = [&eventName, env, &context, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE || argc == ARGC_TWO, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
         CHECK_STATUS_RETURN_VOID(context, "get event name failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_TWO) {
             callback = argv[ARGV_SECOND];
         }
@@ -2465,7 +2465,7 @@ napi_value NapiAVSessionController::OffEvent(napi_env env, napi_callback_info in
     auto it = EventHandlers_.find(eventName);
     if (it == EventHandlers_.end()) {
         SLOGE("event name invalid:%{public}s", eventName.c_str());
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -2473,12 +2473,12 @@ napi_value NapiAVSessionController::OffEvent(napi_env env, napi_callback_info in
     if (napiController == nullptr || napiController->callback_ == nullptr) {
         SLOGI("function %{public}s not register yet", eventName.c_str());
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (it->second.second(env, napiController, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
     SLOGD("check offEvent done");
     return NapiUtils::GetUndefinedValue(env);
@@ -2753,18 +2753,18 @@ napi_value NapiAVSessionController::OnMediaCenterControlTypeChanged(napi_env env
     if (context == nullptr) {
         SLOGE("OnMediaCenterControlTypeChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnMediaCenterControlTypeChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-            "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
 
@@ -2779,7 +2779,7 @@ napi_value NapiAVSessionController::OnMediaCenterControlTypeChanged(napi_env env
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -2790,7 +2790,7 @@ napi_value NapiAVSessionController::OnMediaCenterControlTypeChanged(napi_env env
     if (napiController->callback_->AddCallback(env,
         NapiAVControllerCallback::EVENT_MEDIA_CENTER_CONTROL_TYPE_CHANGED, callback) != napi_ok) {
         SLOGE("add event callback failed");
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -2801,19 +2801,19 @@ napi_value NapiAVSessionController::OffMediaCenterControlTypeChanged(napi_env en
     if (context == nullptr) {
         SLOGE("OffMediaCenterControlTypeChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffMediaCenterControlTypeChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -2829,19 +2829,19 @@ napi_value NapiAVSessionController::OffMediaCenterControlTypeChanged(napi_env en
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env,
         NapiAVControllerCallback::EVENT_MEDIA_CENTER_CONTROL_TYPE_CHANGED, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -2853,18 +2853,18 @@ napi_value NapiAVSessionController::OnSupportedPlaySpeedsChanged(napi_env env, n
     if (context == nullptr) {
         SLOGE("OnSupportedPlaySpeedsChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnSupportedPlaySpeedsChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-            "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
 
@@ -2879,7 +2879,7 @@ napi_value NapiAVSessionController::OnSupportedPlaySpeedsChanged(napi_env env, n
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -2890,7 +2890,7 @@ napi_value NapiAVSessionController::OnSupportedPlaySpeedsChanged(napi_env env, n
     if (napiController->callback_->AddCallback(env, NapiAVControllerCallback::EVENT_SUPPORTED_PLAY_SPEEDS_CHANGED,
         callback) != napi_ok) {
         SLOGE("add event callback failed");
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -2901,19 +2901,19 @@ napi_value NapiAVSessionController::OffSupportedPlaySpeedsChanged(napi_env env, 
     if (context == nullptr) {
         SLOGE("OffSupportedPlaySpeedsChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffSupportedPlaySpeedsChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -2929,19 +2929,19 @@ napi_value NapiAVSessionController::OffSupportedPlaySpeedsChanged(napi_env env, 
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env, NapiAVControllerCallback::EVENT_SUPPORTED_PLAY_SPEEDS_CHANGED,
         callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -2953,18 +2953,18 @@ napi_value NapiAVSessionController::OnSupportedLoopModesChanged(napi_env env, na
     if (context == nullptr) {
         SLOGE("OnSupportedLoopModesChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnSupportedLoopModesChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-            "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
 
@@ -2979,7 +2979,7 @@ napi_value NapiAVSessionController::OnSupportedLoopModesChanged(napi_env env, na
     if (napiController == nullptr || napiController->controller_ == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (DoRegisterCallback(env, napiController) != napi_ok) {
@@ -2990,7 +2990,7 @@ napi_value NapiAVSessionController::OnSupportedLoopModesChanged(napi_env env, na
     if (napiController->callback_->AddCallback(env, NapiAVControllerCallback::EVENT_SUPPORTED_LOOP_MODES_CHANGED,
         callback) != napi_ok) {
         SLOGE("add event callback failed");
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -3001,19 +3001,19 @@ napi_value NapiAVSessionController::OffSupportedLoopModesChanged(napi_env env, n
     if (context == nullptr) {
         SLOGE("OffSupportedLoopModesChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffSupportedLoopModesChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     napi_value callback = nullptr;
     auto input = [&context, env, &callback](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -3029,19 +3029,19 @@ napi_value NapiAVSessionController::OffSupportedLoopModesChanged(napi_env env, n
     if (napiController == nullptr) {
         SLOGI("controller is nullptr");
         NapiUtils::ThrowError(env, "controller is nullptr",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
     if (napiController->callback_ == nullptr) {
         SLOGI("function not register yet");
         NapiUtils::ThrowError(env, "callback not register yet",
-            NapiAVSessionManager::errcode_[ERR_CONTROLLER_NOT_EXIST]);
+            NapiAVSessionManager::GetErrCode(ERR_CONTROLLER_NOT_EXIST));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (napiController->callback_->RemoveCallback(env, NapiAVControllerCallback::EVENT_SUPPORTED_LOOP_MODES_CHANGED,
         callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
