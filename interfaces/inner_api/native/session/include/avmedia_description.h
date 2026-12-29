@@ -31,6 +31,8 @@
 namespace OHOS::AVSession {
 class AVMediaDescription : public Parcelable {
 public:
+    static constexpr int32_t MAX_ICON_SIZE = 10 * 1024 * 1024;
+
     enum {
         MEDIA_DESCRIPTION_KEY_MEDIA_ID = 0,
         MEDIA_DESCRIPTION_KEY_TITLE = 1,
