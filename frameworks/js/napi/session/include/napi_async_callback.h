@@ -74,6 +74,8 @@ private:
     sem_t semaphore_ = {};
 
     static constexpr size_t ARGC_MAX = 6;
+
+    static void ExecuteCallbackWithFunc(std::shared_ptr<uv_work_t> work);
 };
 } // namespace OHOS::AVSession
 #endif

@@ -42,6 +42,12 @@ MigrateAVSessionServer::MigrateAVSessionServer(int32_t migrateMode, std::string 
     deviceId_ = deviceId;
 }
 
+std::string MigrateAVSessionServer::GetDeviceId()
+{
+    std::lock_guard lockGuard(migrateDeviceIdLock_);
+    return deviceId_;
+}
+
 MigrateAVSessionServer::~MigrateAVSessionServer()
 {
     isSoftbusConnecting_.store(false);
@@ -235,6 +241,11 @@ void MigrateAVSessionServer::CreateController(const std::string &sessionId)
 {
     {
         std::lock_guard lockGuard(migrateControllerLock_);
+        CHECK_AND_RETURN_LOG(playerIdToControllerMap_.size() < static_cast<size_t>(SessionContainer::SESSION_NUM_MAX),
+            "controller count exceed max");
+    }
+    {
+        std::lock_guard lockGuard(migrateControllerLock_);
         auto it = playerIdToControllerCallbackMap_.find(sessionId);
         if (it != playerIdToControllerCallbackMap_.end()) {
             SLOGW("CreateControlller has registered");
@@ -415,6 +426,11 @@ void MigrateAVSessionServer::StartConfigHistorySession(const std::string &data)
         playerId = "ERROR_PLAYER_ID";
     }
 
+    if (servicePtr_ == nullptr) {
+        SLOGE("servicePtr_ is nullptr");
+        cJSON_Delete(jsonData);
+        return;
+    }
     int32_t ret = servicePtr_->StartAVPlayback(playerId, "", "");
     SLOGI("StartConfigHistorySession StartAVPlayback %{public}s, ret=%{public}d",
         SoftbusSessionUtils::AnonymizeDeviceId(playerId).c_str(), ret);
@@ -533,8 +549,8 @@ void MigrateAVSessionServer::OnSessionRelease(const AVSessionDescriptor &descrip
     releaseSessionId_ = sessionId;
     releaseSessionBundleName_ = descriptor.elementName_.GetBundleName();
     releaseSessionAbilityName_ = descriptor.elementName_.GetAbilityName();
-    SendRemoteHistorySessionList(deviceId_);
-    SendRemoteControllerList(deviceId_);
+    SendRemoteHistorySessionList(GetDeviceId());
+    SendRemoteControllerList(GetDeviceId());
     releaseSessionId_ = "";
     releaseSessionBundleName_ = "";
 }
@@ -850,7 +866,7 @@ void MigrateAVSessionServer::SendMetaDataForSession(const std::string &sessionId
         }
         std::string metaDataStr = ConvertMetadataInfoToStr(sessionId,
             SYNC_CONTROLLER_CALLBACK_ON_METADATA_CHANNGED, metaDataInfo);
-        SendByte(deviceId_, metaDataStr);
+        SendByte(GetDeviceId(), metaDataStr);
         if (mediaImage != nullptr) {
             mediaImage->Clear();
         }
@@ -1322,7 +1338,7 @@ void MigrateAVSessionServer::SendProtocolVersionToNext()
 
     MigratePostTask(
         [this, msg]() {
-            SendByteForNext(deviceId_, msg);
+            SendByteForNext(GetDeviceId(), msg);
         },
         "SYNC_PROTOCOL_VERSION");
     SLOGI("send protocol version to next device");
@@ -1333,7 +1349,7 @@ void MigrateAVSessionServer::SendCommandProc(const std::string &command, sptr<AV
     if (command == EVENT_COMMAND_UNLOCK_LYRIC || command == EVENT_COMMAND_SHOW_LYRIC ||
        command == EVENT_COMMAND_HIDE_LYRIC) {
     } else {
-        SLOGW("command is not support: %{public}s", command.c_str());
+        SLOGW("command is not support, length: %{public}zu", command.size());
     }
 }
 
@@ -1420,7 +1436,7 @@ void MigrateAVSessionServer::PlaybackCommandDataProc(int mediaCommand, const std
 
 void MigrateAVSessionServer::OnHistoricalRecordChange()
 {
-    SendRemoteHistorySessionList(deviceId_);
+    SendRemoteHistorySessionList(GetDeviceId());
 }
 
 void MigrateAVSessionServer::OnMetaDataChange(const std::string & playerId, const AVMetaData &data)
@@ -1483,7 +1499,7 @@ void MigrateAVSessionServer::OnPlaybackStateChanged(const std::string &playerId,
     SoftbusSessionUtils::TransferJsonToStr(value, msg);
     cJSON_Delete(value);
     std::string result = std::string(header) + msg;
-    SendByte(deviceId_, result);
+    SendByte(GetDeviceId(), result);
 }
 
 int32_t MigrateAVSessionServer::OnValidCommandChanged(const std::string &playerId,
@@ -1524,7 +1540,7 @@ int32_t MigrateAVSessionServer::OnValidCommandChanged(const std::string &playerI
     SoftbusSessionUtils::TransferJsonToStr(value, msg);
     cJSON_Delete(value);
     std::string result = std::string(header) + msg;
-    SendByte(deviceId_, result);
+    SendByte(GetDeviceId(), result);
     return AVSESSION_SUCCESS;
 }
 

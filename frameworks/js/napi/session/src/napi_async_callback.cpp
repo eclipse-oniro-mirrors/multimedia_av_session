@@ -152,7 +152,55 @@ void NapiAsyncCallback::CallWithFlag(napi_ref& method, std::shared_ptr<std::atom
     };
     if (napi_status::napi_ok != napi_send_event(env_, task, napi_eprio_immediate, "NapiAsyncCallback::CallWithFlag")) {
         SLOGE("CallWithFlag: napi_send_event fail");
+        delete static_cast<DataContextWithFlag*>(work->data);
+        work->data = nullptr;
     }
+}
+
+void NapiAsyncCallback::ExecuteCallbackWithFunc(std::shared_ptr<uv_work_t> work)
+{
+    AVSESSION_TRACE_SYNC_START("NapiAsyncCallback::AfterWorkCallbackWithFunc");
+    std::shared_ptr<DataContextWithFunc> context(static_cast<DataContextWithFunc*>(work->data),
+        [](DataContextWithFunc* ptr) {
+        delete ptr;
+        ptr = nullptr;
+    });
+
+    napi_handle_scope scope = nullptr;
+    CHECK_RETURN_VOID(context != nullptr, "context is nullptr");
+    napi_open_handle_scope(context->env, &scope);
+
+    int argc = 0;
+    napi_value argv[ARGC_MAX] = { nullptr };
+    if (context->getter) {
+        argc = ARGC_MAX;
+        context->getter(context->env, argc, argv);
+    }
+
+    if (!(*context->isValid)) {
+        SLOGE("AfterWorkCallbackWithFunc failed for context is invalid.");
+        napi_close_handle_scope(context->env, scope);
+        return;
+    }
+    napi_value global {};
+    napi_get_global(context->env, &global);
+    napi_value function {};
+    if (!context->checkCallbackValid()) {
+        SLOGE("Get func reference failed for func has been deleted.");
+        napi_close_handle_scope(context->env, scope);
+        return;
+    }
+    napi_get_reference_value(context->env, context->method, &function);
+    napi_value result;
+    if (!context->checkCallbackValid()) {
+        SLOGE("Call func failed for func has been deleted.");
+        napi_close_handle_scope(context->env, scope);
+        return;
+    }
+    if (napi_status::napi_ok != napi_call_function(context->env, global, function, argc, argv, &result)) {
+        SLOGE("call function failed");
+    }
+    napi_close_handle_scope(context->env, scope);
 }
 
 void NapiAsyncCallback::CallWithFunc(napi_ref& method, std::shared_ptr<std::atomic<bool>> isValid,
@@ -164,52 +212,11 @@ void NapiAsyncCallback::CallWithFunc(napi_ref& method, std::shared_ptr<std::atom
     CHECK_RETURN_VOID(work != nullptr, "no memory for uv_work_t");
 
     work->data = new DataContextWithFunc { env_, method, isValid, std::move(getter), checkCallbackValid };
-    auto task = [work] {
-        AVSESSION_TRACE_SYNC_START("NapiAsyncCallback::AfterWorkCallbackWithFunc");
-        std::shared_ptr<DataContextWithFunc> context(static_cast<DataContextWithFunc*>(work->data),
-            [](DataContextWithFunc* ptr) {
-            delete ptr;
-            ptr = nullptr;
-        });
-
-        napi_handle_scope scope = nullptr;
-        napi_open_handle_scope(context->env, &scope);
-
-        int argc = 0;
-        napi_value argv[ARGC_MAX] = { nullptr };
-        CHECK_RETURN_VOID(context != nullptr, "context is nullptr");
-        if (context->getter) {
-            argc = ARGC_MAX;
-            context->getter(context->env, argc, argv);
-        }
-
-        if (!(*context->isValid)) {
-            SLOGE("AfterWorkCallbackWithFunc failed for context is invalid.");
-            napi_close_handle_scope(context->env, scope);
-            return;
-        }
-        napi_value global {};
-        napi_get_global(context->env, &global);
-        napi_value function {};
-        if (!context->checkCallbackValid()) {
-            SLOGE("Get func reference failed for func has been deleted.");
-            napi_close_handle_scope(context->env, scope);
-            return;
-        }
-        napi_get_reference_value(context->env, context->method, &function);
-        napi_value result;
-        if (!context->checkCallbackValid()) {
-            SLOGE("Call func failed for func has been deleted.");
-            napi_close_handle_scope(context->env, scope);
-            return;
-        }
-        if (napi_status::napi_ok != napi_call_function(context->env, global, function, argc, argv, &result)) {
-            SLOGE("call function failed");
-        }
-        napi_close_handle_scope(context->env, scope);
-    };
+    auto task = [work] { ExecuteCallbackWithFunc(work); };
     if (napi_status::napi_ok != napi_send_event(env_, task, napi_eprio_immediate, callbackName.c_str())) {
-        SLOGE("CallWithFlag: napi_send_event fail");
+        SLOGE("CallWithFunc: napi_send_event fail");
+        delete static_cast<DataContextWithFunc*>(work->data);
+        work->data = nullptr;
     }
 }
 }

@@ -607,7 +607,8 @@ int32_t AVRouterImpl::GetRemoteNetWorkId(int64_t castHandle, std::string deviceI
 
     std::shared_ptr<AVCastProvider> provider = GetCastProvider(providerNumber);
     CHECK_AND_RETURN_RET_LOG(provider != nullptr, AVSESSION_ERROR, "provider is nullptr");
-    provider->GetRemoteNetWorkId(castId, deviceId, networkId);
+    bool ret = provider->GetRemoteNetWorkId(castId, deviceId, networkId);
+    CHECK_AND_RETURN_RET_LOG(ret, AVSESSION_ERROR, "GetRemoteNetWorkId fail");
     return AVSESSION_SUCCESS;
 }
 
@@ -619,7 +620,8 @@ int32_t AVRouterImpl::GetRemoteDrmCapabilities(int64_t castHandle, std::string d
 
     std::shared_ptr<AVCastProvider> provider = GetCastProvider(providerNumber);
     CHECK_AND_RETURN_RET_LOG(provider != nullptr, AVSESSION_ERROR, "provider is nullptr");
-    provider->GetRemoteDrmCapabilities(castId, deviceId, drmCapabilities);
+    bool ret = provider->GetRemoteDrmCapabilities(castId, deviceId, drmCapabilities);
+    CHECK_AND_RETURN_RET_LOG(ret, AVSESSION_ERROR, "GetRemoteDrmCapabilities fail");
     return AVSESSION_SUCCESS;
 }
 

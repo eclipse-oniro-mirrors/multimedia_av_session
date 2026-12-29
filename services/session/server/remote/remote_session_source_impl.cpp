@@ -17,6 +17,7 @@
 #include "json_utils.h"
 #include "avsession_trace.h"
 #include "avsession_sysevent.h"
+#include "softbus/softbus_session_utils.h"
 
 namespace OHOS::AVSession {
 RemoteSessionSourceImpl::RemoteSessionSourceImpl()
@@ -48,7 +49,7 @@ int32_t RemoteSessionSourceImpl::CastSessionToRemote(const sptr <AVSessionItem>&
     CHECK_AND_RETURN_RET_LOG(ret == AVSESSION_SUCCESS, ret, "syncer init failed");
     syncers_[sinkDevice] = syncer;
 #endif
-    SLOGI("sinkDevice is %{public}s", sinkDevice.c_str());
+    SLOGI("sinkDevice is %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(sinkDevice).c_str());
 
     RemoteSessionCapabilitySet::GetInstance().AddRemoteCapability(session->GetSessionId(), sinkDevice, sinkCapability);
 
@@ -95,18 +96,22 @@ int32_t RemoteSessionSourceImpl::CastSessionToRemote(const sptr <AVSessionItem>&
 int32_t RemoteSessionSourceImpl::HandleSourceSessionDataCategory(const SessionDataCategory category,
     const std::string& deviceId)
 {
+    auto iter = syncers_.find(deviceId);
+    CHECK_AND_RETURN_RET_LOG(iter != syncers_.end() && iter->second != nullptr, AVSESSION_ERROR,
+        "syncer not found for deviceId");
+    auto& syncer = iter->second;
     if (category == SESSION_DATA_CONTROL_COMMAND) {
         AVMetaData metaData;
         AVSESSION_TRACE_SYNC_START("RemoteSessionSourceImpl::SendControlCommand");
         AVControlCommand command;
-        CHECK_AND_RETURN_RET_LOG(syncers_[deviceId]->GetControlCommand(command) == AVSESSION_SUCCESS,
+        CHECK_AND_RETURN_RET_LOG(syncer->GetControlCommand(command) == AVSESSION_SUCCESS,
             AVSESSION_ERROR, "GetControlCommand failed");
         session_->ExecuteControllerCommand(command);
     } else if (category == SESSION_DATA_COMMON_COMMAND) {
         std::string commonCommand;
         AAFwk::WantParams commandArgs;
         AVSESSION_TRACE_SYNC_START("RemoteSessionSourceImpl::SendCommonCommand");
-        CHECK_AND_RETURN_RET_LOG(syncers_[deviceId]->GetCommonCommand(commonCommand, commandArgs) == AVSESSION_SUCCESS,
+        CHECK_AND_RETURN_RET_LOG(syncer->GetCommonCommand(commonCommand, commandArgs) == AVSESSION_SUCCESS,
             AVSESSION_ERROR, "GetCommonCommand failed");
         session_->ExecueCommonCommand(commonCommand, commandArgs);
     } else {
@@ -132,7 +137,8 @@ int32_t  RemoteSessionSourceImpl::CancelCastAudio(const std::string& sinkDevice)
         auto iter = syncers_.begin();
         while (iter != syncers_.end()) {
             if (iter->first == sinkDevice) {
-                SLOGI("cancel sinkDevice %{public}s cast audio", sinkDevice.c_str());
+                SLOGI("cancel sinkDevice %{public}s cast audio",
+                    SoftbusSessionUtils::AnonymizeDeviceId(sinkDevice).c_str());
                 syncerToDestroy = iter->second;
                 iter = syncers_.erase(iter);
             } else {
@@ -156,7 +162,7 @@ int32_t RemoteSessionSourceImpl::SetAVMetaData(const AVMetaData& metaData)
     CHECK_AND_RETURN_RET_LOG(!syncers_.empty() && session_ != nullptr, AVSESSION_ERROR, "syncers size is zero");
     for (auto iter = syncers_.rbegin(); iter != syncers_.rend(); iter++) {
         CHECK_AND_CONTINUE(iter->second != nullptr);
-        SLOGI("iter %{public}s", iter->first.c_str());
+        SLOGI("iter %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(iter->first).c_str());
         AVMetaData sinkMetaData;
         auto mask = GetSinkMetaMaskType(iter->first);
         if (!metaData.CopyToByMask(mask, sinkMetaData)) {
@@ -213,7 +219,8 @@ int32_t RemoteSessionSourceImpl::SetSessionEventRemote(const std::string& event,
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(!syncers_.empty() && session_ != nullptr, AVSESSION_ERROR, "syncers size is zero");
     for (auto iter = syncers_.rbegin(); iter != syncers_.rend(); iter++) {
-        SLOGI("iter %{public}s", iter->first.c_str());
+        CHECK_AND_CONTINUE(iter->second != nullptr);
+        SLOGI("iter %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(iter->first).c_str());
         std::string sinkEvent = event;
         AAFwk::WantParams sinkArgs = args;
 
@@ -239,7 +246,8 @@ int32_t RemoteSessionSourceImpl::SetAVQueueItems(const std::vector<AVQueueItem>&
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(!syncers_.empty() && session_ != nullptr, AVSESSION_ERROR, "syncers size is zero");
     for (auto iter = syncers_.rbegin(); iter != syncers_.rend(); iter++) {
-        SLOGI("iter %{public}s", iter->first.c_str());
+        CHECK_AND_CONTINUE(iter->second != nullptr);
+        SLOGI("iter %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(iter->first).c_str());
         std::vector<AVQueueItem> sinkItems = items;
 
         auto ret = iter->second->PutAVQueueItems(sinkItems);
@@ -264,7 +272,8 @@ int32_t RemoteSessionSourceImpl::SetAVQueueTitle(const std::string& title)
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(!syncers_.empty() && session_ != nullptr, AVSESSION_ERROR, "syncers size is zero");
     for (auto iter = syncers_.rbegin(); iter != syncers_.rend(); iter++) {
-        SLOGI("iter %{public}s", iter->first.c_str());
+        CHECK_AND_CONTINUE(iter->second != nullptr);
+        SLOGI("iter %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(iter->first).c_str());
         std::string sinkTitle = title;
 
         auto ret = iter->second->PutAVQueueTitle(sinkTitle);
@@ -289,7 +298,8 @@ int32_t RemoteSessionSourceImpl::SetExtrasRemote(const AAFwk::WantParams& extras
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(!syncers_.empty() && session_ != nullptr, AVSESSION_ERROR, "syncers size is zero");
     for (auto iter = syncers_.rbegin(); iter != syncers_.rend(); iter++) {
-        SLOGI("iter %{public}s", iter->first.c_str());
+        CHECK_AND_CONTINUE(iter->second != nullptr);
+        SLOGI("iter %{public}s", SoftbusSessionUtils::AnonymizeDeviceId(iter->first).c_str());
         AAFwk::WantParams sinkExtras = extras;
 
         auto ret = iter->second->PutExtras(sinkExtras);

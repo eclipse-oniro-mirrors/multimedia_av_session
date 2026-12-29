@@ -102,6 +102,7 @@ public:
     bool MigratePostTask(const AppExecFwk::EventHandler::Callback &callback, const std::string &name,
         int64_t delayTime = 0, bool removePrevious = true);
     void RefreshDeviceId(std::string deviceId);
+    std::string GetDeviceId();
 
     static cJSON* ConvertAudioDeviceDescriptorToJson(const AudioDeviceDescriptorWithSptr& device);
     static cJSON* ConvertAudioDeviceDescriptorsToJson(const AudioDeviceDescriptors& devices);
@@ -121,6 +122,8 @@ private:
 
     int32_t GetControllerById(const std::string &sessionId, sptr<AVControllerItem> &controller);
     int32_t GetAllControllers(std::vector<sptr<AVControllerItem>> &controller);
+
+    bool AddMetadataStringField(cJSON* json, const char* key, const std::string& value, const char* fieldName);
 
     std::string ConvertControllersToStr(std::vector<sptr<AVControllerItem>> avcontrollers);
 

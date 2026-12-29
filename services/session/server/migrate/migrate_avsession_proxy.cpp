@@ -71,7 +71,7 @@ MigrateAVSessionProxy::~MigrateAVSessionProxy()
         checkConnectWorker_.join();
     }
     SLOGI("MigrateAVSessionProxy destruct with disconnect process.");
-    OnDisconnectServer(deviceId_);
+    OnDisconnectServer(GetDeviceId());
 }
 
 void MigrateAVSessionProxy::SetUserId(int32_t userId)
@@ -349,7 +349,8 @@ void MigrateAVSessionProxy::AddMigrateSessionToStack(sptr<AVSessionItem>& sessio
     SLOGI("AddMigrateSessionToStack sessionId:%{public}s userId:%{public}d stackKey:%{public}s",
         AVSessionUtils::GetAnonySessionId(sessionId).c_str(), userId,
         AVSessionUtils::GetAnonySessionId(stackKey).c_str());
-    servicePtr_->GetUsersManager().AddSessionForCurrentUser(DEFAULT_NUM, stackKey, sessionItem, userId);
+    int32_t ret = servicePtr_->GetUsersManager().AddSessionForCurrentUser(DEFAULT_NUM, stackKey, sessionItem, userId);
+    CHECK_AND_RETURN_LOG(ret == AVSESSION_SUCCESS, "AddSessionForCurrentUser failed:%{public}d", ret);
     {
         std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
         std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
@@ -387,6 +388,7 @@ void MigrateAVSessionProxy::RemoveMigrateFromStack(const std::string& sessionId)
 void MigrateAVSessionProxy::NotifyFrontListChange(int32_t userId)
 {
     CHECK_AND_RETURN_LOG(servicePtr_ != nullptr, "NotifyFrontListChange servicePtr null");
+    std::lock_guard frontLockGuard(servicePtr_->sessionFrontLock_);
     std::shared_ptr<std::list<sptr<AVSessionItem>>> sessionListForFront =
         servicePtr_->GetUsersManager().GetCurSessionListForFront(userId);
     servicePtr_->NotifySessionChange(sessionListForFront, userId);
@@ -746,7 +748,12 @@ void MigrateAVSessionProxy::ProcessPlaybackState(cJSON* jsonValue)
 
     if (cJSON_HasObjectItem(jsonValue, PLAYBACK_STATE)) {
         int state = SoftbusSessionUtils::GetIntFromJson(jsonValue, PLAYBACK_STATE);
-        playbackState.SetState(state);
+        if (state >= 0 && state < static_cast<int>(AVPlaybackState::PLAYBACK_STATE_MAX)) {
+            playbackState.SetState(state);
+        } else {
+            SLOGE("ProcessPlaybackState invalid state:%{public}d, sessionId:%{public}s", state,
+                SoftbusSessionUtils::AnonymizeDeviceId(sessionItem->GetSessionId()).c_str());
+        }
     }
     if (cJSON_HasObjectItem(jsonValue, FAVOR_STATE)) {
         int isFavor = SoftbusSessionUtils::GetBoolFromJson(jsonValue, FAVOR_STATE);
@@ -820,7 +827,12 @@ void DevicesJsonArrayToVector(cJSON* jsonArray, AudioDeviceDescriptors& devices)
         SLOGE("get jsonArray invalid");
         return;
     }
+    int arraySize = cJSON_GetArraySize(jsonArray);
     devices.clear();
+    if (arraySize <= 0) {
+        SLOGE("jsonArray size %{public}d is invalid", arraySize);
+        return;
+    }
     cJSON* jsonObject = nullptr;
     cJSON_ArrayForEach(jsonObject, jsonArray) {
         CHECK_AND_CONTINUE(jsonObject != nullptr && !cJSON_IsInvalid(jsonObject));
@@ -1083,7 +1095,7 @@ void MigrateAVSessionProxy::SendMediaControlSyncTime(int32_t timeoutMs)
     }
 
     SoftbusSessionUtils::TransferJsonToStr(controlMsg, msg);
-    SendByteForNext(deviceId_, msg);
+    SendByteForNext(GetDeviceId(), msg);
     cJSON_Delete(controlMsg);
 }
 

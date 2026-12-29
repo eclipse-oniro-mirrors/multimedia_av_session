@@ -142,7 +142,11 @@ int32_t SoftbusSessionManagerDynamic::Bind(const std::string &peerNetworkId, con
                                     OptType::OPT_TYPE_GROUP_ID,
                                     (void*)MEDIA_SESSION_GROUP_ID,
                                     std::string(MEDIA_SESSION_GROUP_ID).size());
-    CHECK_AND_RETURN_RET_LOG(optRet == 0, AVSESSION_ERROR, "SetSocketOpt error");
+    if (optRet != 0) {
+        SLOGE("SetSocketOpt error");
+        ::Shutdown(socket);
+        return AVSESSION_ERROR;
+    }
     int32_t ret = ::Bind(socket, serverQos, qosCount, &iSessionListener);
     if (ret == 0) {
         SLOGI("service success ,socket[%{public}d]", socket);
@@ -150,7 +154,7 @@ int32_t SoftbusSessionManagerDynamic::Bind(const std::string &peerNetworkId, con
         return socket;
     } else {
         SLOGI("service failed ,ret[%{public}d]", ret);
-        //建立服务失败，错误码
+        ::Shutdown(socket);
         return AVSESSION_ERROR;
     }
 }

@@ -20,6 +20,7 @@
 #include "message_parcel.h"
 #include "parcel.h"
 #include "remote_session_syncer_impl.h"
+#include "avsession_utils.h"
 
 namespace OHOS::AVSession {
 RemoteSessionSyncerImpl::RemoteSessionSyncerImpl(const std::string& sourceSessionId, const std::string& sourceDevice,
@@ -89,7 +90,9 @@ int32_t RemoteSessionSyncerImpl::Init()
     }
     objectName_ = stream.str();
     SLOGI("sourceSessionId is %{public}s, sourceDevice is %{public}s, sinkDevice is %{public}s, object is %{public}s",
-          sourceSessionId_.c_str(), sourceDevice_.c_str(), sinkDevice_.c_str(), objectName_.c_str());
+          AVSessionUtils::GetAnonySessionId(sourceSessionId_).c_str(),
+          AVSessionUtils::GetAnonyNetworkId(sourceDevice_).c_str(),
+          AVSessionUtils::GetAnonyNetworkId(sinkDevice_).c_str(), objectName_.c_str());
     {
         std::lock_guard<std::mutex> lock(mutex_);
         object_ = objectStore_->CreateObject(objectName_);
@@ -456,11 +459,15 @@ int32_t RemoteSessionSyncerImpl::GetExtras(AAFwk::WantParams& extras)
     std::copy(dataVector.begin(), dataVector.end(), allocateData);
 
     Parcel parcelData;
-    CHECK_AND_RETURN_RET_LOG(parcelData.ParseFrom(reinterpret_cast<uintptr_t>(allocateData), dataVector.size()),
-        AVSESSION_ERROR, "parse parcel error");
+    if (!parcelData.ParseFrom(reinterpret_cast<uintptr_t>(allocateData), dataVector.size())) {
+        SLOGE("parse parcel error");
+        allocator.Dealloc(allocateData);
+        return AVSESSION_ERROR;
+    }
     AAFwk::WantParams *extrasData = parcelData.ReadParcelable<AAFwk::WantParams>();
     if (extrasData == nullptr) {
         SLOGE("GetSessionEvent: read parcelable sessionEvent failed");
+        allocator.Dealloc(allocateData);
         delete extrasData;
         extrasData = nullptr;
         return AVSESSION_ERROR;
@@ -469,6 +476,7 @@ int32_t RemoteSessionSyncerImpl::GetExtras(AAFwk::WantParams& extras)
 
     delete extrasData;
     extrasData = nullptr;
+    allocator.Dealloc(allocateData);
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -479,8 +487,9 @@ int32_t RemoteSessionSyncerImpl::RegisterDataNotifier(const ObjectDataNotifier& 
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(objectStore_ != nullptr && object_ != nullptr, AVSESSION_ERROR,
                              "objectStore_ or object_ is nullptr");
+    auto ret = objectStore_->Watch(object_, shared_from_this());
+    CHECK_AND_RETURN_RET_LOG(ret == ObjectStore::SUCCESS, AVSESSION_ERROR, "Watch object failed");
     objectDataNotifier_ = notifier;
-    objectStore_->Watch(object_, shared_from_this());
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -490,8 +499,9 @@ int32_t RemoteSessionSyncerImpl::RegisterDisconnectNotifier(const ObjectDisconne
 {
     std::lock_guard<std::mutex> lock(mutex_);
     CHECK_AND_RETURN_RET_LOG(objectStore_ != nullptr, AVSESSION_ERROR, "objectStore_ is nullptr");
+    auto ret = objectStore_->SetStatusNotifier(shared_from_this());
+    CHECK_AND_RETURN_RET_LOG(ret == ObjectStore::SUCCESS, AVSESSION_ERROR, "SetStatusNotifier failed");
     objectDisconnectNotifier_ = notifier;
-    objectStore_->SetStatusNotifier(shared_from_this());
     return AVSESSION_SUCCESS;
 }
 // LCOV_EXCL_STOP
@@ -504,7 +514,9 @@ void RemoteSessionSyncerImpl::Destroy()
     auto ret = objectStore_->UnWatch(object_);
     CHECK_AND_RETURN_LOG(ret == ObjectStore::SUCCESS, "UnWatch error");
     ret = objectStore_->DeleteObject(objectName_);
-    CHECK_AND_RETURN_LOG(ret == ObjectStore::SUCCESS, "DeleteObject error");
+    if (ret != ObjectStore::SUCCESS) {
+        SLOGE("DeleteObject error");
+    }
     object_ = nullptr;
     objectDataNotifier_ = nullptr;
     objectDisconnectNotifier_ = nullptr;

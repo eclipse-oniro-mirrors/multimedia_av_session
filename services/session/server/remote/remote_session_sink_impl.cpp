@@ -82,6 +82,7 @@ int32_t RemoteSessionSinkImpl::CastSessionFromRemote(const sptr <AVSessionItem>&
 // LCOV_EXCL_START
 int32_t RemoteSessionSinkImpl::HandleSessionDataCategory(const SessionDataCategory category)
 {
+    CHECK_AND_RETURN_RET_LOG(syncer_ != nullptr, AVSESSION_ERROR, "syncer_ is nullptr");
     if (category == SESSION_DATA_META) {
         AVMetaData metaData;
         AVSESSION_TRACE_SYNC_START("RemoteSessionSinkImpl::GetAVMetaData");

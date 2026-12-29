@@ -23,7 +23,6 @@
 #include <cerrno>
 #include <unistd.h>
 #include "cJSON.h"
-#include "migrate_avsession_constant.h"
 #include "securec.h"
 
 namespace OHOS::AVSession {
@@ -66,6 +65,7 @@ public:
         }
         if (cJSON_IsInvalid(jsonValue) || cJSON_IsNull(jsonValue)) {
             cJSON_Delete(jsonValue);
+            jsonValue = nullptr;
             return false;
         }
         return true;
@@ -254,7 +254,7 @@ public:
     static std::string AnonymizeMacAddressInSoftBusMsg(const std::string& input)
     {
         std::string output = input;
-        std::string macKey = "\"" + std::string(AUDIO_MAC_ADDRESS) + "\":\"";
+        std::string macKey = "\"" + std::string(audioMacAddress) + "\":\"";
         std::string endKey = "\"";
         size_t startPos = 0;
 
@@ -305,6 +305,7 @@ public:
 private:
     static constexpr const char *DEVICE_ANONYMIZE_ID = "******";
     static constexpr const int DEVICE_ANONYMIZE_LENGTH = 6;
+    static constexpr const char *audioMacAddress = "AudioMacAddress";
 
     static constexpr const int addressStrLen = 17;
     static constexpr const int startPos = 6;

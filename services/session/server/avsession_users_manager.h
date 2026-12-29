@@ -113,8 +113,6 @@ public:
 
     void CleanupZoneToUseridMap(int32_t userId);
 
-    void CleanupZoneMapping(int32_t zoneId);
-
     void UpdateSessionStackForAudioZone(int32_t userId);
 
     void HandleScreenMove(int32_t uid, int32_t srcUserId, int32_t dstUserId);
@@ -141,8 +139,6 @@ private:
     
     void AddSessionToVector(const sptr<AVSessionItem>& session,
         std::vector<std::pair<sptr<AVSessionItem>, int64_t>>& sessionWithTime);
-    
-    bool IsCastSessionValid(const sptr<AVSessionItem>& session, int32_t zoneId);
 
     void AddControllerToVector(const sptr<AVControllerItem>& controller,
         std::vector<std::pair<AVSessionDescriptor, int64_t>>& sessionWithTime);
