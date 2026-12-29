@@ -2889,6 +2889,16 @@ napi_value NapiAVSession::Occupy(napi_env env, napi_callback_info info)
             ErrCodeToMessage(ERR_SESSION_NOT_EXIST, "Occupy", context->errMessage);
             return;
         }
+        auto *napiSession = reinterpret_cast<NapiAVSession*>(context->native);
+        std::shared_ptr<NapiAVSessionCallback> callbackHolder;
+        GetCallbackHolder(napiSession, callbackHolder);
+        if (callbackHolder == nullptr ||
+            callbackHolder->IsCallbacksEmpty(NapiAVSessionCallback::EVENT_OCCUPIED_LOST)) {
+            context->status = napi_generic_failure;
+            context->errCode = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+            context->errMessage = "Occupy failed : onOccupiedLost callback not registered";
+            return;
+        }
         int32_t ret = context->sessionHolder_->Occupy(context->moduleName_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;

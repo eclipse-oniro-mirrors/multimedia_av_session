@@ -1517,7 +1517,7 @@ HWTEST(OHAVSessionTest, OH_AVSession_AcquireSession_001, TestSize.Level0)
 
 /**
  * @tc.name: OH_AVSession_Occupy_001
- * @tc.desc: Occupy from the class of ohavsession
+ * @tc.desc: Occupy without registered onOccupiedLost callback, expect AV_SESSION_ERR_INVALID_PARAMETER.
  * @tc.type: FUNC
  * @tc.require: none
  */
@@ -1528,7 +1528,7 @@ HWTEST(OHAVSessionTest, OH_AVSession_Occupy_001, TestSize.Level0)
         "com.xxx.hmxx", "ndkxx", &avsession);
     EXPECT_EQ(ret, AV_SESSION_ERR_SUCCESS);
     ret = OH_AVSession_Occupy(avsession, "testModule");
-    EXPECT_EQ(ret, AV_SESSION_ERR_SUCCESS);
+    EXPECT_EQ(ret, AV_SESSION_ERR_INVALID_PARAMETER);
     ret = OH_AVSession_Destroy(avsession);
     EXPECT_EQ(ret, AV_SESSION_ERR_SUCCESS);
 }

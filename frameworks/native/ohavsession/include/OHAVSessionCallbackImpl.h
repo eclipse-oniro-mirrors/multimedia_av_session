@@ -103,6 +103,7 @@ public:
         OH_AVSessionCallback_SessionOccupiedLost callback);
     AVSession_ErrCode UnregisterOccupiedLost(OH_AVSession* session,
         OH_AVSessionCallback_SessionOccupiedLost callback);
+    bool IsOccupiedLostCallbacksEmpty();
 
 private:
     std::mutex lock_;

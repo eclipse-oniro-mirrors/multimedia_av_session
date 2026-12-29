@@ -457,6 +457,13 @@ AVSession_ErrCode OHAVSession::Occupy(const std::string& moduleName)
     if (IsAVSessionNull()) {
         return AV_SESSION_ERR_SERVICE_EXCEPTION;
     }
+    {
+        std::lock_guard<std::mutex> lockGuard(lock_);
+        if (ohAVSessionCallbackImpl_ == nullptr ||
+            ohAVSessionCallbackImpl_->IsOccupiedLostCallbacksEmpty()) {
+            return AV_SESSION_ERR_INVALID_PARAMETER;
+        }
+    }
     int32_t ret = avSession_->Occupy(moduleName);
     return GetEncodeErrcode(ret);
 }
