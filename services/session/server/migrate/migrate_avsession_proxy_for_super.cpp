@@ -479,7 +479,7 @@ int32_t MigrateAVSessionProxy::ProcessBundleIconForSuper(cJSON* jsonValue)
     if (bundleIconPixelMap == nullptr) {
         std::string bundleName = sessionItem->GetBundleName();
         std::string iconStr;
-        if (BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, "", iconStr) && !iconStr.empty()) {
+        if (BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, "", iconStr) && !iconStr.empty()) {
             std::vector<uint8_t> imgVec(iconStr.begin(), iconStr.end());
             CompressFromJPEG(imgVec, bundleIconPixelMap);
         }

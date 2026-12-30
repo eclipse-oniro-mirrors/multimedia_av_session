@@ -703,7 +703,8 @@ int32_t AVSessionServiceStub::HandleCastAudio(MessageParcel& data, MessageParcel
             CHECK_AND_RETURN_RET_LOG(reply.WriteInt32(ERR_UNMARSHALLING), ERR_NONE, "write int32 failed");
             return ERR_NONE;
         }
-        SLOGI("networkId_: %{public}.6s, role %{public}d", (*audioDeviceDescriptor).networkId_.c_str(),
+        SLOGI("networkId_: %{public}s, role %{public}d",
+              AVSessionUtils::GetAnonyNetworkId((*audioDeviceDescriptor).networkId_).c_str(),
               static_cast<int32_t>((*audioDeviceDescriptor).deviceRole_));
         sinkAudioDescriptors.push_back(*audioDeviceDescriptor);
     }
@@ -745,7 +746,8 @@ int32_t AVSessionServiceStub::HandleCastAudioForAll(MessageParcel& data, Message
             reply.WriteInt32(ERR_UNMARSHALLING);
             return ERR_NONE;
         }
-        SLOGI("networkId_: %{public}.6s, role %{public}d", (*audioDeviceDescriptor).networkId_.c_str(),
+        SLOGI("networkId_: %{public}s, role %{public}d",
+              AVSessionUtils::GetAnonyNetworkId((*audioDeviceDescriptor).networkId_).c_str(),
               static_cast<int32_t>((*audioDeviceDescriptor).deviceRole_));
         sinkAudioDescriptors.push_back(*audioDeviceDescriptor);
     }
@@ -949,7 +951,7 @@ int32_t AVSessionServiceStub::HandleSetDiscoverable(MessageParcel& data, Message
 int32_t AVSessionServiceStub::CheckBeforeHandleStartCast(MessageParcel& data, OutputDeviceInfo& outputDeviceInfo)
 {
     DeviceInfo deviceInfo;
-    deviceInfo.ReadFromParcel(data);
+    CHECK_AND_RETURN_RET_LOG(deviceInfo.ReadFromParcel(data), false, "DeviceInfo ReadFromParcel failed");
     outputDeviceInfo.deviceInfos_.emplace_back(deviceInfo);
     return true;
 }

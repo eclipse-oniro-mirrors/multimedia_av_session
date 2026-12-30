@@ -76,7 +76,7 @@ void CollaborationManagerFuzzer::CollaborationManagerFuzzTest(uint8_t* data, siz
     if ((data == nullptr) || (size > MAX_CODE_LEN) || (size < MIN_SIZE_NUM)) {
         return;
     }
-    CollaborationManagerURLCasting::GetInstance().RegisterLifecycleCallback();
+    CollaborationManagerURLCasting::GetInstance()->RegisterLifecycleCallback();
     std::shared_ptr<PluginLib> pluginLib = std::make_shared<PluginLib>("/system/lib64/libcfwk_allconnect_client.z.so");
     CHECK_AND_RETURN_LOG((pluginLib != nullptr), "dlopen lib err");
     CollaborationManager collaborationManager;

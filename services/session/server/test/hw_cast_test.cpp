@@ -1018,7 +1018,7 @@ static HWTEST(HwCastTest, HwCastProviderStartDiscovery001, TestSize.Level0)
     hwCastProvider->Init();
     int castCapability = 0;
     std::vector<std::string> drmSchemes;
-    EXPECT_EQ(hwCastProvider->StartDiscovery(castCapability, drmSchemes), true);
+    EXPECT_EQ(hwCastProvider->StartDiscovery(castCapability, drmSchemes), false);
     SLOGI("HwCastProviderStartDiscovery001 end!");
 }
 

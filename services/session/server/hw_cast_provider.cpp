@@ -95,7 +95,7 @@ bool HwCastProvider::StartDiscovery(int castCapability, std::vector<std::string>
     } else {
         AVSessionRadar::GetInstance().StartCastDiscoveryEnd(info);
     }
-    return ret;
+    return ret == 0;
 }
 
 void HwCastProvider::StopDiscovery()

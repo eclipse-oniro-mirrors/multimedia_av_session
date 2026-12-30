@@ -40,15 +40,15 @@ BundleStatusAdapter::~BundleStatusAdapter()
     SLOGI("destroy");
 }
 
-BundleStatusAdapter& BundleStatusAdapter::GetInstance()
+std::shared_ptr<BundleStatusAdapter> BundleStatusAdapter::GetInstance()
 {
     std::lock_guard lockGuard(instanceLock_);
     if (instance_ != nullptr) {
-        return *instance_;
+        return instance_;
     }
     SLOGI("GetInstance in");
     instance_ = std::make_shared<BundleStatusAdapter>();
-    return *instance_;
+    return instance_;
 }
 
 void BundleStatusAdapter::ReleaseInstance()
@@ -131,8 +131,15 @@ bool BundleStatusAdapter::SubscribeBundleStatusEvent(const std::string bundleNam
         CHECK_AND_RETURN_RET_LOG(bundleStatusListener == bundleStatusListeners_.end(), false,
             "bundle status has already register");
     }
-    auto bundleStatusCallback = [this](std::string bundleName, int32_t userId) {
-        NotifyBundleRemoved(bundleName, userId);
+    auto instance = GetInstance();
+    CHECK_AND_RETURN_RET_LOG(instance != nullptr, false, "BundleStatusAdapter instance is nullptr");
+    std::weak_ptr<BundleStatusAdapter> weakPtr = instance;
+    auto bundleStatusCallback = [weakPtr](std::string bundleName, int32_t userId) {
+        auto sharedPtr = weakPtr.lock();
+        if (sharedPtr == nullptr) {
+            return;
+        }
+        sharedPtr->NotifyBundleRemoved(bundleName, userId);
     };
     sptr<BundleStatusCallbackImpl> bundleStatusCallbackImpl =
             new(std::nothrow) BundleStatusCallbackImpl(bundleStatusCallback, userId);
@@ -179,12 +186,16 @@ bool BundleStatusAdapter::IsAudioPlayback(const std::string& bundleName, const s
 
 void BundleStatusAdapter::NotifyBundleRemoved(const std::string bundleName, const int32_t userId)
 {
-    std::lock_guard LockGuard(listenerLock_);
-    auto bundleStatusListener = bundleStatusListeners_.find(std::make_pair(bundleName, userId));
-    if (bundleStatusListener == bundleStatusListeners_.end()) {
-        return;
+    std::function<void(const std::string, const int32_t)> callback;
+    {
+        std::lock_guard LockGuard(listenerLock_);
+        auto bundleStatusListener = bundleStatusListeners_.find(std::make_pair(bundleName, userId));
+        if (bundleStatusListener == bundleStatusListeners_.end()) {
+            return;
+        }
+        callback = bundleStatusListener->second;
     }
-    bundleStatusListener->second(bundleName, userId);
+    callback(bundleName, userId);
     // BMS will keep callbackImpl for the bundleName & userId until avsession do ClearBundleStatusCallback
     SLOGI("notify bundle status callback without erase, bundleName=%{public}s, userId=%{public}d",
         bundleName.c_str(), userId);
@@ -393,7 +404,9 @@ void BundleStatusCallbackImpl::OnBundleStateChanged(const uint8_t installType, c
     const std::string &resultMsg, const std::string &bundleName)
 {
     if (installType == static_cast<uint8_t>(AppExecFwk::InstallType::UNINSTALL_CALLBACK)) {
-        callback_(bundleName, userId_);
+        if (callback_) {
+            callback_(bundleName, userId_);
+        }
     }
 }
 }

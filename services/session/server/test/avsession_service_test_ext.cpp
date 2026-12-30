@@ -761,7 +761,7 @@ static HWTEST_F(AVSessionServiceTestExt, HandleSystemKeyColdStart003, TestSize.L
 
 /**
  * @tc.name: OnClientDied001
- * @tc.desc: Verfying OnClientDied when BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid) == ""
+ * @tc.desc: Verfying OnClientDied when BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid) == ""
  * @tc.type: FUNC
  * @tc.require: #I5Y4MZ
  */

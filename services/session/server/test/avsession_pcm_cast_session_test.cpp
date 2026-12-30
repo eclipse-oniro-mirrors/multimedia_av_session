@@ -508,7 +508,7 @@ static HWTEST_F(PcmCastSessionTest, PcmCastSessionStartCast005, TestSize.Level0)
     std::pair<std::string, std::string> serviceNameStatePair;
     SessionToken sessionToken;
     sessionToken.sessionId = "otherSessionId";
-    CollaborationManagerHiPlay::GetInstance().applyResultFlag_ = true;
+    CollaborationManagerHiPlay::GetInstance()->applyResultFlag_ = true;
     OHOS::AAFwk::WantParams commandArgs;
     int32_t ret = pcmCastSession->StartCast(outputDeviceInfo, serviceNameStatePair, sessionToken, commandArgs);
     EXPECT_NE(ret, AVSESSION_SUCCESS);

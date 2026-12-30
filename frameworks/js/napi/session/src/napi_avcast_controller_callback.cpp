@@ -36,10 +36,17 @@ NapiAVCastControllerCallback::~NapiAVCastControllerCallback()
         SLOGI("destroy with isValid_ set false");
         *isValid_ = false;
     }
-    if (dataSrcRef_ != nullptr) {
-        napi_ref ref = dataSrcRef_;
-        dataSrcRef_ = nullptr;
-        napi_delete_reference(env_, ref);
+    {
+        std::lock_guard<std::mutex> dataSrcLock(dataSrcLock_);
+        if (threadSafeReadDataSrcFunc_ != nullptr) {
+            napi_release_threadsafe_function(threadSafeReadDataSrcFunc_, napi_tsfn_abort);
+            threadSafeReadDataSrcFunc_ = nullptr;
+        }
+        if (env_ != nullptr && dataSrcRef_ != nullptr) {
+            napi_ref ref = dataSrcRef_;
+            dataSrcRef_ = nullptr;
+            napi_delete_reference(env_, ref);
+        }
     }
     SLOGI("destroy");
 }
@@ -52,21 +59,26 @@ void NapiAVCastControllerCallback::HandleEvent(int32_t event, std::string callBa
         return;
     }
     for (auto ref = callbacks_[event].begin(); ref != callbacks_[event].end(); ++ref) {
-        asyncCallback_->Call(*ref, callBackName, CheckCallbackValid(event, ref));
+        asyncCallback_->CallWithFunc(*ref, isValid_, CheckCallbackValid(event, ref), callBackName);
     }
 }
 
 std::function<bool()> NapiAVCastControllerCallback::CheckCallbackValid(int32_t event,
     const std::list<napi_ref>::iterator& ref)
 {
-    return [this, event, ref]() {
-        std::lock_guard<std::mutex> lockGuard(lock_);
-        if (callbacks_[event].empty()) {
+    std::weak_ptr<NapiAVCastControllerCallback> weakPtr = weak_from_this();
+    return [weakPtr, event, ref]() {
+        auto sharedPtr = weakPtr.lock();
+        if (sharedPtr == nullptr) {
+            return false;
+        }
+        std::lock_guard<std::mutex> lockGuard(sharedPtr->lock_);
+        if (sharedPtr->callbacks_[event].empty()) {
             SLOGE("checkCallbackValid with empty list for event %{public}d", event);
             return false;
         }
         bool hasFunc = false;
-        for (auto it = callbacks_[event].begin(); it != callbacks_[event].end(); ++it) {
+        for (auto it = sharedPtr->callbacks_[event].begin(); it != sharedPtr->callbacks_[event].end(); ++it) {
             hasFunc = (ref == it ? true : hasFunc);
         }
         SLOGD("checkCallbackValid return hasFunc %{public}d, %{public}d", hasFunc, event);
@@ -349,7 +361,12 @@ int32_t NapiAVCastControllerCallback::onDataSrcRead(const std::shared_ptr<AVShar
                                                     uint32_t length, int64_t pos, int32_t& result)
 {
     SLOGI("napi onDataSrcRead length %{public}d", length);
-    return readDataSrc(env_, mem, length, pos, result);
+    napi_env env;
+    {
+        std::lock_guard<std::mutex> dataSrcLock(dataSrcLock_);
+        env = env_;
+    }
+    return readDataSrc(env, mem, length, pos, result);
 }
 
 napi_status NapiAVCastControllerCallback::saveDataSrc(napi_env env, napi_value avQueueItem)
@@ -363,23 +380,28 @@ napi_status NapiAVCastControllerCallback::saveDataSrc(napi_env env, napi_value a
         return status;
     }
 
-    napi_env preEnv = env_;
-    env_ = env;
-    if (dataSrcRef_ != nullptr) {
-        napi_ref ref = dataSrcRef_;
-        dataSrcRef_ = nullptr;
-        napi_delete_reference(preEnv, ref);
-    }
-    status = napi_create_reference(env, callback, 1, &dataSrcRef_);
-    CHECK_RETURN(status == napi_ok, "napi_create_reference failed", status);
+    {
+        std::lock_guard<std::mutex> dataSrcLock(dataSrcLock_);
+        napi_env preEnv = env_;
+        env_ = env;
+        if (dataSrcRef_ != nullptr) {
+            napi_ref ref = dataSrcRef_;
+            dataSrcRef_ = nullptr;
+            if (preEnv != nullptr) {
+                napi_delete_reference(preEnv, ref);
+            }
+        }
+        status = napi_create_reference(env, callback, 1, &dataSrcRef_);
+        CHECK_RETURN(status == napi_ok, "napi_create_reference failed", status);
 
-    if (threadSafeReadDataSrcFunc_ == nullptr) {
-        napi_value resourceName = nullptr;
-        napi_create_string_utf8(env, "ThreadSafeFunction in NapiAVCastControllerCallback",
-            NAPI_AUTO_LENGTH, &resourceName);
-        status = napi_create_threadsafe_function(env, nullptr, nullptr, resourceName, 0, 1, nullptr, nullptr,
-            nullptr, threadSafeReadDataSrcCb, &threadSafeReadDataSrcFunc_);
-        CHECK_RETURN(status == napi_ok, "napi_create_threadsafe_function failed", status);
+        if (threadSafeReadDataSrcFunc_ == nullptr) {
+            napi_value resourceName = nullptr;
+            napi_create_string_utf8(env, "ThreadSafeFunction in NapiAVCastControllerCallback",
+                NAPI_AUTO_LENGTH, &resourceName);
+            status = napi_create_threadsafe_function(env, nullptr, nullptr, resourceName, 0, 1, nullptr, nullptr,
+                nullptr, threadSafeReadDataSrcCb, &threadSafeReadDataSrcFunc_);
+            CHECK_RETURN(status == napi_ok, "napi_create_threadsafe_function failed", status);
+        }
     }
     return napi_ok;
 }
@@ -415,6 +437,8 @@ void NapiAVCastControllerCallback::threadSafeReadDataSrcCb(napi_env env, napi_va
     status = napi_call_function(env, global, callback, NapiUtils::ARGC_THREE, argv, &result);
     if (status != napi_ok) {
         SLOGE("call function failed status=%{public}d.", status);
+        appData->dataSrcSyncCond.notify_one();
+        return;
     }
     int32_t resultValue = 0;
     napi_get_value_int32(env, result, &resultValue);
@@ -427,7 +451,18 @@ void NapiAVCastControllerCallback::threadSafeReadDataSrcCb(napi_env env, napi_va
 int32_t NapiAVCastControllerCallback::readDataSrc(napi_env env, const std::shared_ptr<AVSharedMemoryBase>& mem,
     uint32_t length, int64_t pos, int32_t& result)
 {
-    if (dataSrcRef_ == nullptr) {
+    if (env == nullptr) {
+        SLOGE("env is nullptr");
+        return 0;
+    }
+    napi_ref dataSrcRef = nullptr;
+    napi_threadsafe_function tsfn = nullptr;
+    {
+        std::lock_guard<std::mutex> dataSrcLock(dataSrcLock_);
+        dataSrcRef = dataSrcRef_;
+        tsfn = threadSafeReadDataSrcFunc_;
+    }
+    if (dataSrcRef == nullptr) {
         SLOGE("dataSrcRef_ nullptr");
         return 0;
     }
@@ -437,8 +472,8 @@ int32_t NapiAVCastControllerCallback::readDataSrc(napi_env env, const std::share
     }
     auto resultPtr = std::make_shared<std::atomic<int32_t>>(0);
     DataContextForThreadSafe* data =
-        new DataContextForThreadSafe { dataSrcRef_, mem, length, pos, resultPtr, dataSrcSyncCond_ };
-    napi_status status = napi_call_threadsafe_function(threadSafeReadDataSrcFunc_, data, napi_tsfn_blocking);
+        new DataContextForThreadSafe { dataSrcRef, mem, length, pos, resultPtr, dataSrcSyncCond_ };
+    napi_status status = napi_call_threadsafe_function(tsfn, data, napi_tsfn_blocking);
     if (status != napi_ok) {
         SLOGE("readDataSrc function call failed %{public}d", status);
         delete data;
@@ -496,7 +531,9 @@ napi_status NapiAVCastControllerCallback::RemoveCallback(napi_env env, int32_t e
         SLOGI("SubEvent op=off_all kit = AVSessionKit event = %{public}d", event);
         for (auto callbackRef = callbacks_[event].begin(); callbackRef != callbacks_[event].end(); ++callbackRef) {
             napi_status ret = napi_delete_reference(env, *callbackRef);
-            CHECK_AND_RETURN_RET_LOG(ret == napi_ok, ret, "delete callback reference failed");
+            if (ret != napi_ok) {
+                SLOGE("delete callback reference failed");
+            }
             *callbackRef = nullptr;
         }
         callbacks_[event].clear();

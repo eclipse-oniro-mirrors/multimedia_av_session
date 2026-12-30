@@ -230,6 +230,7 @@ napi_value NapiAVCastPickerHelper::SelectAVPicker(napi_env env, napi_callback_in
     
     auto executor = [context]() {
         auto* napiAVCastPickerHelper = reinterpret_cast<NapiAVCastPickerHelper*>(context->native);
+        CHECK_AND_RETURN_LOG(napiAVCastPickerHelper != nullptr, "napiAVCastPickerHelper is nullptr");
         int32_t pickerId = napiAVCastPickerHelper->CreatePickerInternal(context->napiAVCastPickerOptions);
         if (pickerId < 0) {
             SLOGE("SelectAVPicker failed pickerId=%{public}d", pickerId);
@@ -692,6 +693,7 @@ napi_status NapiAVCastPickerHelper::AddCallback(napi_env env, int32_t event, nap
         asyncCallback_ = std::make_shared<NapiAsyncCallback>(env);
         if (asyncCallback_ == nullptr) {
             SLOGE("no memory");
+            napi_delete_reference(env, ref);
             return napi_generic_failure;
         }
     }
@@ -766,7 +768,11 @@ void ModalUICallback::OnError(int32_t code, const std::string& name, const std::
     SLOGI("ModalUICallback OnError enter. errorCode=%{public}d, name=%{public}s, message=%{public}s",
         code, name.c_str(), message.c_str());
     if (!pickerCallBack_.ready) {
-        this->uiContent_->CloseModalUIExtension(this->sessionId_);
+        if (uiContent_ != nullptr) {
+            this->uiContent_->CloseModalUIExtension(this->sessionId_);
+        } else {
+            SLOGE("uiContent_ is nullptr, cannot close modal UI extension");
+        }
         pickerCallBack_.ready = true;
     }
 }

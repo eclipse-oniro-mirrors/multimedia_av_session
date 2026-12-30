@@ -923,7 +923,7 @@ void AVSessionService::SetIsSupportMirrorToStream(bool isSupportMirrorToStream)
 void AVSessionService::ReportStartCastBegin(std::string func, const OutputDeviceInfo& outputDeviceInfo, int32_t uid)
 {
     AVSessionRadarInfo info(func);
-    info.bundleName_ = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    info.bundleName_ = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     AVSessionRadar::GetInstance().StartCastBegin(outputDeviceInfo, info);
 }
 
@@ -931,7 +931,7 @@ void AVSessionService::ReportStartCastEnd(std::string func, const OutputDeviceIn
     int32_t uid, int ret)
 {
     AVSessionRadarInfo info(func);
-    info.bundleName_ = BundleStatusAdapter::GetInstance().GetBundleNameFromUid(uid);
+    info.bundleName_ = BundleStatusAdapter::GetInstance()->GetBundleNameFromUid(uid);
     if (ret == AVSESSION_SUCCESS) {
         AVSessionRadar::GetInstance().StartCastEnd(outputDeviceInfo, info);
     } else {

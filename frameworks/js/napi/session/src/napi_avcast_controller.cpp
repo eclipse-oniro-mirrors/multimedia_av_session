@@ -50,7 +50,6 @@ std::map<std::string, std::pair<NapiAVCastController::OnEventHandlerType,
     { "mediaItemChange", { OnMediaItemChange, OffMediaItemChange } },
     { "playNext", { OnPlayNext, OffPlayNext } },
     { "playPrevious", { OnPlayPrevious, OffPlayPrevious } },
-    { "requestPlay", { OnRequestPlay, OffRequestPlay } },
     { "seekDone", { OnSeekDone, OffSeekDone } },
     { "validCommandChange", { OnValidCommandChange, OffValidCommandChange } },
     { "videoSizeChange", { OnVideoSizeChange, OffVideoSizeChange } }, // timeUpdate -> videoSizeChange
@@ -298,6 +297,7 @@ napi_value NapiAVCastController::Start(napi_env env, napi_callback_info info)
 
 int32_t NapiAVCastController::DownloadCastImg(std::shared_ptr<AVMediaDescription> description, const std::string& uri)
 {
+    CHECK_AND_RETURN_RET_LOG(description != nullptr, AVSESSION_ERROR, "description is null");
     SLOGI("DownloadCastImg with title %{public}s", AVSessionUtils::GetAnonyTitle(description->GetTitle()).c_str());
 
     std::shared_ptr<Media::PixelMap> pixelMap = nullptr;
@@ -546,7 +546,7 @@ napi_value NapiAVCastController::GetDuration(napi_env env, napi_callback_info in
     };
 
     auto complete = [env, context](napi_value& output) {
-        context->duration = NapiUtils::SetValue(env, context->duration, output);
+        context->status = NapiUtils::SetValue(env, context->duration, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
             NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
     };
@@ -1119,20 +1119,14 @@ napi_value NapiAVCastController::OffEvent(napi_env env, napi_callback_info info)
 {
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
-        SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        SLOGE("OffEvent failed : no memory");
+        NapiUtils::ThrowError(env, "OffEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
         return NapiUtils::GetUndefinedValue(env);
     }
 
     std::string eventName;
     napi_value callback = nullptr;
     auto input = [&eventName, env, &context, &callback](size_t argc, napi_value* argv) {
-        uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
-        bool isSystemApp = Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(fullTokenId);
-        if (!isSystemApp) {
-            SLOGI("check is not system app but do nothing");
-        }
-
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE || argc == ARGC_TWO, "invalid argument number",
             NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);

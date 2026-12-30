@@ -70,7 +70,7 @@ void PcmCastSession::OnCastStateChange(int32_t castState, DeviceInfo deviceInfo,
     ReportSessionCast(castState, reasonCode);
 
     std::weak_ptr<PcmCastSession> weakPtr = shared_from_this();
-    CollaborationManagerHiPlay::GetInstance().SendCollaborationOnStop([weakPtr](void) {
+    CollaborationManagerHiPlay::GetInstance()->SendCollaborationOnStop([weakPtr](void) {
         auto sharedPtr = weakPtr.lock();
         CHECK_AND_RETURN_LOG(sharedPtr != nullptr, "PcmCastSession is null in SendCollaborationOnStop");
         sharedPtr->StopCast();
@@ -158,7 +158,7 @@ void PcmCastSession::HandleDeviceDisconnect()
     if (multiDeviceState_ == MultiDeviceState::CASTING_SWITCH_DEVICE) {
         multiDeviceState_ = MultiDeviceState::DEFAULT;
         CHECK_AND_RETURN(newOutputDeviceInfo_.deviceInfos_.size() > 0);
-        if ((CollaborationManagerHiPlay::GetInstance().CastAddToCollaboration(
+        if ((CollaborationManagerHiPlay::GetInstance()->CastAddToCollaboration(
             newOutputDeviceInfo_.deviceInfos_[0]) != AVSESSION_SUCCESS) ||
             SubStartCast(newOutputDeviceInfo_, newServiceNameStatePair_, newSessionToken_) != AVSESSION_SUCCESS) {
             OnCastStateChange(static_cast<int32_t>(CastEngine::DeviceState::DISCONNECTED),
@@ -243,7 +243,7 @@ void PcmCastSession::DealCollaborationPublishState(int32_t castState, DeviceInfo
     SLOGI("enter DealCollaborationPublishState");
 
     if (castState == static_cast<int32_t>(CastEngine::DeviceState::AUTHING)) {
-        CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_CONNECTING);
     }
     if (castState == static_cast<int32_t>(CastEngine::DeviceState::STREAM) || // 6 is connected status (stream)
@@ -255,7 +255,7 @@ void PcmCastSession::DealCollaborationPublishState(int32_t castState, DeviceInfo
                 AVSessionUtils::GetAnonyNetworkId(deviceInfo.deviceId_).c_str());
             collaborationNeedNetworkId_ = deviceInfo.deviceId_;
         }
-        CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_CONNECTED, extraInfo_);
     }
     if (castState == static_cast<int32_t>(CastEngine::DeviceState::DISCONNECTED)) { // 5 is disconnected status
@@ -264,9 +264,9 @@ void PcmCastSession::DealCollaborationPublishState(int32_t castState, DeviceInfo
                 AVSessionUtils::GetAnonyNetworkId(deviceInfo.deviceId_).c_str());
             collaborationNeedNetworkId_ = deviceInfo.deviceId_;
         }
-        CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+        CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
-        CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
     }
 }
@@ -371,7 +371,7 @@ int32_t PcmCastSession::StartCast(const OutputDeviceInfo& outputDeviceInfo,
     }
     castScence_ = isPcmScreen ? SCREEN_CAST : SPEAKER_CAST;
 
-    int sourceAllConnectResult = CollaborationManagerHiPlay::GetInstance().CastAddToCollaboration(
+    int sourceAllConnectResult = CollaborationManagerHiPlay::GetInstance()->CastAddToCollaboration(
         enrichedInfo.deviceInfos_[0]);
     if (sourceAllConnectResult != AVSESSION_SUCCESS) {
         AVSessionUtils::PublishCommonEvent(MEDIA_CAST_ERROR);
@@ -640,10 +640,10 @@ void PcmCastSession::CastStateCommandParams(const AAFwk::WantParams& commandArgs
 void PcmCastSession::DestroyTask()
 {
     SLOGI("PcmCastSession DestroyTask process");
-    CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedDeviceId_.c_str(),
+    CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedDeviceId_.c_str(),
         ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
     if (!collaborationNeedNetworkId_.empty()) {
-        CollaborationManagerHiPlay::GetInstance().PublishServiceState(collaborationNeedNetworkId_.c_str(),
+        CollaborationManagerHiPlay::GetInstance()->PublishServiceState(collaborationNeedNetworkId_.c_str(),
             ServiceCollaborationManagerBussinessStatus::SCM_IDLE);
     }
     AVRouter::GetInstance().UnRegisterCallback(castHandle_, shared_from_this(), "pcmCastSession");

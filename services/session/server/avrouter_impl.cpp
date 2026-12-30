@@ -830,7 +830,7 @@ void AVRouterImpl::NotifyCastSessionCreated()
         deviceInfo.supportedProtocols_ = sourceProtocols_;
         SLOGI("sourceProtocols_ is %{public}d", sourceProtocols_);
         castSide_ = CAST_SIDE::CAST_SINK;  // prohibit cast preempt mirror toast disconnect
-        sinkAllConnectResult_ = CollaborationManagerURLCasting::GetInstance().CastAddToCollaboration(deviceInfo);
+        sinkAllConnectResult_ = CollaborationManagerURLCasting::GetInstance()->CastAddToCollaboration(deviceInfo);
     }
 
     castSide_ = CAST_SIDE::CAST_SINK;

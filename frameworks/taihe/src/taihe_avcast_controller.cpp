@@ -269,7 +269,8 @@ array<double> AVCastControllerImpl::GetSupportedPlaySpeedsSync()
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
         return undefinedArray;
     }
-    std::vector<double> result(playSpeeds.size());
+    std::vector<double> result;
+    result.reserve(playSpeeds.size());
     for (float speed : playSpeeds) {
         result.emplace_back(static_cast<double>(speed));
     }
@@ -412,7 +413,7 @@ static std::function<void()> PrepareAsyncExecutor(std::shared_ptr<OHOS::AVSessio
             } else {
                 description->SetIconUri("URI_CACHE");
                 item.SetDescription(description);
-                auto ret = castController->Prepare(item);
+                ret = castController->Prepare(item);
                 SLOGI("do prepare set second with ret %{public}d", ret);
             }
         }
@@ -428,6 +429,13 @@ void AVCastControllerImpl::PrepareSync(AVQueueItem const& item)
     }
     OHOS::AVSession::AVQueueItem avQueueItem;
     int32_t ret = TaiheQueueItem::GetAVQueueItem(item, avQueueItem);
+    if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
+        std::string errMessage;
+        ErrCodeToMessage(ret, errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        return;
+    }
+    ret = castController_->Prepare(avQueueItem);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, errMessage);
@@ -518,6 +526,7 @@ void AVCastControllerImpl::UpdateSync(AVQueueItem const& item)
         TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
         return;
     }
+    std::lock_guard<std::mutex> lock(updateMutex_);
     if (IsAVQueueItemEqual(lastUpdateItem_, avQueueItem)) {
         SLOGI("UpdateSync media info identical to last update");
         return;

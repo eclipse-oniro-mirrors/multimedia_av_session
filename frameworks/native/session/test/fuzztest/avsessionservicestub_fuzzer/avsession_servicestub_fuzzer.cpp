@@ -100,7 +100,7 @@ void AvSessionServiceFuzzer::FuzzOnRemoteRequest()
         SLOGI("OnRemoteRequest ERR_NONE");
     }
     if (CollaborationManagerHiPlay::instance_ != nullptr) {
-        CollaborationManagerHiPlay::GetInstance().ReleaseInstance();
+        CollaborationManagerHiPlay::GetInstance()->ReleaseInstance();
     }
 }
 

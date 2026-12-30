@@ -23,10 +23,13 @@ namespace OHOS::AVSession {
 class CollaborationManagerHiPlay : public CollaborationManager {
 public:
     CollaborationManagerHiPlay();
-    static CollaborationManagerHiPlay& GetInstance();
+    static std::shared_ptr<CollaborationManagerHiPlay> GetInstance();
     static void ReleaseInstance();
     int32_t PublishServiceState(const char* peerNetworkId,
         ServiceCollaborationManagerBussinessStatus state, std::string extraInfo = "");
+    __attribute__((no_sanitize("cfi"))) static int32_t OnStop(const char* peerNetworkId);
+    __attribute__((no_sanitize("cfi"))) static int32_t ApplyResult(int32_t errorcode,
+        int32_t result, const char* reason);
 
 private:
     static std::shared_ptr<CollaborationManagerHiPlay> instance_;

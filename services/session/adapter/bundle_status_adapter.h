@@ -26,7 +26,7 @@
 namespace OHOS::AVSession {
 class BundleStatusAdapter {
 public:
-    static BundleStatusAdapter& GetInstance();
+    static std::shared_ptr<BundleStatusAdapter> GetInstance();
 
     static void ReleaseInstance();
 

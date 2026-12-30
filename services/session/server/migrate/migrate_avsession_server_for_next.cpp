@@ -438,7 +438,7 @@ void MigrateAVSessionServer::DoBundleInfoSyncToRemote(sptr<AVControllerItem> con
     std::string abilityName = elementName.GetAbilityName();
     CHECK_AND_RETURN_LOG(CheckPostBundleInfo(bundleName, abilityName), "bundleInfo no change");
     std::string iconStr;
-    if (!BundleStatusAdapter::GetInstance().GetBundleIcon(bundleName, abilityName, iconStr)) {
+    if (!BundleStatusAdapter::GetInstance()->GetBundleIcon(bundleName, abilityName, iconStr)) {
         SLOGE("DoBundleInfoSyncToRemote get bundle icon fail for bundleName:%{public}s", bundleName.c_str());
     }
 

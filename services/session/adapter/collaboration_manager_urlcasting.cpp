@@ -19,14 +19,14 @@ namespace OHOS::AVSession {
 std::shared_ptr<CollaborationManagerURLCasting> CollaborationManagerURLCasting::instance_;
 std::recursive_mutex CollaborationManagerURLCasting::instanceLock_;
 
-__attribute__((no_sanitize("cfi")))static int32_t OnStopUrlCasting(const char* peerNetworkId)
+__attribute__((no_sanitize("cfi"))) int32_t CollaborationManagerURLCasting::OnStop(const char* peerNetworkId)
 {
     SLOGE("enter OnStopUrlCasting");
+    auto instance = CollaborationManagerURLCasting::GetInstance();
     std::function<void(void)> callback;
     {
-        std::lock_guard<std::mutex> lockGuard(
-            CollaborationManagerURLCasting::GetInstance().collaborationCallbackMutex_);
-        callback = CollaborationManagerURLCasting::GetInstance().sendCollaborationOnStop_;
+        std::lock_guard<std::mutex> lockGuard(instance->collaborationCallbackMutex_);
+        callback = instance->sendCollaborationOnStop_;
     }
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
         AVSESSION_ERROR, "sendCollaborationOnStop_ function ptr is nullptr");
@@ -34,18 +34,18 @@ __attribute__((no_sanitize("cfi")))static int32_t OnStopUrlCasting(const char* p
     return AVSESSION_SUCCESS;
 }
 
-__attribute__((no_sanitize("cfi")))static int32_t ApplyResultUrlCasting(int32_t errorcode,
+__attribute__((no_sanitize("cfi"))) int32_t CollaborationManagerURLCasting::ApplyResult(int32_t errorcode,
     int32_t result, const char* reason)
 {
     SLOGI("enter ApplyResultUrlCasting");
     if (result == ServiceCollaborationManagerResultCode::REJECT) {
         SLOGE("return connect reject");
     }
+    auto instance = CollaborationManagerURLCasting::GetInstance();
     std::function<void(const int32_t code)> callback;
     {
-        std::lock_guard<std::mutex> lockGuard(
-            CollaborationManagerURLCasting::GetInstance().collaborationCallbackMutex_);
-        callback = CollaborationManagerURLCasting::GetInstance().sendCollaborationApplyResult_;
+        std::lock_guard<std::mutex> lockGuard(instance->collaborationCallbackMutex_);
+        callback = instance->sendCollaborationApplyResult_;
     }
     CHECK_AND_RETURN_RET_LOG(callback != nullptr,
         AVSESSION_ERROR, "sendCollaborationApplyResult_ function ptr is nullptr");
@@ -54,19 +54,19 @@ __attribute__((no_sanitize("cfi")))static int32_t ApplyResultUrlCasting(int32_t 
 }
 
 static ServiceCollaborationManager_Callback serviceCollaborationUrlCastingCallback {
-    .OnStop = OnStopUrlCasting,
-    .ApplyResult = ApplyResultUrlCasting
+    .OnStop = &CollaborationManagerURLCasting::OnStop,
+    .ApplyResult = &CollaborationManagerURLCasting::ApplyResult
 };
 
-CollaborationManagerURLCasting& CollaborationManagerURLCasting::GetInstance()
+std::shared_ptr<CollaborationManagerURLCasting> CollaborationManagerURLCasting::GetInstance()
 {
     std::lock_guard lockGuard(instanceLock_);
     if (instance_ != nullptr) {
-        return *instance_;
+        return instance_;
     }
     SLOGI("CollaborationManagerURLCasting GetInstance in");
     instance_ = std::make_shared<CollaborationManagerURLCasting>();
-    return *instance_;
+    return instance_;
 }
 
 void CollaborationManagerURLCasting::ReleaseInstance()

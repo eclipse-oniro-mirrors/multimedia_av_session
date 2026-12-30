@@ -65,6 +65,9 @@ void HwCastStreamPlayer::Release()
 
 int32_t HwCastStreamPlayer::CheckCastTime(int32_t castTime)
 {
+    if (castTime <= 0) {
+        return 0;
+    }
     if (castTime < castMinTime) {
         return castMinTime * castTime;
     } else {
@@ -267,6 +270,8 @@ int32_t HwCastStreamPlayer::UpdateMediaInfo(const AVQueueItem& avQueueItem)
 bool HwCastStreamPlayer::RepeatPrepare(std::shared_ptr<AVMediaDescription>& mediaDescription)
 {
     bool hasIcon = false;
+    std::function<void(bool, bool)> callback;
+    bool isPlaying = false;
     {
         std::lock_guard lockGuard(curItemLock_);
         if (mediaDescription != nullptr &&  currentAVQueueItem_.GetDescription() != nullptr &&
@@ -278,9 +283,11 @@ bool HwCastStreamPlayer::RepeatPrepare(std::shared_ptr<AVMediaDescription>& medi
     }
     {
         std::lock_guard<std::recursive_mutex> lockGuard(sessionCallbackLock_);
-        if (hasIcon && sessionCallbackForCastNtf_ && isPlayingState_) {
-            sessionCallbackForCastNtf_(true, true);
-        }
+        callback = sessionCallbackForCastNtf_;
+        isPlaying = isPlayingState_.load();
+    }
+    if (hasIcon && callback && isPlaying) {
+        callback(true, true);
     }
     return hasIcon;
 }
@@ -775,7 +782,7 @@ void HwCastStreamPlayer::SetSessionCallbackForCastCap(const std::function<void(b
 
 void HwCastStreamPlayer::CheckIfCancelCastCapsule()
 {
-    isPlayingState_ = false;
+    isPlayingState_.store(false);
     AVSessionEventHandler::GetInstance().AVSessionRemoveTask("CancelCastCapsule");
     std::weak_ptr<HwCastStreamPlayer> weakSelf = shared_from_this();
     AVSessionEventHandler::GetInstance().AVSessionPostTask(
@@ -783,9 +790,9 @@ void HwCastStreamPlayer::CheckIfCancelCastCapsule()
             auto shardPtr = weakSelf.lock();
             CHECK_AND_RETURN_LOG(shardPtr != nullptr, "CheckIfCancelCastCapsule player is null");
             std::lock_guard<std::recursive_mutex> lockGuard(shardPtr->sessionCallbackLock_);
-            CHECK_AND_RETURN_LOG(shardPtr->sessionCallbackForCastNtf_ && !shardPtr->isPlayingState_,
+            CHECK_AND_RETURN_LOG(shardPtr->sessionCallbackForCastNtf_ && !shardPtr->isPlayingState_.load(),
                 "CheckIfCancelCastCapsule return");
-            SLOGI("MediaCapsule delCastCapsule isPlayingState_ %{public}d", shardPtr->isPlayingState_);
+            SLOGI("MediaCapsule delCastCapsule isPlayingState_ %{public}d", shardPtr->isPlayingState_.load());
             shardPtr->sessionCallbackForCastNtf_(false, false);
         }, "CancelCastCapsule", cancelTimeout);
 }
@@ -802,11 +809,15 @@ void HwCastStreamPlayer::OnStateChanged(const CastEngine::PlayerStates playbackS
     }
     if (avCastPlaybackState.GetState() == AVPlaybackState::PLAYBACK_STATE_PLAY) {
         // play state try notify cast notification
-        isPlayingState_ = true;
-        std::lock_guard<std::recursive_mutex> lockGuard(sessionCallbackLock_);
-        if (sessionCallbackForCastNtf_) {
+        isPlayingState_.store(true);
+        std::function<void(bool, bool)> callback;
+        {
+            std::lock_guard<std::recursive_mutex> lockGuard(sessionCallbackLock_);
+            callback = sessionCallbackForCastNtf_;
+        }
+        if (callback) {
             SLOGI("MediaCapsule addCastCapsule");
-            sessionCallbackForCastNtf_(true, false);
+            callback(true, false);
         }
     } else {
         CheckIfCancelCastCapsule();
@@ -969,9 +980,15 @@ void HwCastStreamPlayer::OnMediaInfoChanged(const CastEngine::MediaInfo& mediaIn
         return;
     }
     if (needNotifyIconChange) {
-        std::lock_guard<std::recursive_mutex> lockGuard(sessionCallbackLock_);
-        if (sessionCallbackForCastNtf_ && isPlayingState_) {
-            sessionCallbackForCastNtf_(true, true);
+        std::function<void(bool, bool)> callback;
+        bool isPlaying = false;
+        {
+            std::lock_guard<std::recursive_mutex> lockGuard(sessionCallbackLock_);
+            callback = sessionCallbackForCastNtf_;
+            isPlaying = isPlayingState_.load();
+        }
+        if (callback && isPlaying) {
+            callback(true, true);
         }
     }
     {

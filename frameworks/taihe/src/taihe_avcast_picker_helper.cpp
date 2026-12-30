@@ -204,6 +204,7 @@ void AVCastPickerHelperInnerImpl::CloseSync(optional_view<int32_t> pickerId)
 OHOS::Ace::ModalUIExtensionCallbacks AVCastPickerHelperInnerImpl::CreateExtensionCallback(
     const std::shared_ptr<ModalUICallback>& callback, AVCastPickerHelperInnerImpl* taihePicker)
 {
+    CHECK_AND_RETURN_RET_LOG(taihePicker != nullptr, {}, "taihePicker is nullptr");
     auto isValid = taihePicker->isValid_;
     return {
         .onRelease = ([callback, taihePicker, isValid](auto arg) {
@@ -464,9 +465,13 @@ void AVCastPickerHelperInnerImpl::HandleEvent(int32_t event, TaiheFuncExecute ex
     SLOGI("handle event for %{public}d", event);
     CHECK_RETURN_VOID(asyncCallback_ != nullptr, "asyncCallback_ is nullptr");
 
+    auto isValid = isValid_;
     for (auto callbackEntry = callbacks_[event].begin(); callbackEntry != callbacks_[event].end(); ++callbackEntry) {
         asyncCallback_->CallWithFunc(*callbackEntry, isValid_,
-            [this, callbackEntry, event]() {
+            [this, isValid, callbackEntry, event]() {
+                if (!isValid || !isValid->load()) {
+                    return false;
+                }
                 std::lock_guard<std::mutex> lockGuard(lock_);
                 if (callbacks_[event].empty()) {
                     SLOGE("checkCallbackValid with empty list for event %{public}d", event);
