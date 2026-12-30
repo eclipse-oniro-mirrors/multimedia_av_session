@@ -19,6 +19,7 @@
 #include <string>
 
 namespace OHOS::AVSession {
+constexpr uint32_t ON_LISTEN_SYNC_IPC_TIMEOUT_SECONDS = 5;
 class SessionXCollie {
 public:
     explicit SessionXCollie(const std::string& tag, uint32_t timeoutSeconds = 30,

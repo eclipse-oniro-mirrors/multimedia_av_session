@@ -14,6 +14,7 @@
  */
 
 #include <cstdio>
+#include <memory>
 
 #include "av_router.h"
 #include "avsession_log.h"
@@ -53,10 +54,16 @@ int32_t AVSessionServiceStub::OnRemoteRequest(uint32_t code, MessageParcel& data
         SLOGI("forbid rpc remote request");
         return AVSESSION_ERROR;
     }
+    std::unique_ptr<SessionXCollie> xcollie;
     if (code >= static_cast<uint32_t>(AvsessionSeviceInterfaceCode::SERVICE_CMD_CREATE_SESSION) &&
         code < static_cast<uint32_t>(AvsessionSeviceInterfaceCode::SERVICE_CMD_MAX) &&
         code != static_cast<uint32_t>(AvsessionSeviceInterfaceCode::SERVICE_CMD_START_CAST)) {
-        SessionXCollie sessionXCollie(mapCodeToFuncNameXCollie[code]);
+        if (code == static_cast<uint32_t>(AvsessionSeviceInterfaceCode::SERVICE_CMD_REGISTER_SESSION_LISTENER)) {
+            xcollie = std::make_unique<SessionXCollie>(mapCodeToFuncNameXCollie[code],
+                ON_LISTEN_SYNC_IPC_TIMEOUT_SECONDS);
+        } else {
+            xcollie = std::make_unique<SessionXCollie>(mapCodeToFuncNameXCollie[code]);
+        }
     }
     if (!CheckInterfaceToken(data)) {
         return AVSESSION_ERROR;

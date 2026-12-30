@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <memory>
+
 #include "avsession_controller_stub.h"
 #include "avsession_errors.h"
 #include "avsession_log.h"
@@ -39,9 +41,15 @@ int32_t AVSessionControllerStub::OnRemoteRequest(uint32_t code, MessageParcel& d
     MessageOption &option)
 {
     CHECK_AND_RETURN_RET_LOG(IPCSkeleton::IsLocalCalling(), AVSESSION_ERROR, "forbid rpc remote request");
+    std::unique_ptr<SessionXCollie> xcollie;
     if (code >= static_cast<uint32_t>(IAVSessionController::CONTROLLER_CMD_REGISTER_CALLBACK)
         && code < static_cast<uint32_t>(IAVSessionController::CONTROLLER_CMD_MAX)) {
-        SessionXCollie sessionXCollie(mapCodeToFuncNameXCollie[code]);
+        if (code == static_cast<uint32_t>(IAVSessionController::CONTROLLER_CMD_REGISTER_CALLBACK)) {
+            xcollie = std::make_unique<SessionXCollie>(mapCodeToFuncNameXCollie[code],
+                ON_LISTEN_SYNC_IPC_TIMEOUT_SECONDS);
+        } else {
+            xcollie = std::make_unique<SessionXCollie>(mapCodeToFuncNameXCollie[code]);
+        }
     }
     if (!CheckInterfaceToken(data)) {
         return AVSESSION_ERROR;
