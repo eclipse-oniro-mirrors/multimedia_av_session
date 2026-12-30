@@ -52,14 +52,14 @@ int32_t AVCastPickerHelperInnerImpl::NewInstance(uintptr_t context, AVCastPicker
     ani_env *env = taihe::get_env();
     ani_object aniContext = reinterpret_cast<ani_object>(context);
     if (env == nullptr || aniContext == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "get stageContext failed");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
     OHOS::Ace::UIContent* uiContent = nullptr;
     auto stageContext = OHOS::AbilityRuntime::GetStageModeContext(env, aniContext);
     if (stageContext == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "get stageContext failed");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
@@ -75,7 +75,7 @@ int32_t AVCastPickerHelperInnerImpl::NewInstance(uintptr_t context, AVCastPicker
     }
     if (!uiContent) {
         SLOGE("AVCastPickerHelperInnerImpl NewInstance failed : picker ui content is nullptr");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "picker ui content is nullptr");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
@@ -145,7 +145,7 @@ int32_t AVCastPickerHelperInnerImpl::CreatePickerInternal(const TaiheAVCastPicke
     PickerCallBack pickerCallBack;
     auto callback = std::make_shared<ModalUICallback>(uiContent_, pickerCallBack);
     if (callback == nullptr || uiContent_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "native picker ui content is nullptr");
         return -1;
     }
@@ -163,7 +163,7 @@ void AVCastPickerHelperInnerImpl::SelectSync(optional_view<AVCastPickerOptions> 
     if (options.has_value()) {
         int32_t ret = GetTaiheAVCastPickerOptions(options.value(), taiheAVCastPickerOptions);
         if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
                 "SelectSync get options failed");
             return;
         }
@@ -179,7 +179,7 @@ int32_t AVCastPickerHelperInnerImpl::SelectForIdSync(optional_view<AVCastPickerO
     if (options.has_value()) {
         int32_t ret = GetTaiheAVCastPickerOptions(options.value(), taiheAVCastPickerOptions);
         if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
                 "SelectForIdSync get options failed");
             return -1;
         }
@@ -194,7 +194,7 @@ void AVCastPickerHelperInnerImpl::CloseSync(optional_view<int32_t> pickerId)
     if (pickerId.has_value()) {
         int32_t ret = SendCloseData(pickerId.value());
         if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], "close failed");
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), "close failed");
         }
     } else {
         SendCloseDataToAll();
@@ -318,7 +318,7 @@ void AVCastPickerHelperInnerImpl::ResetCommunicationDeviceSync()
     AVCastPickerHelperInnerImpl *taiheAVCastPickerHelper = this;
     audioRendererFilter = new (std::nothrow) OHOS::AudioStandard::AudioRendererFilter();
     if (audioRendererFilter == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_NO_MEMORY],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_NO_MEMORY),
             "init AudioRendererFilter failed");
         return;
     }
@@ -350,7 +350,7 @@ void AVCastPickerHelperInnerImpl::OnPickerStateChangeForId(
     std::shared_ptr<uintptr_t> cacheCallback = TaiheUtils::TypeCallback(callback);
     int32_t ret = AddCallback(EVENT_PICKER_STATE_CHANGE_FOR_ID, cacheCallback);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "add event callback failed");
     }
 }
@@ -364,7 +364,7 @@ void AVCastPickerHelperInnerImpl::OffPickerStateChangeForId(
     }
     int32_t ret = RemoveCallback(EVENT_PICKER_STATE_CHANGE_FOR_ID, cacheCallback);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "remove event callback failed");
     }
 }
@@ -373,18 +373,18 @@ int32_t AVCastPickerHelperInnerImpl::OnEvent(const std::string& event, std::shar
     AVCastPickerHelperInnerImpl *taihePicker)
 {
     CHECK_AND_RETURN_RET_LOG(taihePicker != nullptr,
-        TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM], "input param is nullptr");
+        TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM), "input param is nullptr");
     std::string eventName = event;
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "event name invalid");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
     auto* taiheAVCastPickerHelper = reinterpret_cast<AVCastPickerHelperInnerImpl*>(taihePicker);
     if (it->second.first(taiheAVCastPickerHelper, callback) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "add event callback failed");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
@@ -398,20 +398,20 @@ int32_t AVCastPickerHelperInnerImpl::OffEvent(const std::string& event, std::sha
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "event name invalid");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
     auto* taiheAVCastPickerHelper = reinterpret_cast<AVCastPickerHelperInnerImpl*>(taihePicker);
     if (taiheAVCastPickerHelper == nullptr) {
         SLOGE("OffEvent failed : taiheAVCastPickerHelper is nullptr");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "OffEvent failed : taiheAVCastPickerHelper is nullptr");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
     if (taiheAVCastPickerHelper != nullptr &&
         it->second.second(taiheAVCastPickerHelper, callback) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "remove event callback failed");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }

@@ -46,15 +46,15 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
     napi_value argv[ARGC_MAX] = {nullptr};
     status = napi_get_cb_info(env, info, &argc, argv, &self, nullptr);
     CHECK_STATUS_RETURN_VOID(this, "Service exception: napi_get_cb_info failed",
-        NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     CHECK_ARGS_RETURN_VOID(this, argc <= ARGC_MAX, "Parameter error: too many arguments",
-        NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     CHECK_ARGS_RETURN_VOID(this, self != nullptr, "Parameter error: no JavaScript this argument",
-        NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     napi_create_reference(env, self, 1, &selfRef);
     status = napi_unwrap(env, self, &native);
     CHECK_STATUS_RETURN_VOID(this, "Service exception: self unwrap failed",
-        NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
 
     if (!sync && (argc > 0)) {
         // get the last arguments :: <callback>
@@ -64,7 +64,7 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
         if ((tyst == napi_ok) && (type == napi_function)) {
             status = napi_create_reference(env, argv[index], 1, &callbackRef);
             CHECK_STATUS_RETURN_VOID(this, "Service exception: ref callback failed",
-                NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+                NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
             argc = index;
             SLOGD("async callback, no promise");
         } else {
@@ -76,7 +76,7 @@ void ContextBase::GetCbInfo(napi_env envi, napi_callback_info info, NapiCbInfoPa
         parser(argc, argv);
     } else {
         CHECK_ARGS_RETURN_VOID(this, argc == 0, "Parameter error: required no arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     }
 }
 
@@ -91,7 +91,7 @@ napi_value NapiAsyncWork::Enqueue(napi_env env, std::shared_ptr<ContextBase> ctx
     if (ctxt->callbackRef == nullptr) {
         if (napi_create_promise(ctxt->env, &ctxt->deferred, &promise) != napi_ok) {
             NapiUtils::ThrowError(env, "napi_create_promise failed",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             return NapiUtils::GetUndefinedValue(env);
         }
         SLOGD("create deferred promise");
@@ -106,7 +106,7 @@ napi_value NapiAsyncWork::Enqueue(napi_env env, std::shared_ptr<ContextBase> ctx
     if (workStatus != napi_ok) {
         SLOGE("napi_create_async_work failed %{public}d", static_cast<int>(workStatus));
         NapiUtils::ThrowError(env, "napi_create_async_work failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
     napi_queue_async_work_with_qos(ctxt->env, ctxt->work, napi_qos_user_initiated);

@@ -73,13 +73,13 @@ void TaiheUtils::ThrowError(int32_t errCode, const std::string &errMsg)
 
 void TaiheUtils::ThrowAddCallbackError()
 {
-    TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+    TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
         "add event callback failed");
 }
 
 void TaiheUtils::ThrowRemoveCallbackError()
 {
-    TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+    TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
         "remove event callback failed");
 }
 

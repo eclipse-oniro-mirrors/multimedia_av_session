@@ -279,7 +279,7 @@ void ProcessErrMsg(int32_t ret)
     } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
         errMessage = "SetAVMetaData failed : native no permission";
     }
-    TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+    TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
 }
 
 int32_t DoDownload(OHOS::AVSession::AVMetaData &meta, const std::string &uri)
@@ -306,7 +306,7 @@ static bool DoMetaDataSetTaihe(std::shared_ptr<OHOS::AVSession::AVSession> &sess
         static_cast<int>(!uri.empty()), static_cast<int>(data.GetMediaImage() != nullptr),
         static_cast<int>(sessionPtr != nullptr));
     if (sessionPtr == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetAVMetaData failed : session is nullptr");
         return false;
     }
@@ -338,7 +338,7 @@ void AVSessionImpl::SetAVMetadataSync(AVMetadata const &data)
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVMetadataSync");
     OHOS::AVSession::AVMetaData metaData;
     if (TaiheMetaData::GetAVMetaData(data, metaData) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetAVMetadataSync invalid av meta data");
         return;
     }
@@ -375,13 +375,13 @@ void AVSessionImpl::SetCallMetadataSync(CallMetadata const& data)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetCallMetadataSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetCallMetadataSync session failed : session is nullptr");
         return;
     }
     OHOS::AVSession::AVCallMetaData metaData;
     if (TaiheUtils::GetAVCallMetaData(data, metaData) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetCallMetadataSync get AVCallMetaData failed");
         return;
     }
@@ -395,7 +395,7 @@ void AVSessionImpl::SetCallMetadataSync(CallMetadata const& data)
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "SetCallMetadataSync failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -448,7 +448,7 @@ std::function<void()> AVSessionImpl::PlaybackStateComplete()
             } else if (playBackStateRet_.load() == OHOS::AVSession::ERR_NO_PERMISSION) {
                 errMessage = "SetAVPlaybackState failed : native no permission";
             }
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[playBackStateRet_.load()], errMessage);
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(playBackStateRet_.load()), errMessage);
         }
         std::unique_lock<std::mutex> lock(completeMutex_);
         completeCond_.notify_one();
@@ -461,13 +461,13 @@ void AVSessionImpl::SetAVPlaybackStateSync(AVPlaybackState const &state)
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVPlaybackStateSync");
     OHOS::AVSession::AVPlaybackState playBackState;
     if (TaihePlaybackState::GetAVPlaybackState(state, playBackState) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetAVPlaybackStateSync get playBackState failed");
         return;
     }
 
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetAVPlaybackStateSync failed : session is nullptr");
         return;
     }
@@ -485,13 +485,13 @@ void AVSessionImpl::SetAVCallStateSync(AVCallState const& state)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVCallStateSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetAVCallStateSync session failed : session is nullptr");
         return;
     }
     OHOS::AVSession::AVCallState avCallState;
     if (TaiheUtils::GetAVCallState(state, avCallState) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetAVCallStateSync get AVCallState failed");
         return;
     }
@@ -505,7 +505,7 @@ void AVSessionImpl::SetAVCallStateSync(AVCallState const& state)
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "SetAVCallStateSync failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -515,18 +515,18 @@ void AVSessionImpl::SetLaunchAbilitySync(uintptr_t ability)
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetLaunchAbilitySync");
     OHOS::AbilityRuntime::WantAgent::WantAgent* wantAgent = nullptr;
     if (TaiheUtils::GetWantAgent(ability, wantAgent) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetLaunchAbilitySync get wantAgent failed");
         return;
     }
 
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetLaunchAbilitySync failed : session is nullptr");
         return;
     }
     if (wantAgent == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetLaunchAbilitySync failed : wantAgent is nullptr");
         return;
     }
@@ -538,7 +538,7 @@ void AVSessionImpl::SetLaunchAbilitySync(uintptr_t ability)
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "SetLaunchAbility failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -547,19 +547,19 @@ void AVSessionImpl::DispatchSessionEventSync(string_view event, uintptr_t args)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::DispatchSessionEventSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "DispatchSessionEventSync session failed : session is nullptr");
         return;
     }
     std::string eventStr;
     if (TaiheUtils::GetString(event, eventStr) != OHOS::AVSession::AVSESSION_SUCCESS || eventStr.empty()) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "DispatchSessionEventSync failed : invalid event");
         return;
     }
     OHOS::AAFwk::WantParams wantParams;
     if (TaiheUtils::GetWantParams(args, wantParams) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "DispatchSessionEventSync failed : invalid wantParams args");
         return;
     }
@@ -567,7 +567,7 @@ void AVSessionImpl::DispatchSessionEventSync(string_view event, uintptr_t args)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -576,19 +576,19 @@ void AVSessionImpl::SetAVQueueItemsSync(array_view<AVQueueItem> items)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVQueueItemsSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetAVQueueItemsSync session failed : session is nullptr");
         return;
     }
     std::vector<OHOS::AVSession::AVQueueItem> itemArray;
     if (TaiheUtils::GetAVQueueItemArray(items, itemArray) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetAVQueueItemsSync get AVQueueItemArray failed");
         return;
     }
     for (auto &item : itemArray) {
         if (!item.IsValid()) {
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
                 "SetAVQueueItemsSync failed : invalid queue item content");
             return;
         }
@@ -605,7 +605,7 @@ void AVSessionImpl::SetAVQueueItemsSync(array_view<AVQueueItem> items)
         } else if (ret == OHOS::AVSession::ERR_MARSHALLING) {
             errMessage = "SetAVQueueItemsSync failed : item number is out of range";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -614,13 +614,13 @@ void AVSessionImpl::SetAVQueueTitleSync(string_view title)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetAVQueueTitleSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetAVQueueTitleSync session failed : session is nullptr");
         return;
     }
     std::string titleStr;
     if (TaiheUtils::GetString(title, titleStr) != OHOS::AVSession::AVSESSION_SUCCESS || titleStr.empty()) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetAVQueueTitleSync failed : invalid title");
         return;
     }
@@ -634,7 +634,7 @@ void AVSessionImpl::SetAVQueueTitleSync(string_view title)
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "SetAVQueueTitleSync failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -643,13 +643,13 @@ void AVSessionImpl::SetExtrasSync(uintptr_t extras)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetExtrasSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetExtrasSync session failed : session is nullptr");
         return;
     }
     OHOS::AAFwk::WantParams nativeExtras;
     if (TaiheUtils::GetWantParams(extras, nativeExtras) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetExtrasSync get extras failed");
         return;
     }
@@ -661,7 +661,7 @@ void AVSessionImpl::SetExtrasSync(uintptr_t extras)
         } else if (ret == OHOS::AVSession::ERR_INVALID_PARAM) {
             errMessage = "SetExtrasSync failed : native invalid parameters";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -671,14 +671,14 @@ AVSessionController AVSessionImpl::GetControllerSync()
     SLOGI("AVSessionImpl::GetControllerSync enter");
     AVSessionController undefinedController = make_holder<AVSessionControllerImpl, AVSessionController>();
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "GetControllerSync failed : session is nullptr");
         return undefinedController;
     }
 
     std::shared_ptr<OHOS::AVSession::AVSessionController> controller = session_->GetController();
     if (controller == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
             "GetControllerSync failed : native get controller failed");
         return undefinedController;
     }
@@ -686,7 +686,7 @@ AVSessionController AVSessionImpl::GetControllerSync()
     AVSessionController output = make_holder<AVSessionControllerImpl, AVSessionController>();
     int32_t retInstance = AVSessionControllerImpl::NewInstance(controller, output);
     if (retInstance != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
             "convert native object to ets object failed");
         return undefinedController;
     }
@@ -700,14 +700,14 @@ optional<AVCastController> AVSessionImpl::GetAVCastControllerSync()
     optional<AVCastController> undefinedCastController = optional<AVCastController>(std::nullopt);
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "GetAVCastControllerSync failed : session is nullptr");
         return undefinedCastController;
     }
 
     std::shared_ptr<OHOS::AVSession::AVCastController> castController = session_->GetAVCastController();
     if (castController == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
             "GetAVCastControllerSync failed : native get controller failed");
         return undefinedCastController;
     }
@@ -715,7 +715,7 @@ optional<AVCastController> AVSessionImpl::GetAVCastControllerSync()
     AVCastController output = make_holder<AVCastControllerImpl, AVCastController>();
     int32_t retInstance = AVCastControllerImpl::NewInstance(castController, output);
     if (retInstance != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
             "convert native object to ets object failed");
         return undefinedCastController;
     }
@@ -731,7 +731,7 @@ OutputDeviceInfo AVSessionImpl::GetOutputDeviceSync()
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::GetOutputDeviceSync");
     OutputDeviceInfo undefinedOutput = TaiheUtils::CreateUndefinedOutputDeviceInfo();
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "GetOutputDeviceSync failed : session is nullptr");
         return undefinedOutput;
     }
@@ -740,7 +740,7 @@ OutputDeviceInfo AVSessionImpl::GetOutputDeviceSync()
     int ret = OHOS::AVSession::AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(
         session_->GetSessionId(), descriptor);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::AVSESSION_ERROR],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::AVSESSION_ERROR),
             "GetOutputDeviceSync failed : native get av session descriptor failed");
         return undefinedOutput;
     }
@@ -754,7 +754,7 @@ array<CastDisplayInfo> AVSessionImpl::GetAllCastDisplaysSync()
     array<CastDisplayInfo> undefinedInfo(emptyInfoVec);
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "GetAllCastDisplaysSync failed : session is nullptr");
         return undefinedInfo;
     }
@@ -768,7 +768,7 @@ array<CastDisplayInfo> AVSessionImpl::GetAllCastDisplaysSync()
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "GetAllCastDisplays failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return undefinedInfo;
     }
     return TaiheUtils::ToTaiheCastDisplayInfoArray(castDisplays);
@@ -782,7 +782,7 @@ void AVSessionImpl::StopCastingSync()
     std::unique_lock lock(sessionInfoMutex_);
 #ifdef CASTPLUS_CAST_ENGINE_ENABLE
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "StopCastingSync failed : session is nullptr");
         return;
     }
@@ -795,7 +795,7 @@ void AVSessionImpl::StopCastingSync()
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "ReleaseCast failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 #endif
@@ -804,7 +804,7 @@ void AVSessionImpl::StopCastingSync()
 void AVSessionImpl::ActivateSync()
 {
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "Activate session failed : session is nullptr");
         return;
     }
@@ -817,7 +817,7 @@ void AVSessionImpl::ActivateSync()
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "Activate session failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -826,7 +826,7 @@ void AVSessionImpl::DeactivateSync()
 {
     std::unique_lock lock(sessionInfoMutex_);
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "Deactivate session failed : session is nullptr");
         return;
     }
@@ -839,7 +839,7 @@ void AVSessionImpl::DeactivateSync()
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "Deactivate session failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -847,7 +847,7 @@ void AVSessionImpl::DeactivateSync()
 void AVSessionImpl::DestroySync()
 {
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "Destroy session failed : session is nullptr");
         return;
     }
@@ -860,7 +860,7 @@ void AVSessionImpl::DestroySync()
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "Destroy session failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     } else {
         session_ = nullptr;
@@ -873,13 +873,13 @@ void AVSessionImpl::SendCustomDataSync(uintptr_t data)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SendCustomData");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SendCustomDataSync failed : session is nullptr");
         return;
     }
     OHOS::AAFwk::WantParams dataArgs;
     if (TaiheUtils::GetWantParams(data, dataArgs) != OHOS::AVSession::AVSESSION_SUCCESS) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SendCustomDataSync failed : invalid command args");
         return;
     }
@@ -897,7 +897,7 @@ void AVSessionImpl::SendCustomDataSync(uintptr_t data)
         } else if (ret == OHOS::AVSession::ERR_NO_PERMISSION) {
             errMessage = "SendCustomDataSync failed : native no permission";
         }
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return;
     }
 }
@@ -907,7 +907,7 @@ void AVSessionImpl::EnableDesktopLyricSync(bool enable)
     std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::EnableDesktopLyric");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "EnableDesktopLyric failed : session is nullptr");
         return;
     }
@@ -916,7 +916,7 @@ void AVSessionImpl::EnableDesktopLyricSync(bool enable)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "EnableDesktopLyric", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -925,7 +925,7 @@ void AVSessionImpl::SetDesktopLyricVisibleSync(bool visible)
     std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetDesktopLyricVisible");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetDesktopLyricVisible failed : session is nullptr");
         return;
     }
@@ -934,7 +934,7 @@ void AVSessionImpl::SetDesktopLyricVisibleSync(bool visible)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetDesktopLyricVisible", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -943,7 +943,7 @@ bool AVSessionImpl::IsDesktopLyricVisibleSync()
     std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::IsDesktopLyricVisible");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "IsDesktopLyricVisible failed : session is nullptr");
         return false;
     }
@@ -955,7 +955,7 @@ bool AVSessionImpl::IsDesktopLyricVisibleSync()
         ErrCodeToMessage(ret, "IsDesktopLyricVisible", errMessage);
         ret = TaiheAVSessionManager::errcode_.find(ret) != TaiheAVSessionManager::errcode_.end() ?
             ret : OHOS::AVSession::ERR_INVALID_PARAM;
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
     return isVisible;
 }
@@ -964,7 +964,7 @@ void AVSessionImpl::SetDesktopLyricStateSync(DesktopLyricState const& state)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetDesktopLyricState");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetDesktopLyricState failed : session is nullptr");
         return;
     }
@@ -975,7 +975,7 @@ void AVSessionImpl::SetDesktopLyricStateSync(DesktopLyricState const& state)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetDesktopLyricState", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -984,7 +984,7 @@ DesktopLyricState AVSessionImpl::GetDesktopLyricStateSync()
     DesktopLyricState undefinedOutput = {};
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::GetDesktopLyricState");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "GetDesktopLyricState failed : session is nullptr");
         return undefinedOutput;
     }
@@ -994,7 +994,7 @@ DesktopLyricState AVSessionImpl::GetDesktopLyricStateSync()
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "GetDesktopLyricState", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
         return undefinedOutput;
     }
     return TaiheUtils::ToTaiheDesktopLyricState(state);
@@ -1005,13 +1005,13 @@ void AVSessionImpl::SetBackgroundPlayModeSync(BackgroundPlayMode mode)
     std::unique_lock lock(sessionInfoMutex_);
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetBackgroundPlayMode");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetBackgroundPlayMode failed : session is nullptr");
         return;
     }
 
     if (!mode.is_valid()) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "SetBackgroundPlayMode failed : invalid background play mode");
         return;
     }
@@ -1020,7 +1020,7 @@ void AVSessionImpl::SetBackgroundPlayModeSync(BackgroundPlayMode mode)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetBackgroundPlayMode", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -1028,7 +1028,7 @@ void AVSessionImpl::OccupySync(optional_view<string> moduleName)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::Occupy");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "Occupy failed : session is nullptr");
         return;
     }
@@ -1036,7 +1036,7 @@ void AVSessionImpl::OccupySync(optional_view<string> moduleName)
         std::unique_lock lock(sessionInfoMutex_);
         if (callback_ == nullptr ||
             callback_->IsCallbacksEmpty(TaiheAVSessionCallback::EVENT_OCCUPIED_LOST)) {
-            TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+            TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
                 "Occupy failed : onOccupiedLost callback not registered");
             return;
         }
@@ -1046,7 +1046,7 @@ void AVSessionImpl::OccupySync(optional_view<string> moduleName)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "Occupy", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -1054,14 +1054,14 @@ void AVSessionImpl::SetMediaCenterControlTypeSync(array_view<string> controlType
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetMediaCenterControlTypeSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetMediaCenterControlTypeSync failed : session is nullptr");
         return;
     }
     std::vector<int32_t> typesNum = OHOS::AVSession::MediaCenterTypesToNums(
         std::vector<std::string>(controlTypes.begin(), controlTypes.end()));
     if (typesNum.size() != controlTypes.size()) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "invalid controlType string");
         return;
     }
@@ -1069,7 +1069,7 @@ void AVSessionImpl::SetMediaCenterControlTypeSync(array_view<string> controlType
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetMediaCenterControlType", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -1077,7 +1077,7 @@ void AVSessionImpl::SetSupportedPlaySpeedsSync(array_view<double> speeds)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetSupportedPlaySpeedsSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetSupportedPlaySpeedsSync failed : session is nullptr");
         return;
     }
@@ -1086,7 +1086,7 @@ void AVSessionImpl::SetSupportedPlaySpeedsSync(array_view<double> speeds)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetSupportedPlaySpeeds", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -1094,7 +1094,7 @@ void AVSessionImpl::SetSupportedLoopModesSync(array_view<LoopMode> loopModes)
 {
     OHOS::AVSession::AVSessionTrace trace("AVSessionImpl::SetSupportedLoopModesSync");
     if (session_ == nullptr) {
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "SetSupportedLoopModesSync failed : session is nullptr");
         return;
     }
@@ -1103,7 +1103,7 @@ void AVSessionImpl::SetSupportedLoopModesSync(array_view<LoopMode> loopModes)
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
         std::string errMessage;
         ErrCodeToMessage(ret, "SetSupportedLoopModes", errMessage);
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[ret], errMessage);
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(ret), errMessage);
     }
 }
 
@@ -2041,20 +2041,20 @@ int32_t AVSessionImpl::OffEvent(const std::string& event, AVSessionImpl *taiheSe
     auto it = offEventHandlers_.find(eventName);
     if (it == offEventHandlers_.end()) {
         SLOGE("event name invalid");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_INVALID_PARAM],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_INVALID_PARAM),
             "event name invalid");
         return OHOS::AVSession::ERR_INVALID_PARAM;
     }
     if (taiheSession == nullptr) {
         SLOGE("OffEvent failed : taiheSession is nullptr");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "OffEvent failed : taiheSession is nullptr");
         return OHOS::AVSession::ERR_SESSION_NOT_EXIST;
     }
     std::unique_lock lock(sessionInfoMutex_);
     if (taiheSession->session_ == nullptr) {
         SLOGE("OffEvent failed : session is nullptr");
-        TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[OHOS::AVSession::ERR_SESSION_NOT_EXIST],
+        TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(OHOS::AVSession::ERR_SESSION_NOT_EXIST),
             "OffEvent failed : session is nullptr");
         return OHOS::AVSession::ERR_SESSION_NOT_EXIST;
     }
@@ -2103,7 +2103,7 @@ void AVSessionImpl::ErrCodeToMessage(int32_t errCode, const std::string &funcNam
 int32_t AVSessionImpl::ThrowErrorAndReturn(const std::string& message, int32_t errCode)
 {
     std::string tempMessage = message;
-    TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[errCode], tempMessage.c_str());
+    TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(errCode), tempMessage.c_str());
     return errCode;
 }
 
@@ -2120,7 +2120,7 @@ int32_t AVSessionImpl::ThrowErrorAndReturnByErrCode(const std::string& message, 
         tempMessage.append(" failed : native server exception");
     }
     SLOGI("throw error message: %{public}s", tempMessage.c_str());
-    TaiheUtils::ThrowError(TaiheAVSessionManager::errcode_[errCode], tempMessage.c_str());
+    TaiheUtils::ThrowError(TaiheAVSessionManager::GetErrCode(errCode), tempMessage.c_str());
     return errCode;
 }
 } // namespace ANI::AVSession

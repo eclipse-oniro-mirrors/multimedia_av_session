@@ -156,11 +156,13 @@ void processMsg(std::shared_ptr<ContextBase> context, int32_t ret)
     if (ret != AVSESSION_SUCCESS) {
         if (ret == ERR_SESSION_IS_EXIST) {
             context->errMessage = "CreateAVSession failed : session is existed";
+        } else if (ret == ERR_SESSION_EXCEED_MAX) {
+            context->errMessage = "CreateAVSession failed : session count exceeds max";
         } else {
             context->errMessage = "CreateAVSession failed : native create session failed";
         }
         context->status = napi_generic_failure;
-        context->errCode = NapiAVSessionManager::errcode_[ret];
+        context->errCode = NapiAVSessionManager::GetErrCode(ret);
     }
 }
 
@@ -177,10 +179,10 @@ napi_value NapiAVSessionManager::GetAVSession(napi_env env, napi_callback_info i
 
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->elementName_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid context",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
 
@@ -195,14 +197,14 @@ napi_value NapiAVSessionManager::GetAVSession(napi_env env, napi_callback_info i
             ret = AVSESSION_ERROR;
         }
         context->status = napi_generic_failure;
-        context->errCode = NapiAVSessionManager::errcode_[ret];
+        context->errCode = NapiAVSessionManager::GetErrCode(ret);
     };
 
     auto complete = [context](napi_value& output) {
         context->status = NapiAVSession::NewInstance(context->env, context->session_, output,
             context->tag_, context->elementName_);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAVSession", executor, complete);
@@ -223,20 +225,20 @@ napi_value NapiAVSessionManager::CreateAVSession(napi_env env, napi_callback_inf
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         // require 3 arguments <context> <tag> <type>
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_THREE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->elementName_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid context",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->tag_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok && !context->tag_.empty(), "invalid tag",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         std::string typeString;
         context->status = NapiUtils::GetValue(env, argv[ARGV_THIRD], typeString);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok && !typeString.empty(), "invalid type",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->type_ = NapiUtils::ConvertSessionType(typeString);
         CHECK_ARGS_RETURN_VOID(context, context->type_ >= 0, "wrong session type",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = napi_ok;
     };
     context->GetCbInfo(env, info, inputParser);
@@ -254,7 +256,7 @@ napi_value NapiAVSessionManager::CreateAVSession(napi_env env, napi_callback_inf
         context->status = NapiAVSession::NewInstance(context->env, context->session_, output,
             context->tag_, context->elementName_);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "CreateAVSession", executor, complete);
@@ -279,14 +281,14 @@ napi_value NapiAVSessionManager::GetAllSessionDescriptors(napi_env env, napi_cal
                 context->errMessage = "GetAllSessionDescriptors failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->descriptors_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAllSessionDescriptors", executor, complete);
@@ -306,10 +308,10 @@ napi_value NapiAVSessionManager::GetSessionDescriptors(napi_env env, napi_callba
             && !NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_null)) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->category_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid arguments",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             CHECK_ARGS_RETURN_VOID(context, (context->category_ >= SessionCategory::CATEGORY_ACTIVE
                 && context->category_ <= SessionCategory::CATEGORY_HIPLAY),
-                "wrong session category", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "wrong session category", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         }
     };
 
@@ -326,14 +328,14 @@ napi_value NapiAVSessionManager::GetSessionDescriptors(napi_env env, napi_callba
                 context->errMessage = "GetSessionDescriptors failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->descriptors_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetSessionDescriptors", executor, complete);
@@ -349,10 +351,10 @@ napi_value NapiAVSessionManager::GetSessionDescriptorsForAudioZone(napi_env env,
 
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->userId_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid userId",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
 
     context->GetCbInfo(env, info, input);
@@ -369,14 +371,14 @@ napi_value NapiAVSessionManager::GetSessionDescriptorsForAudioZone(napi_env env,
                 context->errMessage = "GetSessionDescriptorsForAudioZone failed : Session service is not running";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->descriptors_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetSessionDescriptorsForAudioZone", executor, complete);
@@ -395,11 +397,11 @@ napi_value NapiAVSessionManager::GetHistoricalSessionDescriptors(napi_env env, n
             && !NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_null)) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->maxSize_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid arguments",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             CHECK_ARGS_RETURN_VOID(context, context->maxSize_ == MEDIACONTROL_HISTORICAL_NUM ||
                 (context->maxSize_ >= static_cast<int32_t>(HISTORICAL_MIN_NUM)
                 && context->maxSize_ <= static_cast<int32_t>(HISTORICAL_MAX_NUM)),
-                "invalid arguments", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "invalid arguments", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         } else {
             context->maxSize_ = HISTORICAL_UNSET_NUM;
         }
@@ -419,14 +421,14 @@ napi_value NapiAVSessionManager::GetHistoricalSessionDescriptors(napi_env env, n
                 context->errMessage = "GetHistoricalSessionDescriptors failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->descriptors_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetHistoricalSessionDescriptors", executor, complete);
@@ -448,11 +450,11 @@ napi_value NapiAVSessionManager::GetHistoricalAVQueueInfos(napi_env env, napi_ca
             && !NapiUtils::TypeCheck(env, argv[ARGV_SECOND], napi_null))) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->maxSize_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, " get avqueueinfo invalid maxSize",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
 
             context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->maxAppSize_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, " get avqueueinfo invalid maxAppSize",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         }
     };
 
@@ -470,14 +472,14 @@ napi_value NapiAVSessionManager::GetHistoricalAVQueueInfos(napi_env env, napi_ca
                 context->errMessage = "GetHistoricalAVQueueInfos failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->avQueueInfos_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetHistoricalAVQueueInfos", executor, complete);
@@ -502,10 +504,10 @@ napi_value NapiAVSessionManager::StartAVPlayback(napi_env env, napi_callback_inf
             !NapiUtils::TypeCheck(env, argv[ARGV_SECOND], napi_null)) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->bundleName_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok && !context->bundleName_.empty(),
-              " StartAVPlayback invalid bundlename", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+              " StartAVPlayback invalid bundlename", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->assetId_);
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, " StartAVPlayback invalid assetId",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         }
 
         if (argc == ARGC_THREE && !NapiUtils::TypeCheck(env, argv[ARGV_THIRD], napi_undefined) &&
@@ -530,7 +532,7 @@ napi_value NapiAVSessionManager::StartAVPlayback(napi_env env, napi_callback_inf
                 context->errMessage = "StartAVPlayback failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     return NapiAsyncWork::Enqueue(env, context, "StartAVPlayback", executor);
@@ -589,7 +591,7 @@ void NapiAVSessionManager::SetStartAVPlaybackError(int32_t ret, std::shared_ptr<
         context->errMessage = "StartAVPlaybackForAudioZone failed : Session service is not running";
     }
     context->status = napi_generic_failure;
-    context->errCode = NapiAVSessionManager::errcode_[ret];
+    context->errCode = NapiAVSessionManager::GetErrCode(ret);
 }
 
 napi_value NapiAVSessionManager::StartAVPlaybackForAudioZone(napi_env env, napi_callback_info info)
@@ -605,16 +607,16 @@ napi_value NapiAVSessionManager::StartAVPlaybackForAudioZone(napi_env env, napi_
 
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_THREE || argc == ARGC_FOUR || argc == ARGC_FIVE,
-            "invalid arguments", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "invalid arguments", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->userId_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid userId",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->bundleName_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok && !context->bundleName_.empty(),
-            "invalid bundleName", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "invalid bundleName", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_THIRD], context->assetId_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid assetId",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc >= ARGC_FOUR && !NapiUtils::TypeCheck(env, argv[ARGV_FOURTH], napi_undefined)
             && !NapiUtils::TypeCheck(env, argv[ARGV_FOURTH], napi_null)) {
             FillCommandInfo(env, argv[ARGV_FOURTH], context->commandInfo_);
@@ -654,7 +656,7 @@ napi_value NapiAVSessionManager::GetDistributedSessionControllers(napi_env env, 
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         if (argc == ARGC_ONE && (!NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_undefined)
             && !NapiUtils::TypeCheck(env, argv[ARGV_FIRST], napi_null))) {
             int32_t sessionTypeValue = 0;
@@ -663,7 +665,7 @@ napi_value NapiAVSessionManager::GetDistributedSessionControllers(napi_env env, 
             CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok &&
                 context->sessionType_ >= DistributedSessionType::TYPE_SESSION_REMOTE &&
                 context->sessionType_ < DistributedSessionType::TYPE_SESSION_MAX,
-                "GetDistributedControllers invalid sessionType", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "GetDistributedControllers invalid sessionType", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         }
     };
 
@@ -684,14 +686,14 @@ napi_value NapiAVSessionManager::GetDistributedSessionControllers(napi_env env, 
                 context->errMessage = "GetDistributedSessionControllers failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiUtils::SetValue(env, context->controllers_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-                                 NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+                                 NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "GetDistributedSessionControllers", executor, complete);
 }
@@ -706,10 +708,10 @@ napi_value NapiAVSessionManager::CreateController(napi_env env, napi_callback_in
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->sessionId_);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (!context->sessionId_.empty()),
-                               "invalid sessionId", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid sessionId", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_CREATE_CONTROLLER_TASK_ID;
@@ -732,7 +734,7 @@ napi_value NapiAVSessionManager::CreateController(napi_env env, napi_callback_in
                 context->errMessage = "CreateController failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     auto complete = [env, context](napi_value& output) {
@@ -745,7 +747,7 @@ napi_value NapiAVSessionManager::CreateController(napi_env env, napi_callback_in
             context->status = NapiAVSessionController::NewInstance(env, context->controller_, output);
         }
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
     return NapiAsyncWork::Enqueue(env, context, "CreateController", executor, complete);
 }
@@ -761,10 +763,10 @@ napi_value NapiAVSessionManager::GetAVCastController(napi_env env, napi_callback
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->sessionId_);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (!context->sessionId_.empty()),
-            "invalid sessionId", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            "invalid sessionId", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_CREATE_CAST_CONTROLLER_TASK_ID;
@@ -785,14 +787,14 @@ napi_value NapiAVSessionManager::GetAVCastController(napi_env env, napi_callback
                 context->errMessage = "GetAVCastController failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value& output) {
         context->status = NapiAVCastController::NewInstance(env, context->castController_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "GetAVCastController", executor, complete);
@@ -812,26 +814,26 @@ napi_value NapiAVSessionManager::CastAudio(napi_env env, napi_callback_info info
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_string || type == napi_object),
-                               "invalid type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (type == napi_string) {
             std::string flag;
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], flag);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (flag == "all"),
-                                   "invalid argument", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "invalid argument", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->isAll_ = true;
         }
         if (type == napi_object) {
             context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->sessionToken_);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (!context->sessionToken_.sessionId.empty()),
-                                   "invalid session token", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "invalid session token", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         }
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->audioDeviceDescriptors_);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (context->audioDeviceDescriptors_.size() > 0),
-                               "invalid AudioDeviceDescriptor", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid AudioDeviceDescriptor", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_CAST_AUDIO_TASK_ID;
@@ -845,7 +847,7 @@ napi_value NapiAVSessionManager::CastAudio(napi_env env, napi_callback_info info
         if (ret != AVSESSION_SUCCESS) {
             ErrCodeToMessage(ret, "CastAudio", context->errMessage);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     auto complete = [env](napi_value& output) { output = NapiUtils::GetUndefinedValue(env); };
@@ -889,7 +891,7 @@ napi_status NapiAVSessionManager::RegisterNativeSessionListener(napi_env env)
     }
     if (listener_ == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return napi_generic_failure;
     }
     int32_t ret = AVSessionManager::GetInstance().RegisterSessionListener(listener_);
@@ -897,13 +899,13 @@ napi_status NapiAVSessionManager::RegisterNativeSessionListener(napi_env env)
         SLOGE("native register session listener failed");
         if (ret == ERR_INVALID_PARAM) {
             NapiUtils::ThrowError(env, "OnEvent failed : native invalid parameters",
-                NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         } else if (ret == ERR_PERMISSION_DENIED) {
             NapiUtils::ThrowError(env, "OnEvent failed : native permission denied",
-                NapiAVSessionManager::errcode_[ERR_PERMISSION_DENIED]);
+                NapiAVSessionManager::GetErrCode(ERR_PERMISSION_DENIED));
         } else {
             NapiUtils::ThrowError(env, "OnEvent failed : native server exception",
-                NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+                NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
         }
         return napi_generic_failure;
     }
@@ -916,7 +918,7 @@ napi_value NapiAVSessionManager::OnEvent(napi_env env, napi_callback_info info)
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OnEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -926,18 +928,18 @@ napi_value NapiAVSessionManager::OnEvent(napi_env env, napi_callback_info info)
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         /* require 2 arguments <event, callback> */
         CHECK_ARGS_RETURN_VOID(context, argc >= ARGC_TWO, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
-        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get event name failed", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         CHECK_RETURN_VOID(eventName != DISTRIBUTED_SESSION_CHANGE_EVENT,
                           "no need process the distributed session changed event");
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_SECOND], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_SECOND];
     };
 
@@ -954,7 +956,7 @@ napi_value NapiAVSessionManager::OnEvent(napi_env env, napi_callback_info info)
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -963,7 +965,7 @@ napi_value NapiAVSessionManager::OnEvent(napi_env env, napi_callback_info info)
     }
 
     if (it->second.first(env, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -974,7 +976,7 @@ napi_value NapiAVSessionManager::OffEvent(napi_env env, napi_callback_info info)
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("OffEvent failed : no memory");
-        NapiUtils::ThrowError(env, "OffEvent failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OffEvent failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -984,12 +986,12 @@ napi_value NapiAVSessionManager::OffEvent(napi_env env, napi_callback_info info)
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         CHECK_ARGS_RETURN_VOID(context, argc >= ARGC_ONE || argc <= ARGC_THREE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], eventName);
         CHECK_STATUS_RETURN_VOID(context, "get event name failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_TWO) {
             callback = argv[ARGV_SECOND];
         }
@@ -1008,12 +1010,12 @@ napi_value NapiAVSessionManager::OffEvent(napi_env env, napi_callback_info info)
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (it->second.second(env, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1028,7 +1030,7 @@ napi_value NapiAVSessionManager::OnDistributedSessionChangeEvent(napi_env env, n
     };
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
-        NapiUtils::ThrowError(env, "OnDistributed failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "OnDistributed failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1036,22 +1038,23 @@ napi_value NapiAVSessionManager::OnDistributedSessionChangeEvent(napi_env env, n
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         /* require 3 arguments <event, callback> */
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_THREE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         int32_t sessionTypeValue = 0;
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], sessionTypeValue);
-        CHECK_STATUS_RETURN_VOID(context, "get session type failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get session type failed",
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->sessionType_ = DistributedSessionType(sessionTypeValue);
         CHECK_ARGS_RETURN_VOID(context, context->sessionType_ >= DistributedSessionType::TYPE_SESSION_REMOTE &&
             context->sessionType_ < DistributedSessionType::TYPE_SESSION_MAX,
             "GetDistributedSessionControllers invalid sessionType",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_THIRD], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->callback_ = argv[ARGV_THIRD];
     };
 
@@ -1063,7 +1066,7 @@ napi_value NapiAVSessionManager::OnDistributedSessionChangeEvent(napi_env env, n
 
     auto it = distributedControllerEventHandlers_.find(context->sessionType_);
     if (it == distributedControllerEventHandlers_.end()) {
-        NapiUtils::ThrowError(env, "session type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "session type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1072,7 +1075,7 @@ napi_value NapiAVSessionManager::OnDistributedSessionChangeEvent(napi_env env, n
     }
 
     if (it->second.first(env, context->callback_) != napi_ok) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1088,7 +1091,7 @@ napi_value NapiAVSessionManager::OffDistributedSessionChangeEvent(napi_env env, 
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         NapiUtils::ThrowError(env, "OffDistributedSessionChangeEvent failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1096,22 +1099,23 @@ napi_value NapiAVSessionManager::OffDistributedSessionChangeEvent(napi_env env, 
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO || argc == ARGC_THREE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         int32_t sessionTypeValue = 0;
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], sessionTypeValue);
-        CHECK_STATUS_RETURN_VOID(context, "get session type failed", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        CHECK_STATUS_RETURN_VOID(context, "get session type failed",
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->sessionType_ = DistributedSessionType(sessionTypeValue);
         CHECK_ARGS_RETURN_VOID(context, context->sessionType_ >= DistributedSessionType::TYPE_SESSION_REMOTE &&
             context->sessionType_ < DistributedSessionType::TYPE_SESSION_MAX,
             "GetDistributedSessionControllers invalid sessionType",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_THREE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_THIRD], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             context->callback_ = argv[ARGV_THIRD];
         }
     };
@@ -1124,12 +1128,12 @@ napi_value NapiAVSessionManager::OffDistributedSessionChangeEvent(napi_env env, 
 
     auto it = distributedControllerEventHandlers_.find(context->sessionType_);
     if (it == distributedControllerEventHandlers_.end()) {
-        NapiUtils::ThrowError(env, "session type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "session type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (it->second.second(env, context->callback_) != napi_ok) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1141,7 +1145,7 @@ napi_value NapiAVSessionManager::OnActiveSessionChanged(napi_env env, napi_callb
     if (context == nullptr) {
         SLOGE("OnActiveSessionChanged failed : no memory");
         NapiUtils::ThrowError(env, "OnActiveSessionChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1150,17 +1154,17 @@ napi_value NapiAVSessionManager::OnActiveSessionChanged(napi_env env, napi_callb
         int32_t err = ERR_NONE;
         err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check media resources permission error",
-            NapiAVSessionManager::errcode_[ERR_PERMISSION_DENIED]);
+            NapiAVSessionManager::GetErrCode(ERR_PERMISSION_DENIED));
         /* require 1 arguments <callback> */
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
 
@@ -1182,7 +1186,7 @@ napi_value NapiAVSessionManager::OnActiveSessionChanged(napi_env env, napi_callb
     }
 
     if (!isAddSuccess) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1194,7 +1198,7 @@ napi_value NapiAVSessionManager::OffActiveSessionChanged(napi_env env, napi_call
     if (context == nullptr) {
         SLOGE("OffActiveSessionChanged failed : no memory");
         NapiUtils::ThrowError(env, "OffActiveSessionChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1203,17 +1207,17 @@ napi_value NapiAVSessionManager::OffActiveSessionChanged(napi_env env, napi_call
         int32_t err = ERR_NONE;
         err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         err = PermissionChecker::GetInstance().CheckPermission(PermissionChecker::CHECK_MEDIA_RESOURCES_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check media resources permission error",
-            NapiAVSessionManager::errcode_[ERR_PERMISSION_DENIED]);
+            NapiAVSessionManager::GetErrCode(ERR_PERMISSION_DENIED));
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -1232,7 +1236,7 @@ napi_value NapiAVSessionManager::OffActiveSessionChanged(napi_env env, napi_call
     }
 
     if (!isDelSuccess) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1244,7 +1248,7 @@ napi_value NapiAVSessionManager::OnSessionEvent(napi_env env, napi_callback_info
     if (context == nullptr) {
         SLOGE("OnSessionEvent %{public}s failed : no memory", eventName.c_str());
         NapiUtils::ThrowError(env, "OnSessionEvent failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1253,14 +1257,14 @@ napi_value NapiAVSessionManager::OnSessionEvent(napi_env env, napi_callback_info
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_AND_MEDIA_RESOURCES_PUBLIC_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_PERMISSION_DENIED]);
+            NapiAVSessionManager::GetErrCode(ERR_PERMISSION_DENIED));
         /* require 1 arguments <callback> */
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
 
@@ -1273,7 +1277,7 @@ napi_value NapiAVSessionManager::OnSessionEvent(napi_env env, napi_callback_info
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1282,7 +1286,7 @@ napi_value NapiAVSessionManager::OnSessionEvent(napi_env env, napi_callback_info
     }
 
     if (it->second.first(env, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
 
     return NapiUtils::GetUndefinedValue(env);
@@ -1294,7 +1298,7 @@ napi_value NapiAVSessionManager::OffSessionEvent(napi_env env, napi_callback_inf
     if (context == nullptr) {
         SLOGE("OffSessionEvent failed : no memory");
         NapiUtils::ThrowError(env, "OffActiveSessionChanged failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1303,14 +1307,14 @@ napi_value NapiAVSessionManager::OffSessionEvent(napi_env env, napi_callback_inf
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_AND_MEDIA_RESOURCES_PUBLIC_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_PERMISSION_DENIED]);
+            NapiAVSessionManager::GetErrCode(ERR_PERMISSION_DENIED));
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -1324,12 +1328,12 @@ napi_value NapiAVSessionManager::OffSessionEvent(napi_env env, napi_callback_inf
     auto it = eventHandlers_.find(eventName);
     if (it == eventHandlers_.end()) {
         SLOGE("event name invalid");
-        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+        NapiUtils::ThrowError(env, "event name invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         return NapiUtils::GetUndefinedValue(env);
     }
 
     if (it->second.second(env, callback) != napi_ok) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
     return NapiUtils::GetUndefinedValue(env);
 }
@@ -1370,7 +1374,7 @@ napi_value NapiAVSessionManager::OnSystemCommonEvent(napi_env env, napi_callback
     if (context == nullptr) {
         SLOGE("OnSystemCommonEvent failed : no memory");
         NapiUtils::ThrowError(env, "OnSystemCommonEvent failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
  
@@ -1379,14 +1383,14 @@ napi_value NapiAVSessionManager::OnSystemCommonEvent(napi_env env, napi_callback
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         /* require 1 arguments <callback> */
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         napi_valuetype type = napi_undefined;
         context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                               "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         callback = argv[ARGV_FIRST];
     };
  
@@ -1408,7 +1412,7 @@ napi_value NapiAVSessionManager::OnSystemCommonEvent(napi_env env, napi_callback
     }
  
     if (!isAddSuccess) {
-        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "add event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
  
     return NapiUtils::GetUndefinedValue(env);
@@ -1420,7 +1424,7 @@ napi_value NapiAVSessionManager::OffSystemCommonEvent(napi_env env, napi_callbac
     if (context == nullptr) {
         SLOGE("OffSystemCommonEvent failed : no memory");
         NapiUtils::ThrowError(env, "OffSystemCommonEvent failed : no memory",
-            NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
  
@@ -1429,14 +1433,14 @@ napi_value NapiAVSessionManager::OffSystemCommonEvent(napi_env env, napi_callbac
         int32_t err = PermissionChecker::GetInstance().CheckPermission(
             PermissionChecker::CHECK_SYSTEM_PERMISSION);
         CHECK_ARGS_RETURN_VOID(context, err == ERR_NONE, "Check system permission error",
-            NapiAVSessionManager::errcode_[ERR_NO_PERMISSION]);
+            NapiAVSessionManager::GetErrCode(ERR_NO_PERMISSION));
         CHECK_ARGS_RETURN_VOID(context, argc <= ARGC_ONE, "invalid argument number",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         if (argc == ARGC_ONE) {
             napi_valuetype type = napi_undefined;
             context->status = napi_typeof(env, argv[ARGV_FIRST], &type);
             CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (type == napi_function),
-                                   "callback type invalid", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                                   "callback type invalid", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
             callback = argv[ARGV_FIRST];
         }
     };
@@ -1455,7 +1459,7 @@ napi_value NapiAVSessionManager::OffSystemCommonEvent(napi_env env, napi_callbac
     }
  
     if (!isDelSuccess) {
-        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+        NapiUtils::ThrowError(env, "remove event callback failed", NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     }
  
     return NapiUtils::GetUndefinedValue(env);
@@ -1470,10 +1474,10 @@ napi_value NapiAVSessionManager::SendSystemAVKeyEvent(napi_env env, napi_callbac
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->keyEvent_);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok) && (context->keyEvent_ != nullptr),
-                               "invalid keyEvent", NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+                               "invalid keyEvent", NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_SEND_SYSTEM_AV_KEY_EVENT_TASK_ID;
@@ -1491,7 +1495,7 @@ napi_value NapiAVSessionManager::SendSystemAVKeyEvent(napi_env env, napi_callbac
                 context->errMessage = "SendSystemAVKeyEvent failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1507,10 +1511,10 @@ napi_value NapiAVSessionManager::SendSystemControlCommand(napi_env env, napi_cal
     auto context = std::make_shared<ConcrentContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiControlCommand::GetValue(env, argv[ARGV_FIRST], context->command);
         CHECK_ARGS_RETURN_VOID(context, (context->status == napi_ok), "invalid command",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_SEND_SYSTEM_CONTROL_COMMAND_TASK_ID;
@@ -1545,7 +1549,7 @@ napi_value NapiAVSessionManager::SendSystemControlCommand(napi_env env, napi_cal
                 context->errMessage = "SendSystemControlCommand failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1562,13 +1566,13 @@ napi_value NapiAVSessionManager::SendSystemCommonCommand(napi_env env, napi_call
     auto context = std::make_shared<ConcreteContext>();
     auto inputParser = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "Invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->commonCommand_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get common command failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_SECOND], context->commandArgs_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "Get command args failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, inputParser);
     context->taskId = NAPI_SEND_SYSTEM_COMMON_COMMAND_TASK_ID;
@@ -1579,7 +1583,7 @@ napi_value NapiAVSessionManager::SendSystemCommonCommand(napi_env env, napi_call
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = "SendSystemCommonCommand failed : native server exception";
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
@@ -1599,7 +1603,7 @@ napi_value NapiAVSessionManager::StartCastDiscovery(napi_env env, napi_callback_
         context->status = ProcessCastDiscoveryParams(env, argc, argv,
             context->castDeviceCapability_, context->drmSchemes_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "invalid params",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_START_CAST_DISCOVERY_TASK_ID;
@@ -1620,7 +1624,7 @@ napi_value NapiAVSessionManager::StartCastDiscovery(napi_env env, napi_callback_
                 context->errMessage = "StartCastDiscovery failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ReportStartCastDiscoveryFailInfo("NapiAVSessionManager::StartCastDiscovery", ret);
         }
     };
@@ -1669,7 +1673,7 @@ napi_value NapiAVSessionManager::StopCastDiscovery(napi_env env, napi_callback_i
     if (context == nullptr) {
         SLOGE("Activate failed : no memory");
         ReportStopCastDiscoveryFailInfo("NapiAVSessionManager::StopCastDiscovery", ERR_NO_MEMORY);
-        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
 
@@ -1692,7 +1696,7 @@ napi_value NapiAVSessionManager::StopCastDiscovery(napi_env env, napi_callback_i
                 context->errMessage = "StopCastDiscovery failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ReportStopCastDiscoveryFailInfo("NapiAVSessionManager::StopCastDiscovery", ret);
         }
     };
@@ -1715,10 +1719,10 @@ napi_value NapiAVSessionManager::SetDiscoverable(napi_env env, napi_callback_inf
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
         context->status = NapiUtils::GetValue(env, argv[ARGV_FIRST], context->enable_);
         CHECK_ARGS_RETURN_VOID(context, context->status == napi_ok, "get streamIds_ failed",
-            NapiAVSessionManager::errcode_[ERR_INVALID_PARAM]);
+            NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM));
     };
     context->GetCbInfo(env, info, input);
     context->taskId = NAPI_SET_DISCOVERABLE_TASK_ID;
@@ -1736,7 +1740,7 @@ napi_value NapiAVSessionManager::SetDiscoverable(napi_env env, napi_callback_inf
                 context->errMessage = "SetDiscoverable failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
     return NapiAsyncWork::Enqueue(env, context, "SetDiscoverable", executor);
@@ -1816,11 +1820,11 @@ napi_value NapiAVSessionManager::StartDeviceLogging(napi_env env, napi_callback_
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         SLOGE("Activate failed : no memory");
-        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     auto input = [env, context](size_t argc, napi_value* argv) {
-        int32_t napiInvalidParamErr = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+        int32_t napiInvalidParamErr = NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM);
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_TWO, "invalid arguments", napiInvalidParamErr);
 
         napi_valuetype type = napi_undefined;
@@ -1848,7 +1852,7 @@ napi_value NapiAVSessionManager::StartDeviceLogging(napi_env env, napi_callback_
             std::stoi(context->fd_), context->maxSize_);
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             SLOGE("StartDeviceLogging return error code = %{public}d", ret);
         }
     };
@@ -1865,7 +1869,7 @@ napi_value NapiAVSessionManager::StopDeviceLogging(napi_env env, napi_callback_i
     auto context = std::make_shared<ContextBase>();
     if (context == nullptr) {
         SLOGE("Activate failed : no memory");
-        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -1876,7 +1880,7 @@ napi_value NapiAVSessionManager::StopDeviceLogging(napi_env env, napi_callback_i
         ret = AVSessionManager::GetInstance().StopDeviceLogging();
         if (ret != AVSESSION_SUCCESS) {
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             SLOGE("StopDeviceLogging return error code = %{public}d", ret);
         }
     };
@@ -1911,7 +1915,7 @@ napi_value NapiAVSessionManager::StartCast(napi_env env, napi_callback_info info
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = GetStartCastErrMsg(ret);
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ReportStartCastFailInfo(ret, context->outputdeviceInfo_);
         }
     };
@@ -1928,7 +1932,7 @@ napi_value NapiAVSessionManager::StartCast(napi_env env, napi_callback_info info
 void NapiAVSessionManager::ProcessStartCastParams(napi_env env,
     std::shared_ptr<StartCastContext> context, size_t argc, napi_value* argv)
 {
-    int32_t napiInvalidParamErr = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+    int32_t napiInvalidParamErr = NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM);
     bool condition = (argc == ARGC_TWO) || (argc == ARGC_THREE);
     CheckStartCastReportRadar(condition, ERR_INVALID_PARAM);
     CHECK_ARGS_RETURN_VOID(context, condition, "invalid arguments", napiInvalidParamErr);
@@ -1971,7 +1975,7 @@ napi_value NapiAVSessionManager::StopCast(napi_env env, napi_callback_info info)
     };
     auto context = std::make_shared<ConcreteContext>();
     auto input = [env, context](size_t argc, napi_value* argv) {
-        int32_t napiInvalidParamErr = NapiAVSessionManager::errcode_[ERR_INVALID_PARAM];
+        int32_t napiInvalidParamErr = NapiAVSessionManager::GetErrCode(ERR_INVALID_PARAM);
         CheckStopCastReportRadar(argc == ARGC_ONE, ERR_INVALID_PARAM);
         CHECK_ARGS_RETURN_VOID(context, argc == ARGC_ONE, "invalid arguments", napiInvalidParamErr);
 
@@ -2003,7 +2007,7 @@ napi_value NapiAVSessionManager::StopCast(napi_env env, napi_callback_info info)
                 context->errMessage = "StopCast failed : native server exception";
             }
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
             ReportStopCastFailInfo(ret);
         }
     };
@@ -2024,7 +2028,7 @@ napi_value NapiAVSessionManager::IsDesktopLyricSupported(napi_env env, napi_call
     auto context = std::make_shared<ConcreteContext>();
     if (context == nullptr) {
         SLOGE("Activate failed : no memory");
-        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::errcode_[ERR_NO_MEMORY]);
+        NapiUtils::ThrowError(env, "Activate failed : no memory", NapiAVSessionManager::GetErrCode(ERR_NO_MEMORY));
         return NapiUtils::GetUndefinedValue(env);
     }
     context->GetCbInfo(env, info);
@@ -2034,14 +2038,14 @@ napi_value NapiAVSessionManager::IsDesktopLyricSupported(napi_env env, napi_call
         if (ret != AVSESSION_SUCCESS) {
             context->errMessage = "IsDesktopLyricSupported failed : native server exception";
             context->status = napi_generic_failure;
-            context->errCode = NapiAVSessionManager::errcode_[ret];
+            context->errCode = NapiAVSessionManager::GetErrCode(ret);
         }
     };
 
     auto complete = [env, context](napi_value &output) {
         context->status = NapiUtils::SetValue(env, context->isSupported_, output);
         CHECK_STATUS_RETURN_VOID(context, "convert native object to javascript object failed",
-            NapiAVSessionManager::errcode_[AVSESSION_ERROR]);
+            NapiAVSessionManager::GetErrCode(AVSESSION_ERROR));
     };
 
     return NapiAsyncWork::Enqueue(env, context, "IsDesktopLyricSupported", executor, complete);
