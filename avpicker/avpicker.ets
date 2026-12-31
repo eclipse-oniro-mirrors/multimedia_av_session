@@ -1755,7 +1755,6 @@ splitCastModeMenu() {
           }
 
           if (data['deviceList'] !== undefined) {
-            console.info(TAG, `picker device list : ${JSON.stringify(data['deviceList'])}`);
             this.deviceList = JSON.parse(JSON.stringify(data['deviceList']));
             //以mediaplaybackcontroller回推的状态刷新''整机/当前应用''勾选
             let splitDevice = this.deviceList.find((d: AVCastPickerDeviceInfo) => this.showSplitMode(d));
@@ -1881,12 +1880,10 @@ splitCastModeMenu() {
           }
 
           if (data['homeMusicGroup'] !== undefined) {
-            console.info(TAG, `homeMusicGroup : ${JSON.stringify(data['homeMusicGroup'])}`);
             this.homeMusicGroup = JSON.parse(JSON.stringify(data['homeMusicGroup']));
           }
 
           if (data['curMusicGroupId'] !== undefined) {
-            console.info(TAG, `curMusicGroup : ${JSON.stringify(data['curMusicGroupId'])}`);
             this.curMusicGroupId = data['curMusicGroupId'] as string;
           }
 

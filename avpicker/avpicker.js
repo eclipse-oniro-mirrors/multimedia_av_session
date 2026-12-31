@@ -2949,7 +2949,6 @@ export class AVCastPicker extends ViewPU {
                 }
 
                 if (l8.deviceList !== undefined) {
-                    console.info(TAG, `picker device list : ${JSON.stringify(l8.deviceList)}`);
                     this.deviceList = JSON.parse(JSON.stringify(l8.deviceList));
                     let splitDevice = this.deviceList.find((d) => this.showSplitMode(d));
                     if (splitDevice) {
@@ -3073,12 +3072,10 @@ export class AVCastPicker extends ViewPU {
                 }
 
                 if (l8.homeMusicGroup !== undefined) {
-                    console.info(TAG, `homeMusicGroup : ${JSON.stringify(l8.homeMusicGroup)}`);
                     this.homeMusicGroup = JSON.parse(JSON.stringify(l8.homeMusicGroup));
                 }
 
                 if (l8.curMusicGroupId !== undefined) {
-                    console.info(TAG, `curMusicGroup : ${l8.curMusicGroupId}`);
                     this.curMusicGroupId = l8.curMusicGroupId;
                 }
 
